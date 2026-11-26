@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "TurfMate",
-    "slug": "turfmate",
+    "name": "LFG",
+    "slug": "lfg",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "turfmate",
+    "scheme": "lfg",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
@@ -31,6 +31,12 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "LFG uses your location to show nearby turfs and to pin your turf's exact location."
         }
       ]
     ],
