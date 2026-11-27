@@ -1,0 +1,31 @@
+// Shared by the notifications provider, the banner and the inbox.
+
+export type AppNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  link: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+// Icon for each kind of notification.
+export const NOTIFICATION_ICONS: Record<string, string> = {
+  slot_joined: "account-plus-outline",
+  new_booking: "calendar-plus",
+  turf_live: "check-decagram-outline",
+  turf_hidden: "eye-off-outline",
+};
+
+// "now", "5m ago", "3h ago", "2d ago", then "28 Nov"
+export function timeAgo(iso: string): string {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return "now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  if (seconds < 7 * 86400) return `${Math.floor(seconds / 86400)}d ago`;
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const d = new Date(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}

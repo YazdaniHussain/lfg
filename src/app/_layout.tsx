@@ -5,15 +5,19 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { NotificationsProvider } from "@/lib/notifications";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="light" />
-      {/* Draws the "icon grows into the next screen" effect above every screen. */}
-      <ZoomTransitionProvider>
-        <RootNavigator />
-      </ZoomTransitionProvider>
+      {/* Live unread count + the banner that slides in when one arrives. */}
+      <NotificationsProvider>
+        {/* Draws the "icon grows into the next screen" effect above every screen. */}
+        <ZoomTransitionProvider>
+          <RootNavigator />
+        </ZoomTransitionProvider>
+      </NotificationsProvider>
     </AuthProvider>
   );
 }
