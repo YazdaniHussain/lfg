@@ -8,6 +8,7 @@ import { DateChips } from "@/components/date-chips";
 import { LiveDot } from "@/components/live-dot";
 import { TurfMap } from "@/components/map/turf-map";
 import { PressableScale } from "@/components/pressable-scale";
+import { ReportTurf } from "@/components/report-turf";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
@@ -175,7 +176,7 @@ export default function TurfScreen() {
       </Appear>
 
       {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
-          tournaments (Step 16), Report this turf (Step 8). */}
+          tournaments (Step 16). */}
 
       {/* Dates and slots */}
       <Appear index={4} style={styles.section}>
@@ -202,6 +203,8 @@ export default function TurfScreen() {
           ))
         )}
       </View>
+
+      <ReportTurf turfId={turf.id} />
     </ScrollView>
   );
 }

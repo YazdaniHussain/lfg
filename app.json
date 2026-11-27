@@ -34,6 +34,12 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "LFG uses your photos to add pictures of your turf and your trade licence."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "LFG uses your location to show nearby turfs and to pin your turf's exact location."

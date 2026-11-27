@@ -65,6 +65,8 @@ function RootNavigator() {
       <Stack.Screen name="join/[slotId]" options={{ title: "Join" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
+      <Stack.Screen name="list-turf" options={{ title: "List a turf", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="owner-turf/[id]" options={{ title: "My turf" }} />
     </Stack>
   );
 }
