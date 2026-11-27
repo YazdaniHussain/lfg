@@ -1,0 +1,217 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+
+import { Appear } from "@/components/appear";
+import { Avatar } from "@/components/avatar";
+import { SmallButton } from "@/components/small-button";
+import { StatsCard } from "@/components/stats/stats-card";
+import { RequirePlayer } from "@/components/require-player";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { fetchPublicProfile, type PublicProfile } from "@/lib/profiles";
+
+const AVATAR = 96;
+
+// A player's profile page. Public: stats + bio. Private: just "private".
+export default function ProfilePageScreen() {
+  const { username } = useLocalSearchParams<{ username: string }>();
+  return (
+    <RequirePlayer action="view profiles">
+      <ProfilePage username={username} />
+    </RequirePlayer>
+  );
+}
+
+function ProfilePage({ username }: { username: string }) {
+  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchPublicProfile(username)
+      .then(setProfile)
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [username]);
+
+  if (loading) {
+    return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
+  }
+  if (!profile) {
+    return (
+      <View style={styles.centre}>
+        <MaterialCommunityIcons name="account-question-outline" size={56} color={colors.textMuted} />
+        <Text style={styles.muted}>{error ?? `No player called @${username}.`}</Text>
+      </View>
+    );
+  }
+
+  const hidden = profile.is_private && !profile.is_me; // private and not you: show nothing else
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title: `@${profile.username}` }} />
+
+      <View style={styles.header}>
+        <HaloAvatar profile={profile} />
+        <Appear index={1} style={styles.headerText}>
+          <Text style={styles.username}>@{profile.username}</Text>
+          {profile.member_since ? <Text style={styles.muted}>On LFG since {profile.member_since}</Text> : null}
+          {profile.is_private ? (
+            <View style={styles.privatePill}>
+              <MaterialCommunityIcons name="lock-outline" size={12} color={colors.textMuted} />
+              <Text style={styles.privatePillText}>Private account</Text>
+            </View>
+          ) : null}
+        </Appear>
+        {profile.bio && !hidden ? (
+          <Appear index={2}>
+            <Text style={styles.bio}>{profile.bio}</Text>
+          </Appear>
+        ) : null}
+      </View>
+
+      {profile.is_me ? (
+        <Appear index={2} style={styles.meRow}>
+          <Text style={styles.muted}>
+            {profile.is_private ? "Only you see this. Others see \"This account is private\"." : "This is how other players see you."}
+          </Text>
+          <SmallButton title="Edit profile" onPress={() => router.push("/edit-profile")} />
+        </Appear>
+      ) : null}
+
+      {hidden ? (
+        <Appear index={2} style={styles.privateCard}>
+          <MaterialCommunityIcons name="lock" size={36} color={colors.textMuted} />
+          <Text style={styles.privateTitle}>This account is private</Text>
+          <Text style={styles.muted}>@{profile.username} keeps their games and stats to themselves.</Text>
+        </Appear>
+      ) : profile.stats ? (
+        <StatsCard stats={profile.stats} aboutSomeoneElse={!profile.is_me} />
+      ) : null}
+
+      {/* Step 15 adds the player's turf photos here. */}
+    </ScrollView>
+  );
+}
+
+// The avatar with a lime ring that grows out around it when the page opens.
+function HaloAvatar({ profile }: { profile: PublicProfile }) {
+  const ring = useSharedValue(0);
+
+  useEffect(() => {
+    ring.set(withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) }));
+  }, [ring]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: ring.get(),
+    transform: [{ scale: 0.7 + 0.3 * ring.get() }],
+  }));
+  const avatarStyle = useAnimatedStyle(() => ({
+    opacity: 0.3 + 0.7 * ring.get(),
+    transform: [{ scale: 0.9 + 0.1 * ring.get() }],
+  }));
+
+  return (
+    <View style={styles.haloBox}>
+      <Animated.View style={[styles.halo, ringStyle]} />
+      <Animated.View style={avatarStyle}>
+        <Avatar path={profile.avatar_path} name={profile.username} size={AVATAR} />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  centre: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  header: {
+    alignItems: "center",
+    gap: spacing.md,
+    paddingTop: spacing.md,
+  },
+  haloBox: {
+    width: AVATAR + 20,
+    height: AVATAR + 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  halo: {
+    position: "absolute",
+    width: AVATAR + 20,
+    height: AVATAR + 20,
+    borderRadius: (AVATAR + 20) / 2,
+    borderWidth: 3,
+    borderColor: colors.accent,
+  },
+  headerText: {
+    alignItems: "center",
+    gap: 4,
+  },
+  username: {
+    color: colors.text,
+    fontSize: fontSize.xxl,
+    fontWeight: "900",
+  },
+  privatePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  privatePillText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+  },
+  bio: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  meRow: {
+    gap: spacing.sm,
+    alignItems: "stretch",
+  },
+  privateCard: {
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+  },
+  privateTitle: {
+    color: colors.text,
+    fontSize: fontSize.xl,
+    fontWeight: "800",
+  },
+  muted: {
+    color: colors.textMuted,
+    fontSize: fontSize.md,
+    textAlign: "center",
+  },
+});

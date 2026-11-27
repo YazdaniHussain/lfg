@@ -47,9 +47,10 @@ LFG helps cricket/football players fill turf slots. Groups book a turf but often
 13. Cancel: the payer can cancel until 1 hour before start (simulated refund). A joiner cancelling frees their spots. A host cancelling cancels the whole slot: everyone refunded and notified, slot reset.
 14. (Removed: no waitlist. A full game is just full.)
 15. My games: upcoming, past, cancelled; each opens its pass.
-16. Profile stats: one card with games played (past, not cancelled; booked or joined with a code), hours played, favourite turf and a weekly streak (played at least once in each of the last N weeks). (Removed: levels, achievements, reliability, public profiles, leaderboard.)
+16. Profile stats: one card with games played (past, not cancelled; booked or joined with a code), hours played, favourite turf and a weekly streak (played at least once in each of the last N weeks). (Removed: levels, achievements, reliability, leaderboard.)
 17. Story stickers: after a game, "Share to story" makes a 1080x1920 image that is GENERATED on the spot and unique to that game: generative art (react-native-svg) drawn from a seeded random generator keyed by the booking, so no two stickers look alike, plus the game's real details (turf, date, sport, game number, streak). Phones: share sheet (react-native-view-shot + expo-sharing); web: download the PNG. Not a plain template card.
-20. Reviews: after a past game, rate the turf 1-5 stars + optional text, once per booking. A review can include up to 3 photos (uploaded to the player's own folder in "media"), shown as "Player photos" on the turf page.
+18. Players and profiles: search players by username; a profile page /u/[username]. Public account: avatar, @username, bio, stats card, favourite turf, streak and the player's turf photos. Private account: only avatar, @username and "This account is private". NEVER gender, email, phone or full name. One "Private account" switch controls the profile page and Who's playing (private players show as "Private player"). No followers or follow requests.
+20. Reviews: OPTIONAL and only after a game the player was in: rate the turf 1-5 stars + optional text, once per booking, plus up to 3 photos (player's own folder in "media"). The turf is tagged automatically. Photos appear in two places: the turf page section "Players who played here" and the player's own profile.
 21. Tournaments tab: upcoming tournaments (nearly-full highlighted); tournament page; register (team: team name + players, or solo); pay.
 22. Notifications: bell with a live unread count and an in-app inbox. (Phone push notifications need a development build; later.)
 
@@ -106,5 +107,5 @@ Someone joined your slot (host); host cancelled (everyone in the slot); tourname
 
 ## Releases and steps
 v1 core: 1 database + turf list; 2 turf page + slots; 3 accounts with two roles; 4 booking + pay (row locking) + spot numbers; 5 join + live + gender rules + WhatsApp share; 5b two booking modes (individual / whole turf) + booking codes; 6 race test; 7 maps + navigation; 8 owner listing + automatic checks + reports; 9 notifications; 10 booking passes (code + Send to WhatsApp), cancel, owner bookings list with Arrived; 10b join with code (friends add themselves to a booking); 11 polish + deploy v1.
-v1.1 stats + business: 12 profile stats card (with weekly streak); 13 generative story stickers; 14 owner insights + expenses + profit/loss; 15 reviews (stars, text, up to 3 photos).
+v1.1 stats + business: 12 profile stats card (with weekly streak); 12b player search + public/private profiles; 13 generative story stickers; 14 owner insights + expenses + profit/loss; 15 reviews (stars, text, up to 3 photos).
 v1.2 community + trust: 16 tournaments; 18 AI document check; 19 final polish + redeploy. (17 removed.)

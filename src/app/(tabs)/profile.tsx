@@ -121,6 +121,17 @@ export default function ProfileScreen() {
       {profile ? (
         <View style={styles.buttonRow}>
           <SmallButton title="Edit profile" onPress={() => router.push("/edit-profile")} />
+          {!isOwner && profile.username ? (
+            <SmallButton
+              title="View my profile"
+              onPress={() => router.push({ pathname: "/u/[username]", params: { username: profile.username! } })}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {!isOwner ? (
+        <View style={styles.buttonRow}>
+          <SmallButton title="Find players" onPress={() => router.push("/search")} />
         </View>
       ) : null}
 
@@ -133,20 +144,20 @@ export default function ProfileScreen() {
         )
       ) : null}
 
-      {/* Players: privacy for "Who's playing". */}
+      {/* Players: one switch for the profile page and Who's playing. */}
       {!isOwner && profile ? (
         <Appear index={5} style={styles.switchRow}>
           <View style={styles.switchText}>
-            <Text style={styles.switchTitle}>Show my username in games</Text>
+            <Text style={styles.switchTitle}>Private account</Text>
             <Text style={styles.switchHint}>
               {profile.is_public
-                ? "Others see @" + profile.username + " in Who's playing."
-                : "Others see \"Private player\" instead."}
+                ? "Anyone on LFG can see your profile and stats."
+                : "Others only see your username and \"This account is private\". In games you show as \"Private player\"."}
             </Text>
           </View>
           <Switch
-            value={profile.is_public}
-            onValueChange={toggleShowUsername}
+            value={!profile.is_public}
+            onValueChange={(isPrivate) => toggleShowUsername(!isPrivate)}
             disabled={savingPrivacy}
             trackColor={{ false: colors.border, true: colors.accent }}
             thumbColor={colors.text}

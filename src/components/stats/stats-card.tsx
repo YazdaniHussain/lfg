@@ -8,7 +8,8 @@ import type { MyStats } from "@/lib/stats";
 import { useCountUp } from "@/lib/use-count-up";
 
 // The player's stats: big rolling numbers, the streak, favourite turf, 6-month bars.
-export function StatsCard({ stats }: { stats: MyStats }) {
+// aboutSomeoneElse: wording for another player's profile page.
+export function StatsCard({ stats, aboutSomeoneElse = false }: { stats: MyStats; aboutSomeoneElse?: boolean }) {
   const games = useCountUp(stats.games_played, 700);
   const hours = useCountUp(Math.round(stats.hours_played), 700);
   const streak = useCountUp(stats.weekly_streak, 700);
@@ -28,9 +29,13 @@ export function StatsCard({ stats }: { stats: MyStats }) {
             {streak}-week streak
           </Text>
           <Text style={[styles.streakHint, stats.weekly_streak > 0 && styles.onAccent]}>
-            {stats.weekly_streak > 0
-              ? "Play once this week to keep it going."
-              : "Play once this week to start a streak."}
+            {aboutSomeoneElse
+              ? stats.weekly_streak > 0
+                ? `Played every week for ${stats.weekly_streak} ${stats.weekly_streak === 1 ? "week" : "weeks"}.`
+                : "No streak right now."
+              : stats.weekly_streak > 0
+                ? "Play once this week to keep it going."
+                : "Play once this week to start a streak."}
           </Text>
         </View>
       </Appear>

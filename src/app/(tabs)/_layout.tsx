@@ -3,7 +3,7 @@ import { Tabs } from "expo-router/js-tabs";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
 
-import { BellButton } from "@/components/bell-button";
+import { HeaderActions } from "@/components/header-actions";
 import { colors, fontSize } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 
@@ -26,7 +26,7 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        headerRight: () => <BellButton />,
+        headerRight: () => <HeaderActions showSearch={!isOwner} />,
         tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,

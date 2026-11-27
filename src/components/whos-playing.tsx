@@ -1,9 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn } from "react-native-reanimated";
 
 import { Avatar } from "@/components/avatar";
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchSlotPlayers, type SlotPlayer } from "@/lib/stats";
 
@@ -34,18 +36,23 @@ export function WhosPlaying({ slotId }: { slotId: string }) {
           <Animated.View
             key={`${p.username ?? "private"}-${i}`}
             entering={FadeIn.delay(i * 60).duration(250).easing(Easing.out(Easing.cubic))}
-            style={styles.chip}
           >
-            {p.is_private ? (
-              <View style={styles.privateIcon}>
-                <MaterialCommunityIcons name="incognito" size={14} color={colors.textMuted} />
-              </View>
-            ) : (
-              <Avatar path={p.avatar_path} name={p.username ?? "?"} size={22} />
-            )}
-            <Text style={[styles.name, p.is_private && styles.private]}>
-              {p.is_private ? "Private player" : `@${p.username}`}
-            </Text>
+            <PressableScale
+              style={styles.chip}
+              disabled={p.is_private || !p.username}
+              onPress={() => router.push({ pathname: "/u/[username]", params: { username: p.username! } })}
+            >
+              {p.is_private ? (
+                <View style={styles.privateIcon}>
+                  <MaterialCommunityIcons name="incognito" size={14} color={colors.textMuted} />
+                </View>
+              ) : (
+                <Avatar path={p.avatar_path} name={p.username ?? "?"} size={22} />
+              )}
+              <Text style={[styles.name, p.is_private && styles.private]}>
+                {p.is_private ? "Private player" : `@${p.username}`}
+              </Text>
+            </PressableScale>
           </Animated.View>
         ))}
         {guests > 0 ? (
