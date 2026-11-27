@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   errorBox: {
-    backgroundColor: "#2A1212",
+    backgroundColor: colors.dangerSurface,
     borderColor: colors.danger,
     borderWidth: 1,
     borderRadius: radius.md,

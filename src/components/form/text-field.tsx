@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   },
   boxFocused: {
     borderColor: colors.accent,
-    backgroundColor: "#1A1F0D", // card colour with a hint of lime
+    backgroundColor: colors.accentSurface, // card colour with a hint of lime
   },
   boxError: {
     borderColor: colors.danger,

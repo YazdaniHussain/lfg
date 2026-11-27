@@ -8,7 +8,6 @@ import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
 import { TurfCard } from "@/components/turf-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { supabase } from "@/lib/supabase";
 import { fetchNearbyTurfs, type TurfWithDistance } from "@/lib/turfs";
 
 export default function Home() {
@@ -19,9 +18,6 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null); // pin tapped on the map
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // TEMPORARY Supabase connection check. Remove in Step 11.
-  const [supabaseStatus, setSupabaseStatus] = useState("Checking Supabase...");
 
   // Bumping this number re-runs the loading effect below ("Try again" button).
   const [reloadCount, setReloadCount] = useState(0);
@@ -37,15 +33,6 @@ export default function Home() {
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
   }, [reloadCount]);
-
-  useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(({ error }) =>
-        setSupabaseStatus(error ? `Supabase error: ${error.message}` : "Supabase connected ✓")
-      )
-      .catch((err: Error) => setSupabaseStatus(`Supabase error: ${err.message}`));
-  }, []);
 
   function retry() {
     setLoading(true);
@@ -77,7 +64,6 @@ export default function Home() {
         {usingFallback && !loading && (
           <Text style={styles.note}>Showing distances from Anantapur</Text>
         )}
-        <Text style={styles.debug}>{supabaseStatus}</Text>
       </View>
 
       {loading ? (
@@ -192,10 +178,6 @@ const styles = StyleSheet.create({
   note: {
     color: colors.textMuted,
     fontSize: fontSize.md,
-  },
-  debug: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
   },
   gridRow: {
     gap: spacing.md,

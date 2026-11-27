@@ -5,11 +5,11 @@ import { formatRupees } from "@/lib/pricing";
 import { formatShortStart } from "@/lib/time";
 import type { Sport } from "@/lib/turfs";
 
-// Base address for links in shared messages. After we deploy the web app
-// (Step 11), set EXPO_PUBLIC_WEB_URL in .env to the live site. Until then:
-// the current web address when running on web, or the local dev address.
+// Base address for links in shared messages: the live site from
+// EXPO_PUBLIC_SITE_URL in .env. Without it: the current web address when
+// running on web, or the local dev address.
 function webBaseUrl(): string {
-  const fromEnv = process.env.EXPO_PUBLIC_WEB_URL;
+  const fromEnv = process.env.EXPO_PUBLIC_SITE_URL;
   if (fromEnv) return fromEnv.replace(/\/$/, "");
   if (Platform.OS === "web" && typeof window !== "undefined") return window.location.origin;
   return "http://localhost:8081";

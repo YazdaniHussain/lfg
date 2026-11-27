@@ -9,6 +9,8 @@ export const colors = {
   text: "#FFFFFF",
   textMuted: "#8A8A8A",
   danger: "#FF5C5C",
+  dangerSurface: "#2A1212", // background of error boxes
+  accentSurface: "#1A1F0D", // card colour with a hint of lime (focused inputs)
 };
 
 export const spacing = {

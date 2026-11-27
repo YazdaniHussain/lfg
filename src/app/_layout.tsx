@@ -6,8 +6,10 @@ import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { NotificationsProvider } from "@/lib/notifications";
+import { useWebTitle } from "@/lib/use-web-title";
 
 export default function RootLayout() {
+  useWebTitle(); // browser tab says "LFG"
   return (
     <AuthProvider>
       <StatusBar style="light" />
