@@ -33,6 +33,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   const usernameCheck = useUsernameCheck(username, profile.username);
   const [gender, setGender] = useState<Gender | null>(profile.gender);
   const [mobile, setMobile] = useState((profile.phone ?? "").replace(/^\+91/, ""));
+  const [bio, setBio] = useState(profile.bio ?? "");
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,8 +58,8 @@ function EditProfileForm({ profile }: { profile: Profile }) {
     // Only the columns this role uses. "role" can't be changed: the database
     // doesn't allow updating that column at all.
     const changes = isOwner
-      ? { full_name: fullName.trim(), phone: `+91${mobile}` }
-      : { full_name: fullName.trim(), username, gender };
+      ? { full_name: fullName.trim(), phone: `+91${mobile}`, bio: bio.trim() || null }
+      : { full_name: fullName.trim(), username, gender, bio: bio.trim() || null };
 
     setSaving(true);
     const { error } = await supabase.from("profiles").update(changes).eq("id", profile.id);
@@ -114,7 +115,16 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         </>
       )}
 
-      {formError ? <Text style={styles.error}>{formError}</Text> : null}
+      <TextField
+        label={`Bio (${bio.length}/160)`}
+        value={bio}
+        onChangeText={setBio}
+        placeholder={isOwner ? "About your turfs" : "e.g. Weekend cricketer, left-arm spin"}
+        multiline
+        maxLength={160} // same limit as the database
+      />
+
+      {formError ?<Text style={styles.error}>{formError}</Text> : null}
 
       <PrimaryButton title="Save changes" onPress={handleSave} loading={saving} disabled={hasErrors} />
     </FormScreen>

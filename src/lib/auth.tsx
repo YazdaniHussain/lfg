@@ -14,6 +14,9 @@ export type Profile = {
   phone: string | null; // owners only
   gender: "male" | "female" | "other" | null;
   skill_level: "casual" | "intermediate" | "competitive" | null;
+  avatar_path: string | null; // in the public "media" bucket
+  bio: string | null;
+  is_public: boolean; // false = shown as "Private player" in Who's playing
 };
 
 type AuthContextValue = {
@@ -33,7 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 async function fetchProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, role, full_name, username, phone, gender, skill_level")
+    .select("id, role, full_name, username, phone, gender, skill_level, avatar_path, bio, is_public")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(error.message);

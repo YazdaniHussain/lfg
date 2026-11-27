@@ -10,6 +10,7 @@ import { PrimaryButton } from "@/components/form/primary-button";
 import { CancelledStamp } from "@/components/games/cancelled-stamp";
 import { PressableScale } from "@/components/pressable-scale";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
+import { WhosPlaying } from "@/components/whos-playing";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import {
@@ -146,6 +147,12 @@ export default function PassScreen() {
           {cancelled ? <CancelledStamp animate={justCancelled} /> : null}
         </View>
       </PrintReveal>
+
+      {!cancelled ? (
+        <Appear index={2}>
+          <WhosPlaying slotId={slot.id} />
+        </Appear>
+      ) : null}
 
       {!cancelled ? (
         <Appear index={3} style={styles.actions}>

@@ -11,6 +11,7 @@ import { PrimaryButton } from "@/components/form/primary-button";
 import { LiveSpotsLeft } from "@/components/live-spots-left";
 import { RequirePlayer } from "@/components/require-player";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
+import { WhosPlaying } from "@/components/whos-playing";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import {
   fetchSlotForBooking,
@@ -189,6 +190,10 @@ function JoinGame({ slotId }: { slotId: string }) {
             GENDER_RULE_LABELS[slot.gender_rule],
           ]}
         />
+      </Appear>
+
+      <Appear index={2}>
+        <WhosPlaying slotId={slot.id} />
       </Appear>
 
       <Appear index={2} style={styles.section}>
