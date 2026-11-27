@@ -1,16 +1,156 @@
-import { useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { colors, fontSize, spacing } from "@/constants/theme";
+import { DateChips } from "@/components/date-chips";
+import { SlotRow } from "@/components/slot-row";
+import { TurfPhotos } from "@/components/turf-photos";
+import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { fetchSlotsForDay, type Slot } from "@/lib/slots";
+import { nextDays, type DayOption } from "@/lib/time";
+import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
-// Placeholder. The real turf page (details, dates, slots) comes in Step 2.
 export default function TurfScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
+  const [turf, setTurf] = useState<TurfDetails | null>(null);
+  const [turfLoading, setTurfLoading] = useState(true);
+  const [turfError, setTurfError] = useState<string | null>(null);
+
+  const [days] = useState(() => nextDays(7));
+  const [selectedDay, setSelectedDay] = useState<DayOption>(days[0]);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(true);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+
+  // Load the turf once.
+  useEffect(() => {
+    fetchTurfDetails(id)
+      .then(setTurf)
+      .catch((e: Error) => setTurfError(e.message))
+      .finally(() => setTurfLoading(false));
+  }, [id]);
+
+  // Load slots whenever the chosen day changes.
+  useEffect(() => {
+    // If the user taps another day before this request finishes, ignore the old answer.
+    let ignore = false;
+    fetchSlotsForDay(id, selectedDay.startIso, selectedDay.endIso)
+      .then((rows) => {
+        if (!ignore) {
+          setSlots(rows);
+          setSlotsError(null);
+        }
+      })
+      .catch((e: Error) => {
+        if (!ignore) setSlotsError(e.message);
+      })
+      .finally(() => {
+        if (!ignore) setSlotsLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [id, selectedDay]);
+
+  function chooseDay(day: DayOption) {
+    if (day.key === selectedDay.key) return;
+    setSlotsLoading(true);
+    setSelectedDay(day);
+  }
+
+  if (turfLoading) {
+    return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
+  }
+  if (turfError || !turf) {
+    return (
+      <View style={styles.centre}>
+        <Text style={styles.errorText}>{turfError ?? "Turf not found."}</Text>
+      </View>
+    );
+  }
+
+  const cap = turf.max_players + turf.max_extra_players;
+  const size = `${Number(turf.length_m)} x ${Number(turf.width_m)} m`;
+  const area = `${Math.round(Number(turf.area_sqm))} m²`;
+
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>Turf page coming in Step 2</Text>
-      <Text style={styles.id}>Turf id: {id}</Text>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title: turf.name }} />
+
+      <TurfPhotos paths={turf.photo_paths} />
+
+      {/* Name, address, tags */}
+      <View style={styles.section}>
+        <Text style={styles.name}>{turf.name}</Text>
+        <View style={styles.inline}>
+          <MaterialCommunityIcons name="map-marker" size={16} color={colors.textMuted} />
+          <Text style={styles.address}>{turf.address}</Text>
+        </View>
+        <View style={styles.tagRow}>
+          {turf.sports.map((sport) => (
+            <View key={sport} style={styles.tag}>
+              <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={16} color={colors.accent} />
+              <Text style={styles.tagText}>{SPORT_LABELS[sport]}</Text>
+            </View>
+          ))}
+          <View style={styles.tag}>
+            <MaterialCommunityIcons
+              name={turf.is_outdoor ? "weather-sunny" : "home-roof"}
+              size={16}
+              color={colors.textMuted}
+            />
+            <Text style={styles.tagText}>{turf.is_outdoor ? "Outdoor" : "Indoor"}</Text>
+          </View>
+          <View style={styles.tag}>
+            <MaterialCommunityIcons name="ruler-square" size={16} color={colors.textMuted} />
+            <Text style={styles.tagText}>
+              {size} · {area}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Pricing: big bold numbers */}
+      <View style={styles.statGrid}>
+        <Stat value={`₹${turf.price_per_person}`} label="per person" highlight />
+        <Stat value={String(turf.max_players)} label="max players" />
+        <Stat value={`₹${turf.extra_player_price}`} label="per extra player" />
+        <Stat value={String(turf.max_extra_players)} label="max extra players" />
+      </View>
+
+      {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
+          map + Navigate (Step 7), Updates (Step 17), tournaments (Step 16),
+          Report this turf (Step 8), rain chance for outdoor turfs (Step 15). */}
+
+      {/* Dates and slots */}
+      <View style={styles.section}>
+        <Text style={styles.heading}>Pick a date</Text>
+        <DateChips days={days} selectedKey={selectedDay.key} onSelect={chooseDay} />
+      </View>
+
+      <View style={styles.slotList}>
+        {slotsLoading ? (
+          <ActivityIndicator color={colors.accent} style={styles.slotsSpinner} />
+        ) : slotsError ? (
+          <Text style={styles.errorText}>{`Couldn't load slots: ${slotsError}`}</Text>
+        ) : slots.length === 0 ? (
+          <Text style={styles.muted}>No more slots on this day.</Text>
+        ) : (
+          slots.map((slot) => <SlotRow key={slot.id} slot={slot} cap={cap} />)
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Stat({ value, label, highlight }: { value: string; label: string; highlight?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, highlight && styles.statValueHighlight]}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
@@ -19,18 +159,103 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.xl,
+  },
+  centre: {
+    flex: 1,
+    backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.xl,
+  },
+  section: {
     gap: spacing.sm,
   },
-  title: {
+  name: {
+    color: colors.text,
+    fontSize: fontSize.xxl,
+    fontWeight: "900",
+  },
+  inline: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.xs,
+  },
+  address: {
+    flex: 1,
+    color: colors.textMuted,
+    fontSize: fontSize.md,
+  },
+  tagRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  tag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  tagText: {
+    color: colors.text,
+    fontSize: fontSize.sm,
+  },
+  statGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  stat: {
+    flexBasis: "48%", // two per row with the gap
+    flexGrow: 1,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  statValue: {
+    color: colors.text,
+    fontSize: fontSize.xxl,
+    fontWeight: "900",
+  },
+  statValueHighlight: {
+    color: colors.accent,
+  },
+  statLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    marginTop: 2,
+  },
+  heading: {
     color: colors.text,
     fontSize: fontSize.xl,
     fontWeight: "800",
   },
-  id: {
+  slotList: {
+    gap: spacing.sm,
+  },
+  slotsSpinner: {
+    marginVertical: spacing.xl,
+  },
+  muted: {
     color: colors.textMuted,
-    fontSize: fontSize.sm,
+    fontSize: fontSize.md,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: fontSize.md,
+    textAlign: "center",
   },
 });

@@ -2,11 +2,10 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatKm } from "@/lib/distance";
 import type { TurfListItem } from "@/lib/turfs";
-
-const SPORT_ICONS = { cricket: "cricket", football: "soccer" } as const;
 
 type Props = {
   turf: TurfListItem;

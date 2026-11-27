@@ -50,3 +50,45 @@ export async function fetchNearbyTurfs(): Promise<{
 
   return { items, usingFallback: location.isFallback };
 }
+
+// ---------- Turf page ----------
+
+const TURF_DETAIL_COLUMNS =
+  "id, name, address, sports, is_outdoor, length_m, width_m, area_sqm, max_players, " +
+  "price_per_person, extra_player_price, max_extra_players, photo_paths";
+
+export type TurfDetails = {
+  id: string;
+  name: string;
+  address: string;
+  sports: Sport[];
+  is_outdoor: boolean;
+  length_m: number;
+  width_m: number;
+  area_sqm: number;
+  max_players: number;
+  price_per_person: number;
+  extra_player_price: number;
+  max_extra_players: number;
+  photo_paths: string[];
+};
+
+// Returns null if the turf doesn't exist or isn't visible (e.g. hidden).
+export async function fetchTurfDetails(id: string): Promise<TurfDetails | null> {
+  const { data, error } = await supabase
+    .from("turfs")
+    .select(TURF_DETAIL_COLUMNS)
+    .eq("id", id)
+    .eq("status", "active")
+    .maybeSingle(); // 0 rows -> null instead of an error
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data as TurfDetails | null;
+}
+
+// Turf photos live in the public "media" bucket; turn a stored path into a URL.
+export function mediaUrl(path: string): string {
+  return supabase.storage.from("media").getPublicUrl(path).data.publicUrl;
+}
