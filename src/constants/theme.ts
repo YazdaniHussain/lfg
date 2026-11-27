@@ -1,0 +1,37 @@
+// One place for the app's look. Change a value here and every screen follows.
+
+export const colors = {
+  background: "#0B0B0B", // near-black page background
+  card: "#161616", // cards sit slightly lighter than the page
+  border: "#262626",
+  accent: "#C6FF00", // the one bright lime accent
+  onAccent: "#0B0B0B", // text placed on top of lime
+  text: "#FFFFFF",
+  textMuted: "#8A8A8A",
+  danger: "#FF5C5C",
+};
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  xxl: 32,
+};
+
+export const radius = {
+  sm: 8,
+  md: 14,
+  lg: 20,
+  pill: 999, // fully rounded ends
+};
+
+export const fontSize = {
+  sm: 12,
+  md: 14,
+  lg: 16,
+  xl: 20,
+  xxl: 28,
+  hero: 96,
+};
