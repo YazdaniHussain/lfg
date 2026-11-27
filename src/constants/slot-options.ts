@@ -1,28 +1,26 @@
-import type { GenderRule } from "@/lib/booking";
-import type { SkillLevel } from "@/lib/slots";
+import type { GenderRule } from "@/lib/slots";
 
-// "Who can join" choices for an OPEN slot. Values match slots.gender_rule.
+// "Who can join" choices. Values match slots.gender_rule.
 export const GENDER_RULE_OPTIONS: { value: GenderRule; label: string }[] = [
   { value: "all", label: "Everyone" },
   { value: "men", label: "Men only" },
   { value: "women", label: "Women only" },
 ];
 
-// Skill level for an OPEN slot. Values match slots.skill_level.
-export const SLOT_SKILL_OPTIONS: { value: SkillLevel; label: string }[] = [
-  { value: "any", label: "Any" },
-  { value: "casual", label: "Casual" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "competitive", label: "Competitive" },
-];
-
-// The host takes spot 1, so they can only pick a rule they fit
-// (the database checks this too).
+// All three choices are always shown. The one the host doesn't fit is greyed
+// out, because the host plays in the game too (the database checks this as well).
 export function genderRulesFor(gender: string | null | undefined) {
-  return GENDER_RULE_OPTIONS.filter(
-    (option) =>
-      option.value === "all" ||
-      (option.value === "men" && gender === "male") ||
-      (option.value === "women" && gender === "female")
-  );
+  return GENDER_RULE_OPTIONS.map((option) => ({
+    ...option,
+    disabled:
+      (option.value === "men" && gender !== "male") ||
+      (option.value === "women" && gender !== "female"),
+  }));
+}
+
+// Short reason for the greyed-out option(s), shown under the bar.
+export function genderRuleHint(gender: string | null | undefined): string | null {
+  if (gender === "male") return "Women-only games are created by women players.";
+  if (gender === "female") return "Men-only games are created by men players.";
+  return "Men-only and women-only games are created by men and women players.";
 }

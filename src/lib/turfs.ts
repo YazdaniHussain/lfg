@@ -7,7 +7,7 @@ export type Sport = "cricket" | "football";
 // Only the columns the list needs. (Players aren't allowed to read
 // licence or GSTIN columns at all, so we never use select("*") on turfs.)
 const TURF_LIST_COLUMNS =
-  "id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person";
+  "id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person, price_per_hour";
 
 export type TurfListItem = {
   id: string;
@@ -19,7 +19,8 @@ export type TurfListItem = {
   length_m: number;
   width_m: number;
   max_players: number;
-  price_per_person: number;
+  price_per_person: number; // individual booking: per person
+  price_per_hour: number; // group booking: whole turf for one hour
 };
 
 export async function fetchActiveTurfs(): Promise<TurfListItem[]> {
@@ -55,7 +56,7 @@ export async function fetchNearbyTurfs(): Promise<{
 
 const TURF_DETAIL_COLUMNS =
   "id, name, address, sports, is_outdoor, length_m, width_m, area_sqm, max_players, " +
-  "price_per_person, extra_player_price, max_extra_players, photo_paths";
+  "price_per_person, price_per_hour, photo_paths";
 
 export type TurfDetails = {
   id: string;
@@ -66,10 +67,9 @@ export type TurfDetails = {
   length_m: number;
   width_m: number;
   area_sqm: number;
-  max_players: number;
+  max_players: number; // individual bookings fill up to this
   price_per_person: number;
-  extra_player_price: number;
-  max_extra_players: number;
+  price_per_hour: number;
   photo_paths: string[];
 };
 

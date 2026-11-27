@@ -64,6 +64,14 @@ export function formatTimeRange(startIso: string, endIso: string): string {
   return `${start.text} ${start.period} - ${end.text} ${end.period}`;
 }
 
+// "Sat 7 PM" or "Sat 7:30 PM" (IST), for short messages like WhatsApp shares.
+export function formatShortStart(iso: string): string {
+  const ist = toIstWallClock(new Date(iso));
+  const { text, period } = hourParts(iso);
+  const time = text.endsWith(":00") ? text.slice(0, -3) : text;
+  return `${WEEKDAYS[ist.getUTCDay()]} ${time} ${period}`;
+}
+
 // "Sat, 28 Nov" (IST calendar day of the given time).
 export function formatDay(iso: string): string {
   const ist = toIstWallClock(new Date(iso));

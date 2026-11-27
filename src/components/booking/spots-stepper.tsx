@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -10,19 +10,20 @@ type Props = {
   min: number;
   max: number;
   onChange: (value: number) => void;
+  caption?: string; // under the number; default "of N spots"
 };
 
-// −  7  +   The number "pops" each time it changes.
-export function SpotsStepper({ value, min, max, onChange }: Props) {
+// −  7  +   The number fades to its new value each time it changes.
+export function SpotsStepper({ value, min, max, onChange, caption }: Props) {
   return (
     <View style={styles.row}>
       <StepButton icon="minus" disabled={value <= min} onPress={() => onChange(value - 1)} />
       <View style={styles.valueBox}>
-        {/* key={value}: a new Text each time, so the ZoomIn entrance plays on every change. */}
-        <Animated.Text key={value} entering={ZoomIn.duration(180)} style={styles.value}>
+        {/* key={value}: a new Text each time, so it fades in fresh on every change. */}
+        <Animated.Text key={value} entering={FadeIn.duration(160)} style={styles.value}>
           {value}
         </Animated.Text>
-        <Text style={styles.caption}>of {max} spots</Text>
+        <Text style={styles.caption}>{caption ?? `of ${max} spots`}</Text>
       </View>
       <StepButton icon="plus" disabled={value >= max} onPress={() => onChange(value + 1)} />
     </View>
@@ -42,7 +43,7 @@ function StepButton({
     <PressableScale
       onPress={onPress}
       disabled={disabled}
-      scaleTo={0.9}
+      scaleTo={0.95}
       style={[styles.stepButton, disabled && styles.stepButtonDisabled]}
       accessibilityLabel={icon === "plus" ? "Add a spot" : "Remove a spot"}
     >

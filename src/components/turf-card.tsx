@@ -8,6 +8,7 @@ import { useZoomTransition } from "@/components/zoom-transition";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatKm } from "@/lib/distance";
+import { formatRupees } from "@/lib/pricing";
 import type { TurfListItem } from "@/lib/turfs";
 
 type Props = {
@@ -15,11 +16,11 @@ type Props = {
   distanceKm: number;
 };
 
+// Compact tile for the 2-column grid on Home: just what you need to decide
+// at a glance. Everything else is on the turf page.
 export function TurfCard({ turf, distanceKm }: Props) {
-  // numeric columns can be 40 or 40.5; Number() drops a trailing ".0"
-  const size = `${Number(turf.length_m)} x ${Number(turf.width_m)} m`;
   const { zoomFrom } = useZoomTransition();
-  const sportIconRef = useRef<HostInstance>(null); // the first sport icon; the zoom starts from here
+  const sportIconRef = useRef<HostInstance>(null); // the zoom starts from this icon
 
   function openTurf() {
     const navigate = () => router.push({ pathname: "/turf/[id]", params: { id: turf.id } });
@@ -40,36 +41,35 @@ export function TurfCard({ turf, distanceKm }: Props) {
   return (
     <PressableScale style={styles.card} onPress={openTurf}>
       <View style={styles.topRow}>
-        <Text style={styles.name} numberOfLines={1}>
-          {turf.name}
-        </Text>
+        {/* collapsable={false}: Android must keep this View so it can be measured. */}
+        <View ref={sportIconRef} collapsable={false} style={styles.iconCircle}>
+          <MaterialCommunityIcons name={SPORT_ICONS[turf.sports[0]]} size={26} color={colors.onAccent} />
+        </View>
         <Text style={styles.distance}>{formatKm(distanceKm)}</Text>
       </View>
 
-      <View style={styles.tagRow}>
-        {turf.sports.map((sport, index) => (
-          // collapsable={false}: Android must keep this View so it can be measured.
-          <View key={sport} ref={index === 0 ? sportIconRef : undefined} collapsable={false}>
-            <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={20} color={colors.accent} />
-          </View>
-        ))}
-        <View style={styles.tag}>
-          <MaterialCommunityIcons
-            name={turf.is_outdoor ? "weather-sunny" : "home-roof"}
-            size={14}
-            color={colors.textMuted}
-          />
-          <Text style={styles.tagText}>{turf.is_outdoor ? "Outdoor" : "Indoor"}</Text>
-        </View>
-        <Text style={styles.tagText}>{size}</Text>
+      <Text style={styles.name} numberOfLines={2}>
+        {turf.name}
+      </Text>
+
+      <View style={styles.metaRow}>
+        <MaterialCommunityIcons
+          name={turf.is_outdoor ? "weather-sunny" : "home-roof"}
+          size={13}
+          color={colors.textMuted}
+        />
+        <Text style={styles.meta}>{turf.is_outdoor ? "Outdoor" : "Indoor"}</Text>
+        {turf.sports.length > 1 ? (
+          <MaterialCommunityIcons name={SPORT_ICONS[turf.sports[1]]} size={13} color={colors.textMuted} />
+        ) : null}
       </View>
 
-      <View style={styles.bottomRow}>
+      <View>
         <Text style={styles.price}>
-          ₹{turf.price_per_person}
-          <Text style={styles.perPerson}> per person</Text>
+          {formatRupees(turf.price_per_person)}
+          <Text style={styles.per}>/person</Text>
         </Text>
-        <Text style={styles.players}>up to {turf.max_players} players</Text>
+        <Text style={styles.per}>{formatRupees(turf.price_per_hour)}/hr whole turf</Text>
       </View>
     </PressableScale>
   );
@@ -77,62 +77,55 @@ export function TurfCard({ turf, distanceKm }: Props) {
 
 const styles = StyleSheet.create({
   card: {
+    flex: 1, // half the row width in the grid
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
+    padding: spacing.md,
+    gap: spacing.sm,
   },
   topRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
-    gap: spacing.sm,
   },
-  name: {
-    flex: 1, // takes the free space so a long name gets "..." instead of pushing distance off
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
   },
   distance: {
     color: colors.accent,
-    fontSize: fontSize.md,
-    fontWeight: "700",
+    fontSize: fontSize.sm,
+    fontWeight: "800",
   },
-  tagRow: {
+  name: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "800",
+    minHeight: 44, // two lines, so tiles in a row line up
+  },
+  metaRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: spacing.md,
+    gap: 4,
   },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  tagText: {
+  meta: {
     color: colors.textMuted,
-    fontSize: fontSize.md,
-  },
-  bottomRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
+    fontSize: fontSize.sm,
   },
   price: {
     color: colors.text,
-    fontSize: fontSize.xxl,
+    fontSize: fontSize.xl,
     fontWeight: "900",
   },
-  perPerson: {
+  per: {
     color: colors.textMuted,
-    fontSize: fontSize.md,
+    fontSize: fontSize.sm,
     fontWeight: "400",
-  },
-  players: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
   },
 });

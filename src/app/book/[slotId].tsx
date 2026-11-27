@@ -4,26 +4,28 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { Appear } from "@/components/appear";
 import { BookingConfirmed } from "@/components/booking/booking-confirmed";
+import { ModeChooser } from "@/components/booking/mode-chooser";
 import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
 import { PriceBreakdown } from "@/components/booking/price-breakdown";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
-import { VisibilityChoice } from "@/components/booking/visibility-choice";
-import { ChoiceButtons } from "@/components/form/choice-buttons";
+import { VisibilityChoice, type GroupPrivacy } from "@/components/booking/visibility-choice";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { SegmentedControl } from "@/components/form/segmented-control";
 import { RequirePlayer } from "@/components/require-player";
-import { genderRulesFor, SLOT_SKILL_OPTIONS } from "@/constants/slot-options";
+import { genderRuleHint, genderRulesFor } from "@/constants/slot-options";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import {
   bookSlot,
   fetchSlotForBooking,
   type Booking,
+  type BookingMode,
   type GenderRule,
   type SlotForBooking,
-  type Visibility,
 } from "@/lib/booking";
-import { capacity, formatRupees, priceForSpots } from "@/lib/pricing";
-import type { SkillLevel } from "@/lib/slots";
+import { useLiveSlots } from "@/lib/live-slots";
+import { formatJoinPrice, formatRupees, individualPrice } from "@/lib/pricing";
+import { joinShareText } from "@/lib/share";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 export default function BookScreen() {
@@ -37,6 +39,10 @@ export default function BookScreen() {
 
 type Phase = "form" | "paying" | "done";
 
+const MAX_GROUP = 60; // same limit as book_slot
+const MAX_OPEN_SPOTS = 40;
+const JOIN_PRICE_CHOICES = [0, 50, 100, 150]; // one tap instead of typing
+
 function BookSlot({ slotId }: { slotId: string }) {
   const { profile } = useAuth();
 
@@ -44,10 +50,13 @@ function BookSlot({ slotId }: { slotId: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [spots, setSpots] = useState(1);
-  const [visibility, setVisibility] = useState<Visibility>("open");
+  const [mode, setMode] = useState<BookingMode | null>(null);
+  const [spots, setSpots] = useState(1); // individual: spots for me (+ friends)
+  const [groupSize, setGroupSize] = useState(6); // group: people coming with me
+  const [privacy, setPrivacy] = useState<GroupPrivacy>("private");
+  const [openSpots, setOpenSpots] = useState(2);
+  const [joinPrice, setJoinPrice] = useState(0);
   const [genderRule, setGenderRule] = useState<GenderRule>("all");
-  const [skillLevel, setSkillLevel] = useState<SkillLevel>("any");
 
   const [phase, setPhase] = useState<Phase>("form");
   const [payError, setPayError] = useState<string | null>(null);
@@ -60,29 +69,17 @@ function BookSlot({ slotId }: { slotId: string }) {
       .finally(() => setLoading(false));
   }, [slotId]);
 
-  async function handlePay() {
-    if (!slot) return;
-    setPayError(null);
-    setPhase("paying");
-    // Simulated payment: wait 1 second, then book. Booking and paying are one
-    // action, so an unpaid booking can never hold spots.
-    await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS));
-    try {
-      const result = await bookSlot({ slotId: slot.id, spots, visibility, genderRule, skillLevel });
-      setBooking(result);
-      setPhase("done");
-    } catch (e) {
-      setPayError(e instanceof Error ? e.message : "Booking failed. Please try again.");
-      setPhase("form");
-    }
-  }
+  // Live: if someone else books this slot while you're choosing, the screen
+  // switches to "already booked" straight away (only before you pay).
+  useLiveSlots(`id=eq.${slotId}`, (updated) => {
+    if (phase === "form") setSlot((old) => (old ? { ...old, ...updated } : old));
+  });
 
-  // No going back while a payment is in progress.
   const header = (
     <Stack.Screen
       options={{
         title: phase === "done" ? "Booked" : "Book",
-        headerBackVisible: phase !== "paying",
+        headerBackVisible: phase !== "paying", // no going back mid-payment
         gestureEnabled: phase !== "paying",
       }}
     />
@@ -92,34 +89,80 @@ function BookSlot({ slotId }: { slotId: string }) {
     return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
   }
   if (loadError || !slot) {
-    return <Message text={loadError ?? "This slot doesn't exist."} />;
+    return <Message text={loadError ?? "This slot isn't available."} />;
   }
+
+  const isOpen = mode === "individual" || (mode === "group" && privacy === "open");
+  const total =
+    mode === "individual" ? individualPrice(slot.turf, spots) : mode === "group" ? slot.turf.price_per_hour : 0;
+
+  async function handlePay() {
+    if (!slot || !mode) return;
+    setPayError(null);
+    setPhase("paying");
+    // Simulated payment, then the locked database function does the real work.
+    await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS));
+    try {
+      const result = await bookSlot({
+        slotId: slot.id,
+        mode,
+        players: mode === "individual" ? spots : groupSize,
+        genderRule: isOpen ? genderRule : "all",
+        openSpots: mode === "group" && privacy === "open" ? openSpots : 0,
+        joinPrice: mode === "group" && privacy === "open" ? joinPrice : 0,
+      });
+      setBooking(result);
+      setPhase("done");
+    } catch (e) {
+      setPayError(e instanceof Error ? e.message : "Booking failed. Please try again.");
+      setPhase("form");
+    }
+  }
+
   if (phase === "paying") {
     return (
       <>
         {header}
-        <PaymentProgress amount={priceForSpots(slot.turf, spots).total} />
+        <PaymentProgress amount={total} />
       </>
     );
   }
-  if (phase === "done" && booking) {
+
+  if (phase === "done" && booking && mode) {
+    // Room for others? Offer a WhatsApp invite.
+    const left =
+      mode === "individual" ? slot.turf.max_players - spots : privacy === "open" ? openSpots : 0;
+    const pricePerSpot = mode === "individual" ? slot.turf.price_per_person : joinPrice;
+    const shareText =
+      isOpen && left > 0
+        ? joinShareText({
+            slotId: slot.id,
+            spotsLeft: left,
+            sports: slot.turf.sports,
+            turfName: slot.turf.name,
+            startsAt: slot.starts_at,
+            pricePerSpot,
+          })
+        : null;
+    const summary =
+      mode === "individual"
+        ? `${spots} ${spots === 1 ? "spot" : "spots"}`
+        : `Whole turf · ${groupSize} players · ${privacy === "open" ? `+${openSpots} open (${formatJoinPrice(joinPrice)})` : "Private"}`;
     return (
       <>
         {header}
-        <BookingConfirmed booking={booking} slot={slot} visibility={visibility} />
+        <BookingConfirmed booking={booking} slot={slot} summary={summary} shareText={shareText} />
       </>
     );
   }
+
   // Quick checks for a nicer message; the database checks again when booking.
-  if (slot.host_id || slot.booked_count > 0) {
+  if (slot.mode !== null) {
     return <Message text="Someone has already booked this slot." />;
   }
   if (new Date(slot.starts_at) <= new Date()) {
     return <Message text="This slot has already started." />;
   }
-
-  const cap = capacity(slot.turf);
-  const total = priceForSpots(slot.turf, spots).total;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -133,33 +176,73 @@ function BookSlot({ slotId }: { slotId: string }) {
       </Appear>
 
       <Appear index={1} style={styles.section}>
-        <Text style={styles.heading}>How many spots?</Text>
-        <SpotsStepper value={spots} min={1} max={cap} onChange={setSpots} />
+        <Text style={styles.heading}>How do you want to play?</Text>
+        <ModeChooser turf={slot.turf} value={mode} onChange={setMode} />
       </Appear>
 
-      <Appear index={2}>
-        <PriceBreakdown turf={slot.turf} spots={spots} />
-      </Appear>
+      {/* key={mode}: switching mode swaps the form below with a fresh fade-in. */}
+      {mode === "individual" ? (
+        <Appear key="individual" index={0} style={styles.section}>
+          <Text style={styles.heading}>How many spots?</Text>
+          <SpotsStepper value={spots} min={1} max={slot.turf.max_players} onChange={setSpots} />
+          <PriceBreakdown
+            total={total}
+            formula={`${spots} x ${formatRupees(slot.turf.price_per_person)}`}
+            note={`Others can book the other ${slot.turf.max_players - spots} spots.`}
+          />
+        </Appear>
+      ) : null}
 
-      <Appear index={3} style={styles.section}>
-        <Text style={styles.heading}>Who else can play?</Text>
-        <VisibilityChoice value={visibility} onChange={setVisibility} openSpots={cap - spots} />
-      </Appear>
+      {mode === "group" ? (
+        <Appear key="group" index={0} style={styles.section}>
+          <Text style={styles.heading}>Players in your group</Text>
+          <SpotsStepper
+            value={groupSize}
+            min={1}
+            max={MAX_GROUP}
+            onChange={setGroupSize}
+            caption="players coming"
+          />
+          <VisibilityChoice value={privacy} onChange={setPrivacy} />
 
-      {/* Only for OPEN slots. Appear plays when this block shows up. */}
-      {visibility === "open" ? (
-        <Appear index={0} style={styles.section}>
-          <ChoiceButtons
+          {privacy === "open" ? (
+            <Appear index={0} style={styles.section}>
+              <SpotsStepper
+                value={openSpots}
+                min={1}
+                max={MAX_OPEN_SPOTS}
+                onChange={setOpenSpots}
+                caption="spots open to others"
+              />
+              <SegmentedControl
+                label="Each joiner pays"
+                options={JOIN_PRICE_CHOICES.map((p) => ({
+                  value: String(p),
+                  label: p === 0 ? "Free" : formatRupees(p),
+                }))}
+                value={String(joinPrice)}
+                onChange={(v) => setJoinPrice(Number(v))}
+              />
+            </Appear>
+          ) : null}
+
+          <PriceBreakdown
+            total={total}
+            formula="Whole turf · 1 hour"
+            note="Bring as many people as you like."
+          />
+        </Appear>
+      ) : null}
+
+      {/* Who can join: only when others can join. All three always shown. */}
+      {isOpen ? (
+        <Appear index={1}>
+          <SegmentedControl
             label="Who can join"
             options={genderRulesFor(profile?.gender)}
             value={genderRule}
             onChange={setGenderRule}
-          />
-          <ChoiceButtons
-            label="Skill level"
-            options={SLOT_SKILL_OPTIONS}
-            value={skillLevel}
-            onChange={setSkillLevel}
+            hint={genderRuleHint(profile?.gender)}
           />
         </Appear>
       ) : null}
@@ -170,9 +253,11 @@ function BookSlot({ slotId }: { slotId: string }) {
         </Appear>
       ) : null}
 
-      <Appear index={4}>
-        <PrimaryButton title={`Pay ${formatRupees(total)} & book`} onPress={handlePay} />
-      </Appear>
+      {mode ? (
+        <Appear index={2}>
+          <PrimaryButton title={`Pay ${formatRupees(total)} & book`} onPress={handlePay} />
+        </Appear>
+      ) : null}
     </ScrollView>
   );
 }

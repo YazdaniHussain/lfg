@@ -4,35 +4,31 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import type { Visibility } from "@/lib/booking";
+
+export type GroupPrivacy = "private" | "open";
 
 type Props = {
-  value: Visibility;
-  onChange: (value: Visibility) => void;
-  openSpots: number; // spots strangers could still fill
+  value: GroupPrivacy;
+  onChange: (value: GroupPrivacy) => void;
 };
 
-// Two side-by-side cards: OPEN or LOCKED, each with a one-line explanation.
-export function VisibilityChoice({ value, onChange, openSpots }: Props) {
+// Whole-turf bookings only: keep the turf to your group, or let others join.
+export function VisibilityChoice({ value, onChange }: Props) {
   return (
     <View style={styles.row}>
       <Option
-        icon="lock-open-variant-outline"
-        title="OPEN"
-        text={
-          openSpots > 0
-            ? `Strangers can join the other ${openSpots} ${openSpots === 1 ? "spot" : "spots"} and pay for themselves.`
-            : "You've taken every spot, so nobody else can join."
-        }
-        selected={value === "open"}
-        onPress={() => onChange("open")}
+        icon="lock-outline"
+        title="Private"
+        text="Only your group plays."
+        selected={value === "private"}
+        onPress={() => onChange("private")}
       />
       <Option
-        icon="lock-outline"
-        title="LOCKED"
-        text="Just your group. Nobody else can join."
-        selected={value === "locked"}
-        onPress={() => onChange("locked")}
+        icon="account-multiple-plus-outline"
+        title="Open to others"
+        text="Let a few more players join, free or paid."
+        selected={value === "open"}
+        onPress={() => onChange("open")}
       />
     </View>
   );
@@ -49,7 +45,7 @@ type OptionProps = {
 function Option({ icon, title, text, selected, onPress }: OptionProps) {
   return (
     <PressableScale onPress={onPress} style={[styles.card, selected && styles.cardSelected]}>
-      <MaterialCommunityIcons name={icon} size={24} color={selected ? colors.onAccent : colors.accent} />
+      <MaterialCommunityIcons name={icon} size={22} color={selected ? colors.onAccent : colors.accent} />
       <Text style={[styles.title, selected && styles.textSelected]}>{title}</Text>
       <Text style={[styles.text, selected && styles.textSelected]}>{text}</Text>
     </PressableScale>
@@ -78,7 +74,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.lg,
     fontWeight: "900",
-    letterSpacing: 1,
   },
   text: {
     color: colors.textMuted,

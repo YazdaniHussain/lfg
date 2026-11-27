@@ -1,37 +1,25 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { formatRupees, priceForSpots, type TurfPricing } from "@/lib/pricing";
+import { formatRupees } from "@/lib/pricing";
 import { useCountUp } from "@/lib/use-count-up";
 
 type Props = {
-  turf: TurfPricing;
-  spots: number;
+  total: number;
+  formula: string; // e.g. "3 x ₹100" or "Whole turf · 1 hour"
+  note?: string;
 };
 
-// "10 x ₹100 + 2 extra x ₹130 = ₹1,260" with a big total that rolls to its new value.
-export function PriceBreakdown({ turf, spots }: Props) {
-  const price = priceForSpots(turf, spots);
-  const shownTotal = useCountUp(price.total);
-
-  const parts = [`${price.normalSpots} x ${formatRupees(turf.price_per_person)}`];
-  if (price.extraSpots > 0) {
-    parts.push(`${price.extraSpots} extra x ${formatRupees(turf.extra_player_price)}`);
-  }
+// Big total that rolls to its new value, with how it was worked out underneath.
+export function PriceBreakdown({ total, formula, note }: Props) {
+  const shownTotal = useCountUp(total);
 
   return (
     <View style={styles.card}>
       <Text style={styles.label}>TOTAL</Text>
-      <Text style={styles.total}>{formatRupees(shownTotal)}</Text>
-      <Text style={styles.formula}>
-        {parts.join(" + ")} = {formatRupees(price.total)}
-      </Text>
-      <Text style={styles.note}>
-        Spots 1-{turf.max_players}: {formatRupees(turf.price_per_person)} each
-        {turf.max_extra_players > 0
-          ? ` · extra spots: ${formatRupees(turf.extra_player_price)} each`
-          : ""}
-      </Text>
+      <Text style={styles.total}>{total === 0 ? "Free" : formatRupees(shownTotal)}</Text>
+      <Text style={styles.formula}>{formula}</Text>
+      {note ? <Text style={styles.note}>{note}</Text> : null}
     </View>
   );
 }

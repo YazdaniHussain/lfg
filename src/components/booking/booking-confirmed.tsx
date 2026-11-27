@@ -2,53 +2,68 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { PrintReveal } from "@/components/booking/print-reveal";
 import { SuccessBurst } from "@/components/booking/success-burst";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import type { Booking, SlotForBooking, Visibility } from "@/lib/booking";
+import type { Booking, SlotForBooking } from "@/lib/booking";
 import { formatRupees } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 type Props = {
   booking: Booking;
   slot: SlotForBooking;
-  visibility: Visibility;
+  summary: string; // e.g. "Whole turf · Private · 8 players" or "3 spots"
+  shareText?: string | null; // when set, show "Invite players on WhatsApp"
 };
 
-export function BookingConfirmed({ booking, slot, visibility }: Props) {
-  // The host booked spots 1..N (book_slot numbers them from 1).
-  const spotsText = booking.spots === 1 ? "Your spot: 1" : `Your spots: 1-${booking.spots}`;
-
+// Like a movie ticket: one booking code for everyone in the booking.
+export function BookingConfirmed({ booking, slot, summary, shareText }: Props) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <SuccessBurst />
 
       <Appear index={2}>
-        <Text style={styles.title}>You&apos;re booked!</Text>
+        <Text style={styles.title}>{booking.role === "host" ? "You're booked!" : "You're in!"}</Text>
       </Appear>
 
-      <Appear index={3} style={styles.card}>
-        <Text style={styles.turf}>{slot.turf.name}</Text>
-        <Text style={styles.when}>
-          {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
-        </Text>
-        <Text style={styles.spots}>{spotsText}</Text>
-        {booking.spots > 1 ? (
-          <Text style={styles.muted}>
-            You play in spot 1. Spots 2-{booking.spots} are for your group; you&apos;ll be able to
-            add friends by username.
+      {/* The ticket "prints" out of a lime slot. */}
+      <PrintReveal>
+        <View style={styles.ticket}>
+          <Text style={styles.turf}>{slot.turf.name}</Text>
+          <Text style={styles.when}>
+            {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
           </Text>
-        ) : null}
-        <View style={styles.divider} />
-        <Row label="Paid" value={formatRupees(booking.amount)} />
-        <Row
-          label="Slot"
-          value={visibility === "open" ? "OPEN: others can join" : "LOCKED: just your group"}
-        />
-      </Appear>
 
-      <Appear index={4}>
-        <PrimaryButton title="Done" onPress={() => router.back()} />
+          {/* Dashed line, like the tear-off part of a ticket. */}
+          <View style={styles.tear} />
+
+          <Text style={styles.codeLabel}>BOOKING CODE</Text>
+          <Text style={styles.code} selectable>
+            {booking.code}
+          </Text>
+          <Text style={styles.muted}>Show this at the turf. It works for everyone in this booking.</Text>
+
+          <View style={styles.tear} />
+
+          <Row label="Booking" value={summary} />
+          <Row label="Paid" value={booking.amount === 0 ? "Free" : formatRupees(booking.amount)} />
+        </View>
+      </PrintReveal>
+
+      {shareText ? (
+        <Appear index={4}>
+          <ShareWhatsAppButton text={shareText} label="Invite players on WhatsApp" />
+        </Appear>
+      ) : null}
+
+      <Appear index={5}>
+        <PrimaryButton
+          title="Done"
+          variant={shareText ? "outline" : "solid"}
+          onPress={() => router.back()}
+        />
       </Appear>
     </ScrollView>
   );
@@ -80,8 +95,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: -spacing.xl, // tuck under the burst's empty space
   },
-  card: {
+  ticket: {
     backgroundColor: colors.card,
+    borderTopLeftRadius: 0, // flush with the printer slot
+    borderTopRightRadius: 0,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.lg,
@@ -97,20 +114,27 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.md,
   },
-  spots: {
+  tear: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1.5,
+    borderStyle: "dashed",
+    marginVertical: spacing.sm,
+  },
+  codeLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+  },
+  code: {
     color: colors.accent,
-    fontSize: fontSize.xxl,
+    fontSize: 34,
     fontWeight: "900",
-    marginTop: spacing.sm,
+    letterSpacing: 2,
   },
   muted: {
     color: colors.textMuted,
     fontSize: fontSize.md,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: spacing.sm,
   },
   row: {
     flexDirection: "row",

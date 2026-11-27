@@ -1,34 +1,18 @@
-// The same price rule as book_slot in 005_book_slot.sql, so the app can show
-// the price BEFORE paying. The database still calculates the real amount;
-// the app's number is only for display.
+// Prices shown before paying. The database (book_slot / join_slot in
+// 007_booking_modes.sql) calculates the real amount; these are for display.
+//
+// Two ways to book a slot:
+//   individual: spots x price_per_person   (up to max_players people)
+//   group:      price_per_hour for the whole turf, any number of people
 
-export type TurfPricing = {
+export type TurfPrices = {
   max_players: number;
   price_per_person: number;
-  extra_player_price: number;
-  max_extra_players: number;
+  price_per_hour: number;
 };
 
-export type PriceBreakdown = {
-  normalSpots: number; // spots charged at price_per_person
-  extraSpots: number; // spots charged at extra_player_price
-  total: number;
-};
-
-// Most players a slot can hold.
-export function capacity(turf: TurfPricing): number {
-  return turf.max_players + turf.max_extra_players;
-}
-
-// Price of `count` spots starting at spot number `firstSpotNo`.
-// Spots 1..max_players cost price_per_person; later spots cost extra_player_price.
-// The host always starts at spot 1; joiners (Step 5) start after the booked spots.
-export function priceForSpots(turf: TurfPricing, count: number, firstSpotNo = 1): PriceBreakdown {
-  const lastSpotNo = firstSpotNo + count - 1;
-  const normalSpots = Math.max(0, Math.min(lastSpotNo, turf.max_players) - firstSpotNo + 1);
-  const extraSpots = count - normalSpots;
-  const total = normalSpots * turf.price_per_person + extraSpots * turf.extra_player_price;
-  return { normalSpots, extraSpots, total };
+export function individualPrice(turf: TurfPrices, spots: number): number {
+  return spots * turf.price_per_person;
 }
 
 // Indian digit grouping: 1260 -> "₹1,260", 125000 -> "₹1,25,000".
@@ -38,4 +22,9 @@ export function formatRupees(amount: number): string {
   const lastThree = digits.slice(-3);
   const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",");
   return `₹${rest},${lastThree}`;
+}
+
+// "Free" or "₹50 each"
+export function formatJoinPrice(price: number | null): string {
+  return !price ? "Free" : `${formatRupees(price)} each`;
 }

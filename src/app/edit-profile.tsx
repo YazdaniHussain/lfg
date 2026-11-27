@@ -2,11 +2,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
-import { ChoiceButtons } from "@/components/form/choice-buttons";
 import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { SegmentedControl } from "@/components/form/segmented-control";
 import { TextField } from "@/components/form/text-field";
-import { GENDER_OPTIONS, SKILL_OPTIONS, type Gender, type Skill } from "@/constants/profile-options";
+import { GENDER_OPTIONS, type Gender } from "@/constants/profile-options";
 import { colors, fontSize } from "@/constants/theme";
 import { useAuth, type Profile } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
@@ -32,7 +32,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   const [username, setUsername] = useState(profile.username ?? "");
   const usernameCheck = useUsernameCheck(username, profile.username);
   const [gender, setGender] = useState<Gender | null>(profile.gender);
-  const [skill, setSkill] = useState<Skill | null>(profile.skill_level);
   const [mobile, setMobile] = useState((profile.phone ?? "").replace(/^\+91/, ""));
 
   const [saving, setSaving] = useState(false);
@@ -44,7 +43,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         fullName: validateFullName(fullName),
         username: usernameCheck.error,
         gender: gender ? null : "Pick one",
-        skill: skill ? null : "Pick one",
       };
   const hasErrors = Object.values(errors).some((e) => e !== null);
 
@@ -60,7 +58,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
     // doesn't allow updating that column at all.
     const changes = isOwner
       ? { full_name: fullName.trim(), phone: `+91${mobile}` }
-      : { full_name: fullName.trim(), username, gender, skill_level: skill };
+      : { full_name: fullName.trim(), username, gender };
 
     setSaving(true);
     const { error } = await supabase.from("profiles").update(changes).eq("id", profile.id);
@@ -112,13 +110,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
             hint={usernameCheck.hint}
             hintOk={usernameCheck.isFree}
           />
-          <ChoiceButtons label="Gender" options={GENDER_OPTIONS} value={gender} onChange={setGender} />
-          <ChoiceButtons
-            label="Skill level"
-            options={SKILL_OPTIONS}
-            value={skill}
-            onChange={setSkill}
-          />
+          <SegmentedControl label="Gender" options={GENDER_OPTIONS} value={gender} onChange={setGender} />
         </>
       )}
 

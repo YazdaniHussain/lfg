@@ -68,8 +68,10 @@ export default function Home() {
         <FlatList
           data={turfs}
           keyExtractor={(item) => item.turf.id}
+          numColumns={2} // a 2-column grid: 6 turfs fit on one screen
+          columnWrapperStyle={styles.gridRow}
           renderItem={({ item, index }) => (
-            <Appear index={index}>
+            <Appear index={index} style={styles.gridCell}>
               <TurfCard turf={item.turf} distanceKm={item.km} />
             </Appear>
           )}
@@ -104,6 +106,13 @@ const styles = StyleSheet.create({
   debug: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+  },
+  gridRow: {
+    gap: spacing.md,
+  },
+  gridCell: {
+    flex: 1,
+    maxWidth: "50%", // a lone last tile stays half width instead of stretching
   },
   list: {
     paddingHorizontal: spacing.lg,

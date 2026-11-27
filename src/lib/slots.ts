@@ -1,15 +1,23 @@
 import { supabase } from "@/lib/supabase";
 
-export type SkillLevel = "any" | "casual" | "intermediate" | "competitive";
+export type GenderRule = "all" | "men" | "women";
+export type BookingMode = "individual" | "group";
 
 export type Slot = {
   id: string;
   starts_at: string;
   ends_at: string;
-  booked_count: number;
-  visibility: "open" | "locked" | null; // null = nobody has booked yet
-  skill_level: SkillLevel;
+  mode: BookingMode | null; // null = nobody has booked yet
+  booked_count: number; // players in the slot so far
+  capacity: number | null; // most players allowed (set when first booked)
+  join_price: number | null; // what each joiner pays (0 = free); null if nobody can join
+  visibility: "open" | "locked" | null; // open = others can join
+  gender_rule: GenderRule;
+  host_id: string | null; // the first booker
 };
+
+export const SLOT_COLUMNS =
+  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id";
 
 // Slots of one turf on one IST day, earliest first, skipping ones already started.
 export async function fetchSlotsForDay(
@@ -23,7 +31,7 @@ export async function fetchSlotsForDay(
 
   const { data, error } = await supabase
     .from("slots")
-    .select("id, starts_at, ends_at, booked_count, visibility, skill_level")
+    .select(SLOT_COLUMNS)
     .eq("turf_id", turfId)
     .gte("starts_at", fromIso)
     .lt("starts_at", dayEndIso)
@@ -35,26 +43,60 @@ export async function fetchSlotsForDay(
   return data as Slot[];
 }
 
-export type SlotStatus =
-  | { kind: "available" } // empty: you can book it as host
-  | { kind: "open"; spotsLeft: number; skill: SkillLevel } // others can join
-  | { kind: "booked" }; // locked or full
-
-// cap = max_players + max_extra_players (see CLAUDE.md pricing).
-export function slotStatus(slot: Slot, cap: number): SlotStatus {
-  if (slot.visibility === null && slot.booked_count === 0) {
-    return { kind: "available" };
-  }
-  const spotsLeft = cap - slot.booked_count;
-  if (slot.visibility === "open" && spotsLeft > 0) {
-    return { kind: "open", spotsLeft, skill: slot.skill_level };
-  }
-  return { kind: "booked" };
+// Which of these slots am I in (playing in a spot, or paid for spots)?
+// Spots are private: the database only returns ones that are yours.
+export async function fetchMySlotIds(slotIds: string[]): Promise<Set<string>> {
+  if (slotIds.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("spots")
+    .select("slot_id")
+    .in("slot_id", slotIds)
+    .eq("status", "active");
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((row) => row.slot_id as string));
 }
 
-export const SKILL_LABELS: Record<SkillLevel, string> = {
-  any: "Any level",
-  casual: "Casual",
-  intermediate: "Intermediate",
-  competitive: "Competitive",
+// Same rule as the database policy on slots (006_join_slot.sql), so the screen
+// matches what the database allows: men-only for men, women-only for women,
+// "other" and logged-out users see Everyone slots only. Hosts always see their own.
+export function canSeeSlot(
+  slot: Pick<Slot, "gender_rule" | "host_id">,
+  gender: string | null | undefined,
+  userId: string | null | undefined
+): boolean {
+  if (slot.gender_rule === "all") return true;
+  if (userId && slot.host_id === userId) return true;
+  if (slot.gender_rule === "men") return gender === "male";
+  return gender === "female";
+}
+
+export type SlotStatus =
+  | { kind: "available" } // nobody booked: book a spot or the whole turf
+  | { kind: "individual"; spotsLeft: number; capacity: number; price: number } // spots on sale
+  | { kind: "groupOpen"; spotsLeft: number; joinPrice: number } // group game with room for others
+  | { kind: "groupPrivate"; playing: number } // group game, nobody else can join
+  | { kind: "full"; playing: number; mode: BookingMode }; // no spots left
+
+export function slotStatus(slot: Slot): SlotStatus {
+  if (slot.mode === null) {
+    return { kind: "available" };
+  }
+  if (slot.visibility === "locked") {
+    return { kind: "groupPrivate", playing: slot.booked_count };
+  }
+  const capacity = slot.capacity ?? slot.booked_count;
+  const spotsLeft = Math.max(0, capacity - slot.booked_count);
+  if (spotsLeft === 0) {
+    return { kind: "full", playing: slot.booked_count, mode: slot.mode };
+  }
+  if (slot.mode === "individual") {
+    return { kind: "individual", spotsLeft, capacity, price: slot.join_price ?? 0 };
+  }
+  return { kind: "groupOpen", spotsLeft, joinPrice: slot.join_price ?? 0 };
+}
+
+export const GENDER_RULE_LABELS: Record<GenderRule, string> = {
+  all: "Everyone",
+  men: "Men only",
+  women: "Women only",
 };

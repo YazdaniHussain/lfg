@@ -5,16 +5,23 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { Appear } from "@/components/appear";
 import { DateChips } from "@/components/date-chips";
+import { LiveDot } from "@/components/live-dot";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { fetchSlotsForDay, type Slot } from "@/lib/slots";
+import { useAuth } from "@/lib/auth";
+import { useLiveSlots } from "@/lib/live-slots";
+import { formatRupees } from "@/lib/pricing";
+import { canSeeSlot, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
 import { nextDays, type DayOption } from "@/lib/time";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
 export default function TurfScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { session, profile } = useAuth();
+  const userId = session?.user.id ?? null;
+  const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
 
   const [turf, setTurf] = useState<TurfDetails | null>(null);
   const [turfLoading, setTurfLoading] = useState(true);
@@ -34,8 +41,13 @@ export default function TurfScreen() {
       .finally(() => setTurfLoading(false));
   }, [id]);
 
-  // Coming back to this screen (e.g. after booking) re-loads the slots quietly,
-  // so a slot you just booked shows as taken. Live updates come in Step 5.
+  // Live: when anyone books or joins a slot of this turf, update that row in place.
+  useLiveSlots(`turf_id=eq.${id}`, (updated) => {
+    setSlots((list) => list.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)));
+  });
+
+  // Coming back to this screen (e.g. after booking) also re-loads the slots
+  // quietly, in case anything changed while the subscription was closed.
   const [refreshCount, setRefreshCount] = useState(0);
   const firstFocus = useRef(true);
   useFocusEffect(
@@ -53,9 +65,12 @@ export default function TurfScreen() {
     // If the user taps another day before this request finishes, ignore the old answer.
     let ignore = false;
     fetchSlotsForDay(id, selectedDay.startIso, selectedDay.endIso)
-      .then((rows) => {
+      .then(async (rows) => {
+        // Logged in: also find which of these slots I'm in ("You're in" badge).
+        const mine = userId ? await fetchMySlotIds(rows.map((r) => r.id)) : new Set<string>();
         if (!ignore) {
           setSlots(rows);
+          setMySlotIds(mine);
           setSlotsError(null);
         }
       })
@@ -68,7 +83,7 @@ export default function TurfScreen() {
     return () => {
       ignore = true;
     };
-  }, [id, selectedDay, refreshCount]);
+  }, [id, selectedDay, refreshCount, userId]);
 
   function chooseDay(day: DayOption) {
     if (day.key === selectedDay.key) return;
@@ -87,7 +102,9 @@ export default function TurfScreen() {
     );
   }
 
-  const cap = turf.max_players + turf.max_extra_players;
+  // Same gender rule as the database; also hides a slot the moment a live
+  // update makes it men-only / women-only for someone who can't join.
+  const visibleSlots = slots.filter((s) => canSeeSlot(s, profile?.gender, userId));
   const size = `${Number(turf.length_m)} x ${Number(turf.width_m)} m`;
   const area = `${Math.round(Number(turf.area_sqm))} m²`;
 
@@ -96,7 +113,7 @@ export default function TurfScreen() {
       <Stack.Screen options={{ title: turf.name }} />
 
       <Appear index={0}>
-        <TurfPhotos paths={turf.photo_paths} />
+        <TurfPhotos paths={turf.photo_paths} sport={turf.sports[0]} />
       </Appear>
 
       {/* Name, address, tags */}
@@ -132,10 +149,9 @@ export default function TurfScreen() {
 
       {/* Pricing: big bold numbers */}
       <Appear index={2} style={styles.statGrid}>
-        <Stat value={`₹${turf.price_per_person}`} label="per person" highlight />
-        <Stat value={String(turf.max_players)} label="max players" />
-        <Stat value={`₹${turf.extra_player_price}`} label="per extra player" />
-        <Stat value={String(turf.max_extra_players)} label="max extra players" />
+        {/* The two ways to book, side by side. */}
+        <Stat value={formatRupees(turf.price_per_person)} label={`per person · up to ${turf.max_players}`} highlight />
+        <Stat value={formatRupees(turf.price_per_hour)} label="per hour · whole turf" />
       </Appear>
 
       {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
@@ -144,7 +160,10 @@ export default function TurfScreen() {
 
       {/* Dates and slots */}
       <Appear index={3} style={styles.section}>
-        <Text style={styles.heading}>Pick a date</Text>
+        <View style={styles.headingRow}>
+          <Text style={styles.heading}>Pick a date</Text>
+          <LiveDot />
+        </View>
         <DateChips days={days} selectedKey={selectedDay.key} onSelect={chooseDay} />
       </Appear>
 
@@ -153,13 +172,13 @@ export default function TurfScreen() {
           <ActivityIndicator color={colors.accent} style={styles.slotsSpinner} />
         ) : slotsError ? (
           <Text style={styles.errorText}>{`Couldn't load slots: ${slotsError}`}</Text>
-        ) : slots.length === 0 ? (
+        ) : visibleSlots.length === 0 ? (
           <Text style={styles.muted}>No more slots on this day.</Text>
         ) : (
           // New day = new slot ids = new rows, so the stagger replays on every date change.
-          slots.map((slot, index) => (
+          visibleSlots.map((slot, index) => (
             <Appear key={slot.id} index={index}>
-              <SlotRow slot={slot} cap={cap} />
+              <SlotRow slot={slot} turf={turf} isMine={mySlotIds.has(slot.id)} />
             </Appear>
           ))
         )}
@@ -259,6 +278,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.sm,
     marginTop: 2,
+  },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   heading: {
     color: colors.text,

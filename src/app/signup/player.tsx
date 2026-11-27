@@ -5,11 +5,11 @@ import { StyleSheet, Text } from "react-native";
 import { Appear } from "@/components/appear";
 import { CheckEmailNotice } from "@/components/check-email-notice";
 import { AuthHeader } from "@/components/form/auth-header";
-import { ChoiceButtons } from "@/components/form/choice-buttons";
 import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { SegmentedControl } from "@/components/form/segmented-control";
 import { TextField } from "@/components/form/text-field";
-import { GENDER_OPTIONS, SKILL_OPTIONS, type Gender, type Skill } from "@/constants/profile-options";
+import { GENDER_OPTIONS, type Gender } from "@/constants/profile-options";
 import { colors, fontSize } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
 import { useFinishAuth } from "@/lib/use-finish-auth";
@@ -27,9 +27,9 @@ export default function PlayerSignupScreen() {
 
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
+  const [usernameEdited, setUsernameEdited] = useState(false); // stop auto-filling once they type
   const usernameCheck = useUsernameCheck(username);
   const [gender, setGender] = useState<Gender | null>(null);
-  const [skill, setSkill] = useState<Skill | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -40,6 +40,21 @@ export default function PlayerSignupScreen() {
 
   function handleUsernameChange(text: string) {
     setUsername(text.toLowerCase().trim()); // usernames are stored in lowercase
+    setUsernameEdited(true);
+    usernameCheck.markChecking();
+  }
+
+  // Typing your name suggests a username ("Ravi Kumar" -> "ravi_kumar"),
+  // so most people never have to think about it.
+  function handleNameChange(text: string) {
+    setFullName(text);
+    if (usernameEdited) return;
+    const suggestion = text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 20);
+    setUsername(suggestion);
     usernameCheck.markChecking();
   }
 
@@ -47,7 +62,6 @@ export default function PlayerSignupScreen() {
     fullName: validateFullName(fullName),
     username: usernameCheck.error,
     gender: gender ? null : "Pick one",
-    skill: skill ? null : "Pick one",
     email: validateEmail(email),
     password: validatePassword(password),
   };
@@ -74,7 +88,7 @@ export default function PlayerSignupScreen() {
           full_name: fullName.trim(),
           username,
           gender,
-          skill_level: skill,
+          skill_level: "casual", // a sensible start; changeable in Edit profile
         },
       },
     });
@@ -115,7 +129,7 @@ export default function PlayerSignupScreen() {
           label="Full name"
           icon="account-outline"
           value={fullName}
-          onChangeText={setFullName}
+          onChangeText={handleNameChange}
           placeholder="e.g. Ravi Kumar"
           autoComplete="name"
           error={showErrors ? errors.fullName : null}
@@ -137,7 +151,7 @@ export default function PlayerSignupScreen() {
         />
       </Appear>
       <Appear index={5}>
-        <ChoiceButtons
+        <SegmentedControl
           label="Gender"
           options={GENDER_OPTIONS}
           value={gender}
@@ -146,15 +160,6 @@ export default function PlayerSignupScreen() {
         />
       </Appear>
       <Appear index={6}>
-        <ChoiceButtons
-          label="Skill level"
-          options={SKILL_OPTIONS}
-          value={skill}
-          onChange={setSkill}
-          error={showErrors ? errors.skill : null}
-        />
-      </Appear>
-      <Appear index={7}>
         <TextField
           label="Email"
           icon="email-outline"
@@ -167,7 +172,7 @@ export default function PlayerSignupScreen() {
           error={showErrors ? errors.email : null}
         />
       </Appear>
-      <Appear index={8}>
+      <Appear index={7}>
         <TextField
           label="Password"
           icon="lock-outline"

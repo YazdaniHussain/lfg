@@ -1,60 +1,105 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type TextStyle } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { SKILL_LABELS, slotStatus, type Slot } from "@/lib/slots";
+import { formatJoinPrice, formatRupees, type TurfPrices } from "@/lib/pricing";
+import { GENDER_RULE_LABELS, slotStatus, type Slot } from "@/lib/slots";
 import { formatTimeRange } from "@/lib/time";
 
 type Props = {
   slot: Slot;
-  cap: number; // max_players + max_extra_players
+  turf: TurfPrices; // for the two prices on an Available slot
+  isMine: boolean; // I'm in this game (booked or joined)
 };
 
-export function SlotRow({ slot, cap }: Props) {
-  const status = slotStatus(slot, cap);
+export function SlotRow({ slot, turf, isMine }: Props) {
+  const status = slotStatus(slot);
   const time = formatTimeRange(slot.starts_at, slot.ends_at);
+
+  // Private or full games are closed to others, but you can still open your own.
+  const closed = status.kind === "groupPrivate" || status.kind === "full";
+  const tappable = isMine || !closed;
 
   function handlePress() {
     if (status.kind === "available") {
       router.push({ pathname: "/book/[slotId]", params: { slotId: slot.id } });
-    } else if (status.kind === "open") {
+    } else {
       router.push({ pathname: "/join/[slotId]", params: { slotId: slot.id } });
     }
   }
 
-  const isBooked = status.kind === "booked";
+  // Right side: a main line and a small line under it.
+  let main: string;
+  let sub: string;
+  let mainStyle: TextStyle = styles.mainOpen;
+  switch (status.kind) {
+    case "available":
+      main = "Available";
+      sub = `${formatRupees(turf.price_per_person)}/person · ${formatRupees(turf.price_per_hour)}/hr`;
+      break;
+    case "individual":
+      main = `${status.spotsLeft} of ${status.capacity} spots left`;
+      sub = `${formatRupees(status.price)} each · ${GENDER_RULE_LABELS[slot.gender_rule]}`;
+      break;
+    case "groupOpen":
+      main = `Group · ${status.spotsLeft} ${status.spotsLeft === 1 ? "spot" : "spots"} left`;
+      sub = `${formatJoinPrice(status.joinPrice)} · ${GENDER_RULE_LABELS[slot.gender_rule]}`;
+      break;
+    case "groupPrivate":
+      main = "Group · Private";
+      sub = `${status.playing} playing`;
+      mainStyle = styles.mainClosed;
+      break;
+    case "full":
+      main = "Full";
+      sub = `${status.playing} playing`;
+      mainStyle = styles.mainClosed;
+      break;
+  }
 
   return (
     <PressableScale
       onPress={handlePress}
-      disabled={isBooked}
-      style={[styles.row, isBooked && styles.rowBooked]}
+      disabled={!tappable}
+      style={[styles.row, isMine && styles.rowMine, !tappable && styles.rowClosed]}
     >
-      <Text style={[styles.time, isBooked && styles.mutedText]}>{time}</Text>
+      <View style={styles.left}>
+        <Text style={styles.time}>{time}</Text>
+        {isMine ? (
+          <View style={styles.mineBadge}>
+            <MaterialCommunityIcons name="check-circle" size={14} color={colors.onAccent} />
+            <Text style={styles.mineText}>You&apos;re in</Text>
+          </View>
+        ) : null}
+      </View>
 
-      {status.kind === "available" && (
-        <View style={[styles.badge, styles.badgeAvailable]}>
-          <Text style={styles.badgeAvailableText}>Available</Text>
-        </View>
-      )}
-
-      {status.kind === "open" && (
-        <View style={styles.openInfo}>
-          <Text style={styles.spotsLeft}>
-            {status.spotsLeft} {status.spotsLeft === 1 ? "spot" : "spots"} left
-          </Text>
-          <Text style={styles.skill}>{SKILL_LABELS[status.skill]}</Text>
-        </View>
-      )}
-
-      {isBooked && (
-        <View style={styles.bookedInfo}>
-          <MaterialCommunityIcons name="lock" size={14} color={colors.textMuted} />
-          <Text style={styles.mutedText}>Booked</Text>
-        </View>
-      )}
+      <View style={styles.right}>
+        {status.kind === "available" ? (
+          <View style={styles.availableBadge}>
+            <Text style={styles.availableText}>{main}</Text>
+          </View>
+        ) : (
+          <View style={styles.mainRow}>
+            {closed ? (
+              <MaterialCommunityIcons
+                name={status.kind === "groupPrivate" ? "lock" : "account-group"}
+                size={14}
+                color={colors.textMuted}
+              />
+            ) : null}
+            {/* key: when a live update changes the text, it fades in fresh. */}
+            <Animated.Text key={main} entering={FadeIn.duration(220)} style={mainStyle}>
+              {main}
+            </Animated.Text>
+          </View>
+        )}
+        <Animated.Text key={sub} entering={FadeIn.duration(220)} style={styles.sub}>
+          {sub}
+        </Animated.Text>
+      </View>
     </PressableScale>
   );
 }
@@ -64,6 +109,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: spacing.md,
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
@@ -71,46 +117,70 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
   },
-  rowBooked: {
+  rowMine: {
+    borderColor: colors.accent,
+    borderWidth: 1.5,
+  },
+  rowClosed: {
     opacity: 0.5,
+  },
+  left: {
+    gap: spacing.xs,
+    alignItems: "flex-start",
   },
   time: {
     color: colors.text,
     fontSize: fontSize.lg,
     fontWeight: "700",
   },
-  badge: {
-    borderRadius: radius.pill,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-  },
-  badgeAvailable: {
+  mineBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: 2,
+    paddingHorizontal: spacing.sm,
   },
-  badgeAvailableText: {
+  mineText: {
     color: colors.onAccent,
     fontSize: fontSize.sm,
     fontWeight: "800",
   },
-  openInfo: {
+  right: {
+    flexShrink: 1,
     alignItems: "flex-end",
+    gap: 2,
   },
-  spotsLeft: {
-    color: colors.accent,
-    fontSize: fontSize.md,
+  availableBadge: {
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  availableText: {
+    color: colors.onAccent,
+    fontSize: fontSize.sm,
     fontWeight: "800",
   },
-  skill: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-  },
-  bookedInfo: {
+  mainRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
   },
-  mutedText: {
-    color: colors.textMuted,
+  mainOpen: {
+    color: colors.accent,
     fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  mainClosed: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "700",
+  },
+  sub: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    textAlign: "right",
   },
 });

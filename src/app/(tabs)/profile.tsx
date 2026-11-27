@@ -66,7 +66,6 @@ export default function ProfileScreen() {
         <Row label="Email" value={session.user.email ?? "-"} />
         {!isOwner && profile ? (
           <>
-            <Row label="Skill level" value={capitalise(profile.skill_level)} />
             <Row label="Gender" value={capitalise(profile.gender)} last />
           </>
         ) : null}

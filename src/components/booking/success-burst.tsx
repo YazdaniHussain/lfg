@@ -6,7 +6,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
@@ -17,14 +16,14 @@ const DOTS = 12;
 const BURST_DISTANCE = 90;
 const SIZE = 120;
 
-// A lime tick that springs in while 12 dots shoot outwards and fade, like a
+// A lime tick that grows in smoothly while 12 dots shoot outwards and fade, like a
 // small firework. One shared "progress" value drives every dot.
 export function SuccessBurst() {
   const progress = useSharedValue(0);
   const tickScale = useSharedValue(0);
 
   useEffect(() => {
-    tickScale.set(withSpring(1, { damping: 9, stiffness: 160 }));
+    tickScale.set(withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) }));
     progress.set(withDelay(80, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) })));
   }, [progress, tickScale]);
 

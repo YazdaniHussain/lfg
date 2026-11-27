@@ -1,17 +1,23 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, FadeIn } from "react-native-reanimated";
 
+import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { mediaUrl } from "@/lib/turfs";
+import { mediaUrl, type Sport } from "@/lib/turfs";
 
 const PHOTO_HEIGHT = 200;
 
-export function TurfPhotos({ paths }: { paths: string[] }) {
+export function TurfPhotos({ paths, sport }: { paths: string[]; sport: Sport }) {
   if (paths.length === 0) {
+    // No photos: show the turf's sport icon big. The icon that zooms in from
+    // the Home tile dissolves into this one, so the transition "lands" here.
     return (
       <View style={styles.placeholder}>
-        <MaterialCommunityIcons name="image-off-outline" size={40} color={colors.textMuted} />
+        <Animated.View entering={FadeIn.delay(150).duration(450).easing(Easing.out(Easing.cubic))}>
+          <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={110} color={colors.accent} />
+        </Animated.View>
         <Text style={styles.placeholderText}>No photos yet</Text>
       </View>
     );
