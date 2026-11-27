@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 
@@ -9,7 +10,10 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="light" />
-      <RootNavigator />
+      {/* Draws the "icon grows into the next screen" effect above every screen. */}
+      <ZoomTransitionProvider>
+        <RootNavigator />
+      </ZoomTransitionProvider>
     </AuthProvider>
   );
 }
@@ -34,7 +38,10 @@ function RootNavigator() {
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
+        // New screens slide in from the right (on iOS this is the normal push).
+        animation: "slide_from_right",
       }}
     >
       {/* Tabs: for logged-in users and guests who chose "browse turfs". */}
@@ -44,14 +51,16 @@ function RootNavigator() {
 
       {/* Welcome: only for logged-out users who haven't chosen to browse. */}
       <Stack.Protected guard={!signedIn && !isGuest}>
-        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, animation: "fade" }} />
       </Stack.Protected>
 
-      {/* Always reachable. Book/join check for a login themselves. */}
-      <Stack.Screen name="login" options={{ title: "Log in" }} />
-      <Stack.Screen name="signup/player" options={{ title: "Create player account" }} />
-      <Stack.Screen name="signup/owner" options={{ title: "Create owner account" }} />
-      <Stack.Screen name="turf/[id]" options={{ title: "Turf" }} />
+      {/* Always reachable. Book/join check for a login themselves.
+          Account screens rise up from the bottom, with an empty top bar (the big header says it all). */}
+      <Stack.Screen name="login" options={{ title: "", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="signup/player" options={{ title: "", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="signup/owner" options={{ title: "", animation: "fade_from_bottom" }} />
+      {/* Fade, so the zooming sport icon dissolves straight into the turf page. */}
+      <Stack.Screen name="turf/[id]" options={{ title: "Turf", animation: "fade" }} />
       <Stack.Screen name="book/[slotId]" options={{ title: "Book" }} />
       <Stack.Screen name="join/[slotId]" options={{ title: "Join" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />

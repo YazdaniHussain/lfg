@@ -31,6 +31,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
         sceneStyle: { backgroundColor: colors.background },
+        animation: "shift", // switching tabs slides the screens slightly sideways
       }}
     >
       {/* Player tabs */}

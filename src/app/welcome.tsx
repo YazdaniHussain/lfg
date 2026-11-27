@@ -2,8 +2,11 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { Appear } from "@/components/appear";
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 
@@ -13,35 +16,42 @@ export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
+        {/* Each block fades up a moment after the previous one. */}
+        <Appear index={0} style={styles.hero}>
           <Text style={styles.logo}>LFG</Text>
           <Text style={styles.title}>Looking For Game</Text>
           <Text style={styles.tagline}>Find players. Split the turf.</Text>
-        </View>
+        </Appear>
 
-        <RoleCard
-          icon="run-fast"
-          title="I want to play"
-          text="Find games near you, join open slots and pay only for your spot."
-          onPress={() => router.push("/signup/player")}
-        />
-        <RoleCard
-          icon="soccer-field"
-          title="I own a turf"
-          text="List your turf, fill empty slots and track your earnings."
-          onPress={() => router.push("/signup/owner")}
-        />
+        <Appear index={3}>
+          <RoleCard
+            icon="run-fast"
+            title="I want to play"
+            text="Find games near you, join open slots and pay only for your spot."
+            onPress={() => router.push("/signup/player")}
+          />
+        </Appear>
+        <Appear index={4}>
+          <RoleCard
+            icon="soccer-field"
+            title="I own a turf"
+            text="List your turf, fill empty slots and track your earnings."
+            onPress={() => router.push("/signup/owner")}
+          />
+        </Appear>
 
-        <Pressable onPress={() => router.push("/login")} style={styles.linkRow}>
-          <Text style={styles.linkText}>
-            Already have an account? <Text style={styles.linkBold}>Log in</Text>
-          </Text>
-        </Pressable>
+        <Appear index={6}>
+          <Pressable onPress={() => router.push("/login")} style={styles.linkRow}>
+            <Text style={styles.linkText}>
+              Already have an account? <Text style={styles.linkBold}>Log in</Text>
+            </Text>
+          </Pressable>
 
-        {/* Changing guest mode makes the root layout show the tabs instead of this screen. */}
-        <Pressable onPress={browseAsGuest} style={styles.linkRow}>
-          <Text style={styles.linkMuted}>Just looking? Browse turfs without an account</Text>
-        </Pressable>
+          {/* Changing guest mode makes the root layout show the tabs instead of this screen. */}
+          <Pressable onPress={browseAsGuest} style={styles.linkRow}>
+            <Text style={styles.linkMuted}>Just looking? Browse turfs without an account</Text>
+          </Pressable>
+        </Appear>
       </ScrollView>
     </SafeAreaView>
   );
@@ -56,14 +66,14 @@ type RoleCardProps = {
 
 function RoleCard({ icon, title, text, onPress }: RoleCardProps) {
   return (
-    <Pressable style={({ pressed }) => [styles.card, pressed && styles.pressed]} onPress={onPress}>
+    <PressableScale style={styles.card} onPress={onPress}>
       <MaterialCommunityIcons name={icon} size={36} color={colors.accent} />
       <View style={styles.cardTextBox}>
         <Text style={styles.cardTitle}>{title}</Text>
         <Text style={styles.cardText}>{text}</Text>
       </View>
       <MaterialCommunityIcons name="chevron-right" size={28} color={colors.textMuted} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -107,9 +117,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: spacing.xl,
-  },
-  pressed: {
-    borderColor: colors.accent,
   },
   cardTextBox: {
     flex: 1,

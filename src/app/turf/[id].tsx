@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { Appear } from "@/components/appear";
 import { DateChips } from "@/components/date-chips";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
@@ -80,10 +81,12 @@ export default function TurfScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: turf.name }} />
 
-      <TurfPhotos paths={turf.photo_paths} />
+      <Appear index={0}>
+        <TurfPhotos paths={turf.photo_paths} />
+      </Appear>
 
       {/* Name, address, tags */}
-      <View style={styles.section}>
+      <Appear index={1} style={styles.section}>
         <Text style={styles.name}>{turf.name}</Text>
         <View style={styles.inline}>
           <MaterialCommunityIcons name="map-marker" size={16} color={colors.textMuted} />
@@ -111,25 +114,25 @@ export default function TurfScreen() {
             </Text>
           </View>
         </View>
-      </View>
+      </Appear>
 
       {/* Pricing: big bold numbers */}
-      <View style={styles.statGrid}>
+      <Appear index={2} style={styles.statGrid}>
         <Stat value={`₹${turf.price_per_person}`} label="per person" highlight />
         <Stat value={String(turf.max_players)} label="max players" />
         <Stat value={`₹${turf.extra_player_price}`} label="per extra player" />
         <Stat value={String(turf.max_extra_players)} label="max extra players" />
-      </View>
+      </Appear>
 
       {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
           map + Navigate (Step 7), Updates (Step 17), tournaments (Step 16),
           Report this turf (Step 8), rain chance for outdoor turfs (Step 15). */}
 
       {/* Dates and slots */}
-      <View style={styles.section}>
+      <Appear index={3} style={styles.section}>
         <Text style={styles.heading}>Pick a date</Text>
         <DateChips days={days} selectedKey={selectedDay.key} onSelect={chooseDay} />
-      </View>
+      </Appear>
 
       <View style={styles.slotList}>
         {slotsLoading ? (
@@ -139,7 +142,12 @@ export default function TurfScreen() {
         ) : slots.length === 0 ? (
           <Text style={styles.muted}>No more slots on this day.</Text>
         ) : (
-          slots.map((slot) => <SlotRow key={slot.id} slot={slot} cap={cap} />)
+          // New day = new slot ids = new rows, so the stagger replays on every date change.
+          slots.map((slot, index) => (
+            <Appear key={slot.id} index={index}>
+              <SlotRow slot={slot} cap={cap} />
+            </Appear>
+          ))
         )}
       </View>
     </ScrollView>

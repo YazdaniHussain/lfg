@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { Appear } from "@/components/appear";
+import { AuthHeader } from "@/components/form/auth-header";
 import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { TextField } from "@/components/form/text-field";
@@ -41,30 +43,45 @@ export default function LoginScreen() {
 
   return (
     <FormScreen>
-      <Text style={styles.title}>Welcome back</Text>
+      <AuthHeader
+        badgeIcon="lightning-bolt"
+        badge="LET'S GO"
+        title="Welcome"
+        accent="back."
+        subtitle="Log in and get back on the turf."
+        watermark="soccer"
+      />
 
-      <TextField
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="you@example.com"
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-      />
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Your password"
-        secureTextEntry
-        autoComplete="password"
-        onSubmitEditing={handleLogin}
-      />
+      <Appear index={3}>
+        <TextField
+          label="Email"
+          icon="email-outline"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+        />
+      </Appear>
+      <Appear index={4}>
+        <TextField
+          label="Password"
+          icon="lock-outline"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Your password"
+          secureTextEntry
+          autoComplete="password"
+          onSubmitEditing={handleLogin}
+        />
+      </Appear>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <PrimaryButton title="Log in" onPress={handleLogin} loading={submitting || finishing} />
+      <Appear index={5}>
+        <PrimaryButton title="Log in" onPress={handleLogin} loading={submitting || finishing} />
+      </Appear>
 
       <Pressable
         style={styles.linkRow}
@@ -94,11 +111,6 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    color: colors.text,
-    fontSize: fontSize.xxl,
-    fontWeight: "900",
-  },
   error: {
     color: colors.danger,
     fontSize: fontSize.md,

@@ -1,7 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef } from "react";
+import { StyleSheet, Text, View, type HostInstance } from "react-native";
 
+import { PressableScale } from "@/components/pressable-scale";
+import { useZoomTransition } from "@/components/zoom-transition";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatKm } from "@/lib/distance";
@@ -15,12 +18,27 @@ type Props = {
 export function TurfCard({ turf, distanceKm }: Props) {
   // numeric columns can be 40 or 40.5; Number() drops a trailing ".0"
   const size = `${Number(turf.length_m)} x ${Number(turf.width_m)} m`;
+  const { zoomFrom } = useZoomTransition();
+  const sportIconRef = useRef<HostInstance>(null); // the first sport icon; the zoom starts from here
+
+  function openTurf() {
+    const navigate = () => router.push({ pathname: "/turf/[id]", params: { id: turf.id } });
+    const iconView = sportIconRef.current;
+    if (!iconView) {
+      navigate();
+      return;
+    }
+    // Find where the icon is on screen right now, then grow it from there.
+    iconView.measureInWindow((x, y, width, height) => {
+      zoomFrom(
+        { x: x + width / 2, y: y + height / 2, size: width, icon: SPORT_ICONS[turf.sports[0]] },
+        navigate
+      );
+    });
+  }
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      onPress={() => router.push({ pathname: "/turf/[id]", params: { id: turf.id } })}
-    >
+    <PressableScale style={styles.card} onPress={openTurf}>
       <View style={styles.topRow}>
         <Text style={styles.name} numberOfLines={1}>
           {turf.name}
@@ -29,13 +47,11 @@ export function TurfCard({ turf, distanceKm }: Props) {
       </View>
 
       <View style={styles.tagRow}>
-        {turf.sports.map((sport) => (
-          <MaterialCommunityIcons
-            key={sport}
-            name={SPORT_ICONS[sport]}
-            size={20}
-            color={colors.accent}
-          />
+        {turf.sports.map((sport, index) => (
+          // collapsable={false}: Android must keep this View so it can be measured.
+          <View key={sport} ref={index === 0 ? sportIconRef : undefined} collapsable={false}>
+            <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={20} color={colors.accent} />
+          </View>
         ))}
         <View style={styles.tag}>
           <MaterialCommunityIcons
@@ -55,7 +71,7 @@ export function TurfCard({ turf, distanceKm }: Props) {
         </Text>
         <Text style={styles.players}>up to {turf.max_players} players</Text>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -67,9 +83,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
-  },
-  pressed: {
-    opacity: 0.7,
   },
   topRow: {
     flexDirection: "row",

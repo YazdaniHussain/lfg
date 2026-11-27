@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { Appear } from "@/components/appear";
 import { TurfCard } from "@/components/turf-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
@@ -67,7 +68,11 @@ export default function Home() {
         <FlatList
           data={turfs}
           keyExtractor={(item) => item.turf.id}
-          renderItem={({ item }) => <TurfCard turf={item.turf} distanceKm={item.km} />}
+          renderItem={({ item, index }) => (
+            <Appear index={index}>
+              <TurfCard turf={item.turf} distanceKm={item.km} />
+            </Appear>
+          )}
           contentContainerStyle={styles.list}
           ListEmptyComponent={<Text style={styles.note}>No turfs yet.</Text>}
         />

@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { SKILL_LABELS, slotStatus, type Slot } from "@/lib/slots";
 import { formatTimeRange } from "@/lib/time";
@@ -26,10 +27,10 @@ export function SlotRow({ slot, cap }: Props) {
   const isBooked = status.kind === "booked";
 
   return (
-    <Pressable
+    <PressableScale
       onPress={handlePress}
       disabled={isBooked}
-      style={({ pressed }) => [styles.row, isBooked && styles.rowBooked, pressed && styles.pressed]}
+      style={[styles.row, isBooked && styles.rowBooked]}
     >
       <Text style={[styles.time, isBooked && styles.mutedText]}>{time}</Text>
 
@@ -54,7 +55,7 @@ export function SlotRow({ slot, cap }: Props) {
           <Text style={styles.mutedText}>Booked</Text>
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -72,9 +73,6 @@ const styles = StyleSheet.create({
   },
   rowBooked: {
     opacity: 0.5,
-  },
-  pressed: {
-    opacity: 0.7,
   },
   time: {
     color: colors.text,

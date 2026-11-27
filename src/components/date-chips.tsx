@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { DayOption } from "@/lib/time";
 
@@ -15,14 +16,14 @@ export function DateChips({ days, selectedKey, onSelect }: Props) {
       {days.map((day) => {
         const selected = day.key === selectedKey;
         return (
-          <Pressable
+          <PressableScale
             key={day.key}
             onPress={() => onSelect(day)}
             style={[styles.chip, selected && styles.chipSelected]}
           >
             <Text style={[styles.label, selected && styles.textSelected]}>{day.label}</Text>
             <Text style={[styles.date, selected && styles.textSelected]}>{day.dateText}</Text>
-          </Pressable>
+          </PressableScale>
         );
       })}
     </ScrollView>

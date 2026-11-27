@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 type Option<T extends string> = { value: T; label: string };
@@ -21,7 +22,7 @@ export function ChoiceButtons<T extends string>({ label, options, value, onChang
         {options.map((option) => {
           const selected = option.value === value;
           return (
-            <Pressable
+            <PressableScale
               key={option.value}
               onPress={() => onChange(option.value)}
               style={[styles.button, selected && styles.buttonSelected]}
@@ -29,7 +30,7 @@ export function ChoiceButtons<T extends string>({ label, options, value, onChang
               <Text style={[styles.buttonText, selected && styles.buttonTextSelected]}>
                 {option.label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

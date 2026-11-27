@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
 
+import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 type Props = {
@@ -13,22 +14,17 @@ type Props = {
 export function PrimaryButton({ title, onPress, loading, disabled, variant = "solid" }: Props) {
   const outline = variant === "outline";
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.button,
-        outline && styles.outline,
-        (disabled || loading) && styles.disabled,
-        pressed && styles.pressed,
-      ]}
+      style={[styles.button, outline && styles.outline, (disabled || loading) && styles.disabled]}
     >
       {loading ? (
         <ActivityIndicator color={outline ? colors.accent : colors.onAccent} />
       ) : (
         <Text style={[styles.text, outline && styles.outlineText]}>{title}</Text>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -40,20 +36,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.accent,
+    // Lime glow under the button (iOS + web; Android uses elevation instead).
+    shadowColor: colors.accent,
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
   outline: {
     backgroundColor: "transparent",
+    shadowOpacity: 0,
+    elevation: 0,
   },
   disabled: {
     opacity: 0.5,
   },
-  pressed: {
-    opacity: 0.8,
-  },
   text: {
     color: colors.onAccent,
     fontSize: fontSize.lg,
-    fontWeight: "800",
+    fontWeight: "900",
+    letterSpacing: 0.5,
   },
   outlineText: {
     color: colors.accent,
