@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
@@ -34,7 +34,21 @@ export default function TurfScreen() {
       .finally(() => setTurfLoading(false));
   }, [id]);
 
-  // Load slots whenever the chosen day changes.
+  // Coming back to this screen (e.g. after booking) re-loads the slots quietly,
+  // so a slot you just booked shows as taken. Live updates come in Step 5.
+  const [refreshCount, setRefreshCount] = useState(0);
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false; // the effect below already loads on first open
+        return;
+      }
+      setRefreshCount((n) => n + 1);
+    }, [])
+  );
+
+  // Load slots whenever the chosen day changes (or the screen is focused again).
   useEffect(() => {
     // If the user taps another day before this request finishes, ignore the old answer.
     let ignore = false;
@@ -54,7 +68,7 @@ export default function TurfScreen() {
     return () => {
       ignore = true;
     };
-  }, [id, selectedDay]);
+  }, [id, selectedDay, refreshCount]);
 
   function chooseDay(day: DayOption) {
     if (day.key === selectedDay.key) return;

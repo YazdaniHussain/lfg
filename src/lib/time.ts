@@ -63,3 +63,9 @@ export function formatTimeRange(startIso: string, endIso: string): string {
   }
   return `${start.text} ${start.period} - ${end.text} ${end.period}`;
 }
+
+// "Sat, 28 Nov" (IST calendar day of the given time).
+export function formatDay(iso: string): string {
+  const ist = toIstWallClock(new Date(iso));
+  return `${WEEKDAYS[ist.getUTCDay()]}, ${ist.getUTCDate()} ${MONTHS[ist.getUTCMonth()]}`;
+}
