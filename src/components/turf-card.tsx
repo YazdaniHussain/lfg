@@ -2,11 +2,13 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
+import { Stars } from "@/components/stars";
 import { useOpenTurf } from "@/components/use-open-turf";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatKm } from "@/lib/distance";
 import { formatRupees } from "@/lib/pricing";
+import { averageRating } from "@/lib/reviews";
 import type { TurfListItem } from "@/lib/turfs";
 
 type Props = {
@@ -18,6 +20,7 @@ type Props = {
 // at a glance. Everything else is on the turf page.
 export function TurfCard({ turf, distanceKm }: Props) {
   const { iconRef: sportIconRef, openTurf } = useOpenTurf(turf);
+  const rating = averageRating(turf.rating_sum, turf.rating_count);
 
   return (
     <PressableScale style={styles.card} onPress={openTurf}>
@@ -32,6 +35,20 @@ export function TurfCard({ turf, distanceKm }: Props) {
       <Text style={styles.name} numberOfLines={2}>
         {turf.name}
       </Text>
+
+      {/* Rating: stars + average + how many ratings, or "New" before anyone rates. */}
+      <View style={styles.metaRow}>
+        {rating === null ? (
+          <Text style={styles.newTag}>New · no ratings yet</Text>
+        ) : (
+          <>
+            <Stars value={rating} size={12} />
+            <Text style={styles.ratingText}>
+              {rating.toFixed(1)} <Text style={styles.meta}>({turf.rating_count})</Text>
+            </Text>
+          </>
+        )}
+      </View>
 
       <View style={styles.metaRow}>
         <MaterialCommunityIcons
@@ -96,6 +113,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   meta: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
+  ratingText: {
+    color: colors.text,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
+  },
+  newTag: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
   },

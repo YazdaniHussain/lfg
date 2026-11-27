@@ -23,7 +23,10 @@ export type PublicProfile = {
   bio?: string | null;
   member_since?: string; // "Nov 2026"
   stats?: MyStats;
+  photos?: ProfilePhoto[]; // from the player's reviews, newest first
 };
+
+export type ProfilePhoto = { path: string; turf_id: string; turf_name: string };
 
 // Never contains gender, email, phone or full name (the database builds it field by field).
 export async function fetchPublicProfile(username: string): Promise<PublicProfile | null> {

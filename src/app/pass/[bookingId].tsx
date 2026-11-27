@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { Image } from "expo-image";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { PrintReveal } from "@/components/booking/print-reveal";
@@ -10,6 +11,7 @@ import { PrimaryButton } from "@/components/form/primary-button";
 import { CancelledStamp } from "@/components/games/cancelled-stamp";
 import { PressableScale } from "@/components/pressable-scale";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
+import { Stars } from "@/components/stars";
 import { WhosPlaying } from "@/components/whos-playing";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
@@ -24,6 +26,8 @@ import {
 } from "@/lib/games";
 import { directionsUrl, openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
+import { deleteReview, fetchMyReview, removeReviewComment, removeReviewPhoto, type MyReview } from "@/lib/reviews";
+import { mediaUrl } from "@/lib/turfs";
 import { claimLink } from "@/lib/share";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
@@ -38,6 +42,19 @@ export default function PassScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [justCancelled, setJustCancelled] = useState(false); // play the stamp only then
   const [leaving, setLeaving] = useState(false);
+  const [review, setReview] = useState<MyReview | null>(null); // your rating of this game
+  // What a first tap asked to remove ("review", "comment" or a photo path); a second tap does it.
+  const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  // Your review of this game; re-checked when you come back from rating it.
+  useFocusEffect(
+    useCallback(() => {
+      fetchMyReview(bookingId)
+        .then(setReview)
+        .catch(() => setReview(null));
+    }, [bookingId])
+  );
 
   useEffect(() => {
     fetchMyGame(bookingId)
@@ -93,6 +110,34 @@ export default function PassScreen() {
       setError(e instanceof Error ? e.message : "Couldn't cancel.");
     } finally {
       setCancelling(false);
+    }
+  }
+
+  // Remove the whole review, just its comment, or one photo. Asks once first.
+  async function handleRemove(target: string) {
+    if (!review) return;
+    if (confirmTarget !== target) {
+      setConfirmTarget(target);
+      return;
+    }
+    setRemoving(target);
+    setError(null);
+    try {
+      if (target === "review") {
+        await deleteReview(review.id);
+        setReview(null);
+      } else if (target === "comment") {
+        await removeReviewComment(review.id);
+        setReview({ ...review, body: null });
+      } else {
+        await removeReviewPhoto(review.id, target);
+        setReview({ ...review, photo_paths: review.photo_paths.filter((p) => p !== target) });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't remove that.");
+    } finally {
+      setRemoving(null);
+      setConfirmTarget(null);
     }
   }
 
@@ -173,6 +218,86 @@ export default function PassScreen() {
             <MaterialCommunityIcons name="star-four-points-outline" size={20} color={colors.accent} />
             <Text style={styles.stickerText}>{group === "past" ? "Share my game sticker" : "Make an \"I'm playing\" sticker"}</Text>
           </PressableScale>
+        </Appear>
+      ) : null}
+
+      {/* After the game: rate the turf (optional), or see / delete your rating. */}
+      {!cancelled && group === "past" ? (
+        <Appear index={4} style={styles.reviewBox}>
+          {review ? (
+            <>
+              <View style={styles.reviewTop}>
+                <Text style={styles.reviewTitle}>Your rating</Text>
+                <Stars value={review.stars} size={20} />
+              </View>
+              {/* Your comment, with its own remove button. */}
+              {review.body ? (
+                <Animated.View exiting={FadeOut.duration(200)} style={styles.commentRow}>
+                  <Text style={[styles.reviewBody, styles.flex1]}>{review.body}</Text>
+                  <PressableScale
+                    style={[styles.removeChip, confirmTarget === "comment" && styles.removeChipConfirm]}
+                    onPress={() => handleRemove("comment")}
+                    disabled={removing !== null}
+                    accessibilityLabel="Remove comment"
+                  >
+                    {confirmTarget === "comment" ? (
+                      <Text style={styles.removeText}>{removing === "comment" ? "..." : "Remove?"}</Text>
+                    ) : (
+                      <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.textMuted} />
+                    )}
+                  </PressableScale>
+                </Animated.View>
+              ) : null}
+
+              {/* Your photos: tap the x on one to take it down (tap again to confirm). */}
+              {review.photo_paths.length > 0 ? (
+                <View style={styles.photoRow}>
+                  {review.photo_paths.map((path) => {
+                    const asking = confirmTarget === path;
+                    return (
+                      <Animated.View key={path} exiting={FadeOut.duration(200)} style={styles.photoBox}>
+                        <Image source={{ uri: mediaUrl(path) }} style={styles.photo} contentFit="cover" />
+                        <PressableScale
+                          style={[styles.photoX, asking && styles.photoXConfirm]}
+                          onPress={() => handleRemove(path)}
+                          disabled={removing !== null}
+                          accessibilityLabel="Remove photo"
+                        >
+                          {asking ? (
+                            <Text style={styles.photoXText}>{removing === path ? "..." : "Remove?"}</Text>
+                          ) : (
+                            <MaterialCommunityIcons name="close" size={14} color={colors.text} />
+                          )}
+                        </PressableScale>
+                      </Animated.View>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {review.photo_paths.length > 0 ? (
+                <Text style={styles.muted}>Shown on the turf page and your profile.</Text>
+              ) : null}
+
+              <PressableScale style={styles.cancelLink} onPress={() => handleRemove("review")} disabled={removing !== null}>
+                <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.danger} />
+                <Text style={styles.cancelText}>
+                  {removing === "review"
+                    ? "Deleting..."
+                    : confirmTarget === "review"
+                      ? "Tap again to delete your whole review and photos"
+                      : "Delete my whole review"}
+                </Text>
+              </PressableScale>
+            </>
+          ) : (
+            <PressableScale
+              style={styles.stickerButton}
+              onPress={() => router.push({ pathname: "/review/[bookingId]", params: { bookingId: game.id } })}
+            >
+              <MaterialCommunityIcons name="star-outline" size={20} color={colors.accent} />
+              <Text style={styles.stickerText}>Rate this turf</Text>
+            </PressableScale>
+          )}
         </Appear>
       ) : null}
 
@@ -385,6 +510,81 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: fontSize.lg,
     fontWeight: "800",
+  },
+  reviewBox: {
+    gap: spacing.sm,
+  },
+  reviewTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  reviewTitle: {
+    color: colors.text,
+    fontSize: fontSize.lg,
+    fontWeight: "800",
+  },
+  reviewBody: {
+    color: colors.text,
+    fontSize: fontSize.md,
+  },
+  commentRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  removeChip: {
+    minWidth: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeChipConfirm: {
+    backgroundColor: colors.dangerSurface,
+    paddingHorizontal: spacing.sm,
+  },
+  removeText: {
+    color: colors.danger,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
+  },
+  photoRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  photoBox: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  photo: {
+    width: "100%",
+    height: "100%",
+  },
+  photoX: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    minWidth: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(0,0,0,0.7)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoXConfirm: {
+    backgroundColor: colors.danger,
+    paddingHorizontal: spacing.sm,
+  },
+  photoXText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: "900",
   },
   cancelLink: {
     flexDirection: "row",

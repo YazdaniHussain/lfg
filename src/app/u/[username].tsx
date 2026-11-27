@@ -9,6 +9,7 @@ import { Avatar } from "@/components/avatar";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { RequirePlayer } from "@/components/require-player";
+import { ProfilePhotos } from "@/components/reviews/profile-photos";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchPublicProfile, type PublicProfile } from "@/lib/profiles";
 
@@ -92,7 +93,10 @@ function ProfilePage({ username }: { username: string }) {
         <StatsCard stats={profile.stats} aboutSomeoneElse={!profile.is_me} />
       ) : null}
 
-      {/* Step 15 adds the player's turf photos here. */}
+      {/* Turf photos from this player's reviews, each tagged with its turf. */}
+      {!hidden && profile.photos ? (
+        <ProfilePhotos photos={profile.photos} isMe={profile.is_me} username={profile.username} />
+      ) : null}
     </ScrollView>
   );
 }

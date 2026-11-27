@@ -3,14 +3,22 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
+import { Stars } from "@/components/stars";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { GameGroup, MyGame } from "@/lib/games";
 import { formatRupees } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
+type Props = {
+  game: MyGame;
+  group: GameGroup;
+  mine: boolean; // you paid (false = you joined with the code)
+  ratedStars?: number | null; // past games: your stars, or null if not rated yet
+};
+
 // One row in My games. Tapping it opens the booking pass.
-export function GameCard({ game, group, mine }: { game: MyGame; group: GameGroup; mine: boolean }) {
+export function GameCard({ game, group, mine, ratedStars }: Props) {
   const slot = game.slot;
   const faded = group !== "upcoming";
 
@@ -43,6 +51,23 @@ export function GameCard({ game, group, mine }: { game: MyGame; group: GameGroup
         </Text>
         {/* A friend paid; you added yourself with the code. */}
         {!mine ? <Text style={styles.friendTag}>Joined with code</Text> : null}
+        {/* Past games: your rating, or a small "Rate this turf" button (optional). */}
+        {group === "past" && slot ? (
+          ratedStars ? (
+            <View style={styles.rated}>
+              <Stars value={ratedStars} size={13} />
+              <Text style={styles.meta}>You rated</Text>
+            </View>
+          ) : (
+            <PressableScale
+              style={styles.rateChip}
+              onPress={() => router.push({ pathname: "/review/[bookingId]", params: { bookingId: game.id } })}
+            >
+              <MaterialCommunityIcons name="star-outline" size={14} color={colors.onAccent} />
+              <Text style={styles.rateText}>Rate this turf</Text>
+            </PressableScale>
+          )
+        ) : null}
       </View>
       <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textMuted} />
     </PressableScale>
@@ -88,6 +113,28 @@ const styles = StyleSheet.create({
   meta: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+  },
+  rated: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  rateChip: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
+  },
+  rateText: {
+    color: colors.onAccent,
+    fontSize: fontSize.sm,
+    fontWeight: "900",
   },
   friendTag: {
     alignSelf: "flex-start",

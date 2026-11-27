@@ -78,6 +78,7 @@ function RootNavigator() {
       <Stack.Screen name="search" options={{ title: "Find players", animation: "fade_from_bottom" }} />
       <Stack.Screen name="u/[username]" options={{ title: "Profile" }} />
       <Stack.Screen name="sticker" options={{ title: "Your sticker", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="review/[bookingId]" options={{ title: "Rate this turf", animation: "fade_from_bottom" }} />
     </Stack>
   );
 }

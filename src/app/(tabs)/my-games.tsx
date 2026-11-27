@@ -11,10 +11,12 @@ import { GameCard } from "@/components/games/game-card";
 import { colors, fontSize, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchMyGames, groupOf, isPayer, type GameGroup, type MyGame } from "@/lib/games";
+import { fetchMyReviews, type MyReview } from "@/lib/reviews";
 
 export default function MyGamesScreen() {
   const { session } = useAuth();
   const [games, setGames] = useState<MyGame[]>([]);
+  const [reviews, setReviews] = useState<Map<string, MyReview>>(new Map()); // booking id -> your review
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<GameGroup>("upcoming");
@@ -24,9 +26,10 @@ export default function MyGamesScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!session) return;
-      fetchMyGames()
-        .then((rows) => {
+      Promise.all([fetchMyGames(), fetchMyReviews()])
+        .then(([rows, mine]) => {
           setGames(rows);
+          setReviews(mine);
           setLoadedAt(Date.now());
           setError(null);
         })
@@ -94,7 +97,12 @@ export default function MyGamesScreen() {
           }
           renderItem={({ item, index }) => (
             <Appear index={index}>
-              <GameCard game={item} group={tab} mine={isPayer(item, session.user.id)} />
+              <GameCard
+                game={item}
+                group={tab}
+                mine={isPayer(item, session.user.id)}
+                ratedStars={reviews.get(item.id)?.stars ?? null}
+              />
             </Appear>
           )}
         />

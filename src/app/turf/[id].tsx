@@ -9,6 +9,7 @@ import { LiveDot } from "@/components/live-dot";
 import { TurfMap } from "@/components/map/turf-map";
 import { PressableScale } from "@/components/pressable-scale";
 import { ReportTurf } from "@/components/report-turf";
+import { TurfReviews } from "@/components/reviews/turf-reviews";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
@@ -175,9 +176,6 @@ export default function TurfScreen() {
         </PressableScale>
       </Appear>
 
-      {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
-          tournaments (Step 16). */}
-
       {/* Dates and slots */}
       <Appear index={4} style={styles.section}>
         <View style={styles.headingRow}>
@@ -203,6 +201,13 @@ export default function TurfScreen() {
           ))
         )}
       </View>
+
+      {/* Ratings, "Players who played here" photos and the latest reviews. */}
+      <Appear index={5}>
+        <TurfReviews turfId={turf.id} ratingSum={turf.rating_sum} ratingCount={turf.rating_count} />
+      </Appear>
+
+      {/* Coming later: "Documents checked" badge (Step 18), tournaments (Step 16). */}
 
       <ReportTurf turfId={turf.id} />
     </ScrollView>

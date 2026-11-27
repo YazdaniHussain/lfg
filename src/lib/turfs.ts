@@ -7,7 +7,7 @@ export type Sport = "cricket" | "football";
 // Only the columns the list needs. (Players aren't allowed to read
 // licence or GSTIN columns at all, so we never use select("*") on turfs.)
 const TURF_LIST_COLUMNS =
-  "id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person, price_per_hour";
+  "id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person, price_per_hour, rating_sum, rating_count";
 
 export type TurfListItem = {
   id: string;
@@ -21,6 +21,8 @@ export type TurfListItem = {
   max_players: number;
   price_per_person: number; // individual booking: per person
   price_per_hour: number; // group booking: whole turf for one hour
+  rating_sum: number; // average = sum / count (kept up to date by add_review)
+  rating_count: number;
 };
 
 export async function fetchActiveTurfs(): Promise<TurfListItem[]> {
@@ -57,7 +59,7 @@ export async function fetchNearbyTurfs(): Promise<{
 
 const TURF_DETAIL_COLUMNS =
   "id, name, address, sports, is_outdoor, lat, lng, length_m, width_m, area_sqm, max_players, " +
-  "price_per_person, price_per_hour, photo_paths";
+  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count";
 
 export type TurfDetails = {
   id: string;
@@ -74,6 +76,8 @@ export type TurfDetails = {
   price_per_person: number;
   price_per_hour: number;
   photo_paths: string[];
+  rating_sum: number;
+  rating_count: number;
 };
 
 // Returns null if the turf doesn't exist or isn't visible (e.g. hidden).
