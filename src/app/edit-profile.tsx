@@ -1,0 +1,145 @@
+import { router } from "expo-router";
+import { useState } from "react";
+import { StyleSheet, Text } from "react-native";
+
+import { ChoiceButtons } from "@/components/form/choice-buttons";
+import { FormScreen } from "@/components/form/form-screen";
+import { PrimaryButton } from "@/components/form/primary-button";
+import { TextField } from "@/components/form/text-field";
+import { GENDER_OPTIONS, SKILL_OPTIONS, type Gender, type Skill } from "@/constants/profile-options";
+import { colors, fontSize } from "@/constants/theme";
+import { useAuth, type Profile } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import { useUsernameCheck } from "@/lib/use-username-check";
+import { validateFullName, validateMobile } from "@/lib/validation";
+
+export default function EditProfileScreen() {
+  const { profile } = useAuth();
+
+  if (!profile) {
+    return <Text style={styles.missing}>Log in to edit your profile.</Text>;
+  }
+  // A separate component so the form's starting values come from a loaded profile.
+  return <EditProfileForm profile={profile} />;
+}
+
+function EditProfileForm({ profile }: { profile: Profile }) {
+  const { refreshProfile } = useAuth();
+  const isOwner = profile.role === "owner";
+
+  // Start with the current values.
+  const [fullName, setFullName] = useState(profile.full_name);
+  const [username, setUsername] = useState(profile.username ?? "");
+  const usernameCheck = useUsernameCheck(username, profile.username);
+  const [gender, setGender] = useState<Gender | null>(profile.gender);
+  const [skill, setSkill] = useState<Skill | null>(profile.skill_level);
+  const [mobile, setMobile] = useState((profile.phone ?? "").replace(/^\+91/, ""));
+
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const errors = isOwner
+    ? { fullName: validateFullName(fullName), mobile: validateMobile(mobile) }
+    : {
+        fullName: validateFullName(fullName),
+        username: usernameCheck.error,
+        gender: gender ? null : "Pick one",
+        skill: skill ? null : "Pick one",
+      };
+  const hasErrors = Object.values(errors).some((e) => e !== null);
+
+  async function handleSave() {
+    setFormError(null);
+    if (hasErrors) return;
+    if (!isOwner && !usernameCheck.isFree) {
+      setFormError("Still checking the username, try again in a second.");
+      return;
+    }
+
+    // Only the columns this role uses. "role" can't be changed: the database
+    // doesn't allow updating that column at all.
+    const changes = isOwner
+      ? { full_name: fullName.trim(), phone: `+91${mobile}` }
+      : { full_name: fullName.trim(), username, gender, skill_level: skill };
+
+    setSaving(true);
+    const { error } = await supabase.from("profiles").update(changes).eq("id", profile.id);
+    if (error) {
+      setSaving(false);
+      // 23505 = unique violation: someone took the username a moment ago.
+      setFormError(error.code === "23505" ? "That username was just taken. Try another." : error.message);
+      return;
+    }
+    await refreshProfile();
+    router.back();
+  }
+
+  return (
+    <FormScreen>
+      <TextField
+        label="Full name"
+        value={fullName}
+        onChangeText={setFullName}
+        autoComplete="name"
+        error={errors.fullName}
+      />
+
+      {isOwner ? (
+        <TextField
+          label="Mobile number"
+          value={mobile}
+          onChangeText={(text) => setMobile(text.replace(/\D/g, ""))}
+          prefix="+91"
+          keyboardType="number-pad"
+          maxLength={10}
+          error={"mobile" in errors ? errors.mobile : null}
+          hint="Only used for your account. Never shown to players."
+        />
+      ) : (
+        <>
+          <TextField
+            label="Username"
+            value={username}
+            onChangeText={(text) => {
+              setUsername(text.toLowerCase().trim());
+              usernameCheck.markChecking();
+            }}
+            prefix="@"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={20}
+            error={usernameCheck.error}
+            hint={usernameCheck.hint}
+            hintOk={usernameCheck.isFree}
+          />
+          <ChoiceButtons label="Gender" options={GENDER_OPTIONS} value={gender} onChange={setGender} />
+          <ChoiceButtons
+            label="Skill level"
+            options={SKILL_OPTIONS}
+            value={skill}
+            onChange={setSkill}
+          />
+        </>
+      )}
+
+      {formError ? <Text style={styles.error}>{formError}</Text> : null}
+
+      <PrimaryButton title="Save changes" onPress={handleSave} loading={saving} disabled={hasErrors} />
+    </FormScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: {
+    flex: 1,
+    backgroundColor: colors.background,
+    color: colors.textMuted,
+    fontSize: fontSize.lg,
+    textAlign: "center",
+    paddingTop: 80,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: fontSize.md,
+  },
+});

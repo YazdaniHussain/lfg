@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { TurfCard } from "@/components/turf-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -46,9 +45,8 @@ export default function Home() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.logo}>LFG</Text>
         <Text style={styles.title}>Turfs near you</Text>
         {usingFallback && !loading && (
           <Text style={styles.note}>Showing distances from Anantapur</Text>
@@ -74,7 +72,7 @@ export default function Home() {
           ListEmptyComponent={<Text style={styles.note}>No turfs yet.</Text>}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -88,12 +86,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     gap: spacing.xs,
-  },
-  logo: {
-    color: colors.accent,
-    fontSize: fontSize.xxl,
-    fontWeight: "900",
-    letterSpacing: 2,
   },
   title: {
     color: colors.text,

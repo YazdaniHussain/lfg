@@ -43,7 +43,7 @@ LFG helps cricket/football players fill turf slots. Groups book a turf but often
 17. Public profiles like Strava: /u/[username] shows avatar, username, level, achievements, stats, favourite turf, streak, reliability. NEVER gender, email or phone. A "Private profile" switch hides everything except the username.
 18. Leaderboard: top 10 public players by games this month.
 19. Story stickers: 1080x1920 image cards for Instagram stories (react-native-view-shot + expo-sharing; on web, download the PNG): "I'm playing" card, profile card, achievement card.
-20. Reviews: after a past game, rate the turf 1-5 stars + optional text, once per booking.
+20. Reviews: after a past game, rate the turf 1-5 stars + optional text, once per booking. A review can include up to 3 photos (uploaded to the player's own folder in "media"), shown as "Player photos" on the turf page.
 21. Tournaments tab: upcoming tournaments (nearly-full highlighted); tournament page; register (team: team name + players, or solo); pay.
 22. Notifications: bell with a live unread count and an in-app inbox. (Phone push notifications need a development build; later.)
 
@@ -92,7 +92,7 @@ Added to a game (spot assigned); replacement request / accepted / declined; some
 - spots(id, slot_id, booking_id, spot_no, user_id null, replaced_user_id null, no_show bool default false, status active/cancelled, unique(slot_id, spot_no))
 - replacement_requests(id, spot_id, from_user, to_user, status pending/accepted/declined/expired, created_at)
 - waitlist(id, slot_id, user_id, spots_wanted, created_at, unique(slot_id, user_id))
-- reviews(id, turf_id, user_id, booking_id unique, stars 1-5, body, created_at)
+- reviews(id, turf_id, user_id, booking_id unique, stars 1-5, body, photo_paths text[] (max 3), created_at)
 - turf_posts(id, turf_id, owner_id, body, photo_paths, created_at)
 - tournaments(id, turf_id, owner_id, title, kind practice/friendly/serious, sport, starts_at, ends_at, unit team/player, total_spots, spots_taken, players_per_team, entry_fee, prize, rules, poster_path, status open/full/cancelled, created_at)
 - tournament_entries(id, tournament_id, user_id, team_name null, players, amount, status confirmed/cancelled, created_at)
