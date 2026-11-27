@@ -6,10 +6,11 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-nativ
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
+import { HaveACode } from "@/components/games/have-a-code";
 import { GameCard } from "@/components/games/game-card";
 import { colors, fontSize, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
-import { fetchMyGames, groupOf, type GameGroup, type MyGame } from "@/lib/games";
+import { fetchMyGames, groupOf, isPayer, type GameGroup, type MyGame } from "@/lib/games";
 
 export default function MyGamesScreen() {
   const { session } = useAuth();
@@ -61,6 +62,7 @@ export default function MyGamesScreen() {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
+        <HaveACode />
         <SegmentedControl
           options={[
             { value: "upcoming", label: `Upcoming ${grouped.upcoming.length || ""}`.trim() },
@@ -92,7 +94,7 @@ export default function MyGamesScreen() {
           }
           renderItem={({ item, index }) => (
             <Appear index={index}>
-              <GameCard game={item} group={tab} />
+              <GameCard game={item} group={tab} mine={isPayer(item, session.user.id)} />
             </Appear>
           )}
         />
@@ -109,6 +111,7 @@ const styles = StyleSheet.create({
   header: {
     padding: spacing.lg,
     paddingBottom: spacing.sm,
+    gap: spacing.md,
   },
   spinner: {
     marginTop: spacing.xxl,

@@ -5,6 +5,7 @@ import type { Sport } from "@/lib/turfs";
 
 export type MyGame = {
   id: string;
+  user_id: string; // who paid; not you = you joined with the code
   code: string;
   spots: number; // players in this booking
   amount: number;
@@ -22,10 +23,11 @@ export type MyGame = {
 };
 
 const GAME_COLUMNS =
-  "id, code, spots, amount, role, status, payment_status, " +
+  "id, user_id, code, spots, amount, role, status, payment_status, " +
   "slot:slots(id, starts_at, ends_at, mode, visibility, turf:turfs(id, name, address, lat, lng, sports))";
 
-// Bookings are private: the database only returns your own.
+// Bookings are private: the database returns your own, plus ones you joined
+// with a code ("bookings: read own or playing in" rule, 011).
 export async function fetchMyGames(): Promise<MyGame[]> {
   const { data, error } = await supabase
     .from("bookings")
@@ -49,8 +51,12 @@ export function groupOf(game: MyGame, now = Date.now()): GameGroup {
   return "upcoming";
 }
 
-// Same 2-hour rule as cancel_booking in the database.
-export const CANCEL_CUTOFF_MS = 2 * 60 * 60 * 1000;
+// Same 1-hour rule as cancel_booking in the database (012_cancel_cutoff.sql).
+export const CANCEL_CUTOFF_MS = 1 * 60 * 60 * 1000;
+
+export function isPayer(game: MyGame, myId: string | null | undefined): boolean {
+  return !!myId && game.user_id === myId;
+}
 
 export function canCancel(game: MyGame, now = Date.now()): boolean {
   return (
@@ -64,6 +70,40 @@ export async function cancelBooking(bookingId: string): Promise<"cancelled" | "g
   const { data, error } = await supabase.rpc("cancel_booking", { p_booking_id: bookingId });
   if (error) throw new Error(error.message);
   return data as "cancelled" | "game_cancelled";
+}
+
+// ---------- Join with code (friends add themselves) ----------
+
+export type BookingPreview = {
+  booking_id: string;
+  slot_id: string;
+  turf_name: string;
+  starts_at: string;
+  ends_at: string;
+  payer: string | null; // @username of whoever paid
+  players: number; // players in the booking
+  joined: number; // how many of them are on the app (payer included)
+  status: "confirmed" | "cancelled";
+  i_am_in: boolean;
+};
+
+export async function fetchBookingPreview(code: string): Promise<BookingPreview | null> {
+  const { data, error } = await supabase.rpc("booking_preview", { p_code: code });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as BookingPreview[])[0] ?? null;
+}
+
+// "I'm playing in this booking". Returns the booking id (to open its pass).
+export async function claimSpotByCode(code: string): Promise<string> {
+  const { data, error } = await supabase.rpc("claim_spot_by_code", { p_code: code });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+// "I'm not playing": frees your spot so another friend can join.
+export async function leaveBookingSpot(bookingId: string): Promise<void> {
+  const { error } = await supabase.rpc("leave_booking_spot", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
 }
 
 // ---------- Owner: bookings at my turf ----------

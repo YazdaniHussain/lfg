@@ -10,7 +10,7 @@ import { formatRupees } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 // One row in My games. Tapping it opens the booking pass.
-export function GameCard({ game, group }: { game: MyGame; group: GameGroup }) {
+export function GameCard({ game, group, mine }: { game: MyGame; group: GameGroup; mine: boolean }) {
   const slot = game.slot;
   const faded = group !== "upcoming";
 
@@ -36,9 +36,13 @@ export function GameCard({ game, group }: { game: MyGame; group: GameGroup }) {
           </Text>
         ) : null}
         <Text style={styles.meta}>
-          {game.code} · {game.spots} {game.spots === 1 ? "player" : "players"} ·{" "}
-          {game.status === "cancelled" ? `${formatRupees(game.amount)} refunded` : game.amount === 0 ? "Free" : formatRupees(game.amount)}
+          {game.code} · {game.spots} {game.spots === 1 ? "player" : "players"}
+          {mine
+            ? ` · ${game.status === "cancelled" ? `${formatRupees(game.amount)} refunded` : game.amount === 0 ? "Free" : formatRupees(game.amount)}`
+            : ""}
         </Text>
+        {/* A friend paid; you added yourself with the code. */}
+        {!mine ? <Text style={styles.friendTag}>Joined with code</Text> : null}
       </View>
       <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textMuted} />
     </PressableScale>
@@ -84,5 +88,11 @@ const styles = StyleSheet.create({
   meta: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+  },
+  friendTag: {
+    alignSelf: "flex-start",
+    color: colors.accent,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
   },
 });

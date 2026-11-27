@@ -35,7 +35,8 @@ LFG helps cricket/football players fill turf slots. Groups book a turf but often
    - Group: enter players in your group (headcount only, 1-60) and pay price_per_hour. Private (only your group) or Open to others: the host sets how many others can join and what each pays (Rs 0 = free, or a set price).
    - Who can join (Everyone / Men only / Women only) applies whenever others can join; all three are always shown, the one the booker doesn't fit is greyed out with a reason.
    - After booking, if others can join: "Share to WhatsApp" with a link to the slot's join page.
-5. Booking code (like a movie ticket): one booking = one short code (e.g. LFG-7Q2K) for all its players. Friends don't need accounts; the booker brings them or forwards the code. Spot rows stay in the database only to count players and prevent overbooking; players never manage individual spots. No assigning friends by username, no replacements, no phone numbers.
+5. Booking code (like a movie ticket): one booking = one short code (e.g. LFG-7Q2K) for all its players. Friends don't need accounts; the booker brings them or forwards the code. Spot rows count players and prevent overbooking. No assigning friends by username, no replacements, no phone numbers.
+   - Join with code: a friend who has the app opens the shared pass link (or types the code) and taps "I'm playing in this booking". The database attaches them to one free spot of that booking (row lock; never more than the booking's players; must fit the gender rule; until the game ends). They then see the game in My games, get cancellation notices and get credit for it in stats and streaks. They can leave again ("I'm not playing"). The payer is notified. Only the payer can cancel.
 6. Booking pass (in-app): turf, date, time, booking code, players in the booking, amount, Navigate, and "Send to WhatsApp" (opens WhatsApp with the pass text; the user taps send). No QR codes. No automatic WhatsApp or SMS messages (need paid business accounts).
 7. At the turf: the owner/watchman finds the code in the owner's Bookings screen and taps "Arrived" once (a forwarded copy then shows "Already arrived").
 8. Join: an open slot (individual spots, or an open group game) shows spots left, the price per spot (individual price, or the group host's join price, may be free), who can join, and "Who's playing" (usernames only). Pick spots, pay.
@@ -43,10 +44,11 @@ LFG helps cricket/football players fill turf slots. Groups book a turf but often
 10. Live: spots-left counts update in real time (Supabase Realtime on slots).
 11. Never overbook: booking, joining, cancelling, marking arrival and tournament registration all go through Postgres functions that lock the row with SELECT ... FOR UPDATE inside one transaction. The app never writes bookings, spots, slots or entries directly; RLS blocks it.
 12. Payments are simulated: "Pay Rs X" -> 1 second "Processing payment..." -> saved as paid. Book and pay are one action.
-13. Cancel: the payer can cancel until 2 hours before start (simulated refund). A joiner cancelling frees their spots. A host cancelling cancels the whole slot: everyone refunded and notified, slot reset.
+13. Cancel: the payer can cancel until 1 hour before start (simulated refund). A joiner cancelling frees their spots. A host cancelling cancels the whole slot: everyone refunded and notified, slot reset.
 14. (Removed: no waitlist. A full game is just full.)
 15. My games: upcoming, past, cancelled; each opens its pass.
-16. Profile stats: one card with games played (past, not cancelled), hours played and favourite turf. (Removed: levels, achievements, streaks, reliability, public profiles, leaderboard, story stickers.)
+16. Profile stats: one card with games played (past, not cancelled; booked or joined with a code), hours played, favourite turf and a weekly streak (played at least once in each of the last N weeks). (Removed: levels, achievements, reliability, public profiles, leaderboard.)
+17. Story stickers: after a game, "Share to story" makes a 1080x1920 image that is GENERATED on the spot and unique to that game: generative art (react-native-svg) drawn from a seeded random generator keyed by the booking, so no two stickers look alike, plus the game's real details (turf, date, sport, game number, streak). Phones: share sheet (react-native-view-shot + expo-sharing); web: download the PNG. Not a plain template card.
 20. Reviews: after a past game, rate the turf 1-5 stars + optional text, once per booking. A review can include up to 3 photos (uploaded to the player's own folder in "media"), shown as "Player photos" on the turf page.
 21. Tournaments tab: upcoming tournaments (nearly-full highlighted); tournament page; register (team: team name + players, or solo); pay.
 22. Notifications: bell with a live unread count and an in-app inbox. (Phone push notifications need a development build; later.)
@@ -80,7 +82,7 @@ Someone joined your slot (host); host cancelled (everyone in the slot); tourname
 - Supabase: Auth, Postgres, Realtime, Storage, Edge Functions, RLS. lib/supabase.ts reads EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
 - Maps: react-native-maps on Android/iOS (works in Expo Go); react-leaflet + OpenStreetMap on web (.web.tsx). Navigation hands off to Google Maps / Apple Maps through a URL.
 - Files: expo-image-picker, expo-document-picker -> Storage. Buckets: "licences" (private, see security rules) and "media" (public read; users upload into their own folder: avatars, turf photos, posts, posters).
-- Sharing: WhatsApp via https://wa.me/?text=... (the user taps send).
+- Sharing: WhatsApp via https://wa.me/?text=... (the user taps send). Stickers: react-native-svg + react-native-view-shot + expo-sharing.
 - Weather: Open-Meteo hourly precipitation probability (free, no key).
 - Charts: drawn with plain Views (bars, heatmap). No chart library.
 - SQL files in supabase/migrations/ (001_, 002_, ...). I run each in the Supabase SQL Editor; tell me when one is ready. Stats and analytics are SQL functions.
@@ -103,6 +105,6 @@ Someone joined your slot (host); host cancelled (everyone in the slot); tourname
 - RLS on every table. Players see active turfs only. Owners manage only their own turfs, posts, tournaments and expenses, and read rosters/bookings for their turfs only through SECURITY DEFINER functions. Users read only their own bookings, spots, tournament entries and notifications.
 
 ## Releases and steps
-v1 core: 1 database + turf list; 2 turf page + slots; 3 accounts with two roles; 4 booking + pay (row locking) + spot numbers; 5 join + live + gender rules + WhatsApp share; 5b two booking modes (individual / whole turf) + booking codes; 6 race test; 7 maps + navigation; 8 owner listing + automatic checks + reports; 9 notifications; 10 booking passes (code + Send to WhatsApp), cancel, owner bookings list with Arrived; 11 polish + deploy v1.
-v1.1 stats + business: 12 profile stats card; 14 owner insights + expenses + profit/loss; 15 reviews (stars, text, up to 3 photos). (13 removed.)
+v1 core: 1 database + turf list; 2 turf page + slots; 3 accounts with two roles; 4 booking + pay (row locking) + spot numbers; 5 join + live + gender rules + WhatsApp share; 5b two booking modes (individual / whole turf) + booking codes; 6 race test; 7 maps + navigation; 8 owner listing + automatic checks + reports; 9 notifications; 10 booking passes (code + Send to WhatsApp), cancel, owner bookings list with Arrived; 10b join with code (friends add themselves to a booking); 11 polish + deploy v1.
+v1.1 stats + business: 12 profile stats card (with weekly streak); 13 generative story stickers; 14 owner insights + expenses + profit/loss; 15 reviews (stars, text, up to 3 photos).
 v1.2 community + trust: 16 tournaments; 18 AI document check; 19 final polish + redeploy. (17 removed.)

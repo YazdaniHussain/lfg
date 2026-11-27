@@ -19,6 +19,11 @@ export function joinLink(slotId: string): string {
   return `${webBaseUrl()}/join/${slotId}`;
 }
 
+// Friends open this to add themselves to a booking ("I'm playing").
+export function claimLink(code: string): string {
+  return `${webBaseUrl()}/claim/${code}`;
+}
+
 // "3 spots left! Cricket at Red Soil Sports Park, Sat 7 PM, ₹100 each. Join on LFG: <link>"
 // (or "... Sat 7 PM, free to join. ..." when the host made it free)
 export function joinShareText(params: {

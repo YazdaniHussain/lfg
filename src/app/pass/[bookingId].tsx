@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
@@ -11,20 +11,32 @@ import { CancelledStamp } from "@/components/games/cancelled-stamp";
 import { PressableScale } from "@/components/pressable-scale";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { canCancel, cancelBooking, fetchMyGame, groupOf, type MyGame } from "@/lib/games";
+import { useAuth } from "@/lib/auth";
+import {
+  canCancel,
+  cancelBooking,
+  fetchMyGame,
+  groupOf,
+  isPayer,
+  leaveBookingSpot,
+  type MyGame,
+} from "@/lib/games";
 import { directionsUrl, openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
+import { claimLink } from "@/lib/share";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 // The booking pass: like a movie ticket, one code for everyone in the booking.
 export default function PassScreen() {
   const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
+  const { session } = useAuth();
   const [game, setGame] = useState<MyGame | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [justCancelled, setJustCancelled] = useState(false); // play the stamp only then
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     fetchMyGame(bookingId)
@@ -47,7 +59,8 @@ export default function PassScreen() {
   const slot = game.slot;
   const group = groupOf(game);
   const cancelled = game.status === "cancelled";
-  const allowed = canCancel(game);
+  const payer = isPayer(game, session?.user.id); // false = you joined with the code
+  const allowed = payer && canCancel(game);
   const what =
     slot.mode === "group" && game.role === "host"
       ? `Whole turf · ${slot.visibility === "open" ? "Open to others" : "Private"}`
@@ -62,6 +75,8 @@ export default function PassScreen() {
     `Code: ${game.code}`,
     `${game.spots} ${game.spots === 1 ? "player" : "players"} · ${amountText}`,
     `Directions: ${directionsUrl(slot.turf.lat, slot.turf.lng)}`,
+    // Friends with the app tap this to add themselves ("I'm playing").
+    ...(payer && game.spots > 1 ? [`Playing with me? Add yourself on LFG: ${claimLink(game.code)}`] : []),
   ].join("\n");
 
   async function handleCancel() {
@@ -80,8 +95,27 @@ export default function PassScreen() {
     }
   }
 
+  async function handleLeave() {
+    if (!game) return;
+    setLeaving(true);
+    setError(null);
+    try {
+      await leaveBookingSpot(game.id);
+      router.back(); // it's no longer one of your games
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't leave this booking.");
+      setLeaving(false);
+    }
+  }
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {!payer ? (
+        <Appear index={0} style={styles.friendTag}>
+          <MaterialCommunityIcons name="account-multiple-check" size={16} color={colors.onAccent} />
+          <Text style={styles.friendTagText}>You joined this booking with its code</Text>
+        </Appear>
+      ) : null}
       <PrintReveal delayMs={150}>
         <View style={[styles.ticket, cancelled && styles.ticketCancelled]}>
           <Text style={styles.turf}>{slot.turf.name}</Text>
@@ -106,10 +140,7 @@ export default function PassScreen() {
 
           <Row label="Booking" value={what} />
           <Row label="Players" value={String(game.spots)} />
-          <Row
-            label={cancelled ? "Refunded" : "Paid"}
-            value={amountText}
-          />
+          {payer ? <Row label={cancelled ? "Refunded" : "Paid"} value={amountText} /> : null}
           <Row label="Status" value={cancelled ? "Cancelled" : group === "past" ? "Played" : "Confirmed"} />
 
           {cancelled ? <CancelledStamp animate={justCancelled} /> : null}
@@ -126,8 +157,36 @@ export default function PassScreen() {
         </Appear>
       ) : null}
 
-      {/* Cancel: only while allowed; asks once before doing it. */}
-      {!cancelled && group === "upcoming" ? (
+      {/* Joined with the code: you can step out (your spot frees up for another friend). */}
+      {!payer && !cancelled && group === "upcoming" ? (
+        confirming ? (
+          <Animated.View
+            entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))}
+            style={styles.confirmBox}
+          >
+            <Text style={styles.confirmTitle}>Not playing after all?</Text>
+            <Text style={styles.muted}>The game leaves your My games and the payer is told.</Text>
+            <View style={styles.confirmButtons}>
+              <View style={styles.flex1}>
+                <PrimaryButton title="Stay in" variant="outline" onPress={() => setConfirming(false)} />
+              </View>
+              <View style={styles.flex1}>
+                <PrimaryButton title="I'm not playing" onPress={handleLeave} loading={leaving} />
+              </View>
+            </View>
+          </Animated.View>
+        ) : (
+          <Appear index={4}>
+            <PressableScale style={styles.cancelLink} onPress={() => setConfirming(true)}>
+              <MaterialCommunityIcons name="account-remove-outline" size={18} color={colors.danger} />
+              <Text style={styles.cancelText}>I&apos;m not playing</Text>
+            </PressableScale>
+          </Appear>
+        )
+      ) : null}
+
+      {/* Cancel (payer only): only while allowed; asks once before doing it. */}
+      {payer && !cancelled && group === "upcoming" ? (
         allowed ? (
           confirming ? (
             <Animated.View
@@ -158,7 +217,7 @@ export default function PassScreen() {
             </Appear>
           )
         ) : (
-          <Text style={styles.note}>Cancelling closes 2 hours before the game.</Text>
+          <Text style={styles.note}>Cancelling closes 1 hour before the game.</Text>
         )
       ) : null}
 
@@ -195,6 +254,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.xl,
+  },
+  friendTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  friendTagText: {
+    color: colors.onAccent,
+    fontSize: fontSize.sm,
+    fontWeight: "800",
   },
   ticket: {
     backgroundColor: colors.card,
