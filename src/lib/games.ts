@@ -1,0 +1,140 @@
+import { supabase } from "@/lib/supabase";
+import type { Sport } from "@/lib/turfs";
+
+// ---------- Player: my bookings ("My games") ----------
+
+export type MyGame = {
+  id: string;
+  code: string;
+  spots: number; // players in this booking
+  amount: number;
+  role: "host" | "joiner";
+  status: "confirmed" | "cancelled";
+  payment_status: "paid" | "refunded";
+  slot: {
+    id: string;
+    starts_at: string;
+    ends_at: string;
+    mode: "individual" | "group" | null;
+    visibility: "open" | "locked" | null;
+    turf: { id: string; name: string; address: string; lat: number; lng: number; sports: Sport[] };
+  } | null; // null if the turf was hidden after reports
+};
+
+const GAME_COLUMNS =
+  "id, code, spots, amount, role, status, payment_status, " +
+  "slot:slots(id, starts_at, ends_at, mode, visibility, turf:turfs(id, name, address, lat, lng, sports))";
+
+// Bookings are private: the database only returns your own.
+export async function fetchMyGames(): Promise<MyGame[]> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(GAME_COLUMNS)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as MyGame[];
+}
+
+export async function fetchMyGame(bookingId: string): Promise<MyGame | null> {
+  const { data, error } = await supabase.from("bookings").select(GAME_COLUMNS).eq("id", bookingId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as unknown as MyGame | null;
+}
+
+export type GameGroup = "upcoming" | "past" | "cancelled";
+
+export function groupOf(game: MyGame, now = Date.now()): GameGroup {
+  if (game.status === "cancelled") return "cancelled";
+  if (game.slot && new Date(game.slot.ends_at).getTime() < now) return "past";
+  return "upcoming";
+}
+
+// Same 2-hour rule as cancel_booking in the database.
+export const CANCEL_CUTOFF_MS = 2 * 60 * 60 * 1000;
+
+export function canCancel(game: MyGame, now = Date.now()): boolean {
+  return (
+    game.status === "confirmed" &&
+    game.slot !== null &&
+    new Date(game.slot.starts_at).getTime() - now >= CANCEL_CUTOFF_MS
+  );
+}
+
+export async function cancelBooking(bookingId: string): Promise<"cancelled" | "game_cancelled"> {
+  const { data, error } = await supabase.rpc("cancel_booking", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return data as "cancelled" | "game_cancelled";
+}
+
+// ---------- Owner: bookings at my turf ----------
+
+export type TurfBookingRow = {
+  slot_id: string;
+  starts_at: string;
+  ends_at: string;
+  mode: "individual" | "group" | null;
+  visibility: "open" | "locked" | null;
+  capacity: number | null;
+  booked_count: number;
+  booking_id: string;
+  code: string;
+  username: string | null;
+  full_name: string;
+  players: number;
+  role: "host" | "joiner";
+  amount: number;
+  arrived_at: string | null;
+  no_show: boolean;
+};
+
+export type SlotBookings = {
+  slotId: string;
+  startsAt: string;
+  endsAt: string;
+  mode: "individual" | "group" | null;
+  visibility: "open" | "locked" | null;
+  capacity: number | null;
+  bookedCount: number;
+  total: number;
+  bookings: TurfBookingRow[];
+};
+
+// One turf, one IST day (dayKey "2026-11-28"). Owner of that turf only.
+export async function fetchTurfBookings(turfId: string, dayKey: string): Promise<SlotBookings[]> {
+  const { data, error } = await supabase.rpc("get_turf_bookings", { p_turf_id: turfId, p_day: dayKey });
+  if (error) throw new Error(error.message);
+
+  // Rows come one per booking; group them under their slot.
+  const bySlot = new Map<string, SlotBookings>();
+  for (const row of (data ?? []) as TurfBookingRow[]) {
+    let group = bySlot.get(row.slot_id);
+    if (!group) {
+      group = {
+        slotId: row.slot_id,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        mode: row.mode,
+        visibility: row.visibility,
+        capacity: row.capacity,
+        bookedCount: row.booked_count,
+        total: 0,
+        bookings: [],
+      };
+      bySlot.set(row.slot_id, group);
+    }
+    group.bookings.push(row);
+    group.total += row.amount;
+  }
+  return [...bySlot.values()];
+}
+
+export async function markArrived(bookingId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("mark_arrived", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function markNoShow(bookingId: string): Promise<void> {
+  const { error } = await supabase.rpc("mark_no_show", { p_booking_id: bookingId });
+  if (error) throw new Error(error.message);
+}

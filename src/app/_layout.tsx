@@ -71,6 +71,7 @@ function RootNavigator() {
       <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
       <Stack.Screen name="list-turf" options={{ title: "List a turf", animation: "fade_from_bottom" }} />
       <Stack.Screen name="owner-turf/[id]" options={{ title: "My turf" }} />
+      <Stack.Screen name="pass/[bookingId]" options={{ title: "Booking pass" }} />
     </Stack>
   );
 }

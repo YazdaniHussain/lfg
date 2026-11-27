@@ -19,8 +19,9 @@ export type DayOption = {
   endIso: string; // next IST midnight
 };
 
-// Today plus the next (count - 1) days, as IST calendar days.
-export function nextDays(count: number): DayOption[] {
+// `count` IST calendar days starting `startOffset` days from today
+// (0 = today; -3 = three days ago, used by the owner to look back).
+export function nextDays(count: number, startOffset = 0): DayOption[] {
   const nowIst = toIstWallClock(new Date());
   const year = nowIst.getUTCFullYear();
   const month = nowIst.getUTCMonth();
@@ -28,15 +29,17 @@ export function nextDays(count: number): DayOption[] {
 
   const days: DayOption[] = [];
   for (let i = 0; i < count; i++) {
+    const offset = startOffset + i;
     // Date.UTC rolls over correctly (e.g. 31 Dec + 1 -> 1 Jan).
-    const wallMidnight = Date.UTC(year, month, day + i);
+    const wallMidnight = Date.UTC(year, month, day + offset);
     const wall = new Date(wallMidnight);
     const start = new Date(wallMidnight - IST_OFFSET_MS);
     const end = new Date(wallMidnight + 24 * 60 * 60 * 1000 - IST_OFFSET_MS);
 
     days.push({
       key: wall.toISOString().slice(0, 10),
-      label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[wall.getUTCDay()],
+      label:
+        offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : offset === -1 ? "Yesterday" : WEEKDAYS[wall.getUTCDay()],
       dateText: `${wall.getUTCDate()} ${MONTHS[wall.getUTCMonth()]}`,
       startIso: start.toISOString(),
       endIso: end.toISOString(),

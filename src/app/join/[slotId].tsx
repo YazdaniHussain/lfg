@@ -140,7 +140,8 @@ function JoinGame({ slotId }: { slotId: string }) {
   // Friendly messages; the database re-checks all of these when you pay.
   if (alreadyIn) {
     return (
-      <Message text="You're in this game. Your booking code is in My games (Step 10).">
+      <Message text="You're in this game. Your booking code is on your pass in My games.">
+        <PrimaryButton title="Open My games" onPress={() => router.push("/my-games")} />
         {slot.visibility === "open" && spotsLeft > 0 ? (
           <ShareWhatsAppButton text={shareText(spotsLeft)} />
         ) : null}
