@@ -2,6 +2,7 @@
 // 008_submit_turf.sql, so owners see problems before the database rejects them.
 // Each returns a message, or null when the step is fine.
 
+import { playersNeeded } from "@/lib/pricing";
 import type { Sport } from "@/lib/turfs";
 
 export type FormState = {
@@ -54,8 +55,30 @@ export function checkPricing(f: FormState): string | null {
   if (!Number.isInteger(num(f.pricePerHour)) || !between(num(f.pricePerHour), 1, 50000)) {
     return "Price per hour must be ₹1 to ₹50,000 (whole rupees).";
   }
+  const fair = fairPriceCheck(f);
+  if (fair && !fair.ok) {
+    return `A full individual game (${fair.max} x ₹${fair.perPerson} = ₹${fair.full}) must earn at least your whole-turf price of ₹${fair.perHour}.`;
+  }
   if (f.closeHour <= f.openHour) return "Closing time must be after opening time.";
   return null;
+}
+
+// Fair prices (same rule as the database, 018): max players x price per person
+// must be at least the whole-turf price. null until all three numbers are typed.
+export function fairPriceCheck(f: FormState) {
+  const max = num(f.maxPlayers);
+  const perPerson = num(f.pricePerPerson);
+  const perHour = num(f.pricePerHour);
+  if (!(max > 0 && perPerson > 0 && perHour > 0)) return null;
+  const full = max * perPerson;
+  return {
+    max,
+    perPerson,
+    perHour,
+    full,
+    ok: full >= perHour,
+    needed: playersNeeded({ max_players: max, price_per_person: perPerson, price_per_hour: perHour }),
+  };
 }
 
 export function checkDocuments(f: FormState): string | null {

@@ -74,7 +74,7 @@ export type SlotStatus =
   | { kind: "available" } // nobody booked: book a spot or the whole turf
   | { kind: "individual"; spotsLeft: number; capacity: number; price: number } // spots on sale
   | { kind: "groupOpen"; spotsLeft: number; joinPrice: number } // group game with room for others
-  | { kind: "groupPrivate"; playing: number } // group game, nobody else can join
+  | { kind: "private"; playing: number; mode: BookingMode } // locked: whole-turf group, or a full-enough individual game
   | { kind: "full"; playing: number; mode: BookingMode }; // no spots left
 
 export function slotStatus(slot: Slot): SlotStatus {
@@ -82,7 +82,7 @@ export function slotStatus(slot: Slot): SlotStatus {
     return { kind: "available" };
   }
   if (slot.visibility === "locked") {
-    return { kind: "groupPrivate", playing: slot.booked_count };
+    return { kind: "private", playing: slot.booked_count, mode: slot.mode };
   }
   const capacity = slot.capacity ?? slot.booked_count;
   const spotsLeft = Math.max(0, capacity - slot.booked_count);

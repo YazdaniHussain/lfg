@@ -29,13 +29,16 @@ export type MyGame = {
       sports: Sport[];
       length_m: number;
       width_m: number;
+      max_players: number; // these three decide the players an individual game needs
+      price_per_person: number;
+      price_per_hour: number;
     };
   } | null; // null if the turf was hidden after reports
 };
 
 const GAME_COLUMNS =
   "id, user_id, code, spots, amount, role, status, payment_status, " +
-  "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, sports, length_m, width_m))";
+  "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, sports, length_m, width_m, max_players, price_per_person, price_per_hour))";
 
 // Bookings are private: the database returns your own, plus ones you joined
 // with a code ("bookings: read own or playing in" rule, 011).

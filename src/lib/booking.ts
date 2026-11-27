@@ -58,6 +58,13 @@ export async function bookSlot(params: {
   return data as Booking;
 }
 
+// The host of an individual game makes it private (locked) or opens it again.
+// The database only allows locking once the game has the players needed.
+export async function setSlotLock(slotId: string, locked: boolean): Promise<void> {
+  const { error } = await supabase.rpc("set_slot_lock", { p_slot_id: slotId, p_locked: locked });
+  if (error) throw new Error(error.message);
+}
+
 // Buying spots in an open slot (individual spots, or an open group game).
 export async function joinSlot(slotId: string, spots: number): Promise<Booking> {
   const { data, error } = await supabase.rpc("join_slot", { p_slot_id: slotId, p_spots: spots });

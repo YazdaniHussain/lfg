@@ -6,10 +6,14 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { NeededMeter } from "@/components/booking/needed-meter";
 import { PrintReveal } from "@/components/booking/print-reveal";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { SegmentedControl } from "@/components/form/segmented-control";
 import { CancelledStamp } from "@/components/games/cancelled-stamp";
+import { MoreMenu, type MenuItem } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
+import { PhotoViewer, type ViewerPhoto } from "@/components/reviews/photo-viewer";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
 import { Stars } from "@/components/stars";
 import { WhosPlaying } from "@/components/whos-playing";
@@ -25,7 +29,8 @@ import {
   type MyGame,
 } from "@/lib/games";
 import { directionsUrl, openDirections } from "@/lib/navigation";
-import { formatRupees } from "@/lib/pricing";
+import { setSlotLock } from "@/lib/booking";
+import { formatRupees, playersNeeded } from "@/lib/pricing";
 import { deleteReview, fetchMyReview, removeReviewComment, removeReviewPhoto, type MyReview } from "@/lib/reviews";
 import { mediaUrl } from "@/lib/turfs";
 import { claimLink } from "@/lib/share";
@@ -43,9 +48,8 @@ export default function PassScreen() {
   const [justCancelled, setJustCancelled] = useState(false); // play the stamp only then
   const [leaving, setLeaving] = useState(false);
   const [review, setReview] = useState<MyReview | null>(null); // your rating of this game
-  // What a first tap asked to remove ("review", "comment" or a photo path); a second tap does it.
-  const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<ViewerPhoto | null>(null); // one of your review photos, big
+  const [locking, setLocking] = useState(false);
 
   // Your review of this game; re-checked when you come back from rating it.
   useFocusEffect(
@@ -76,6 +80,7 @@ export default function PassScreen() {
 
   const slot = game.slot;
   const group = groupOf(game);
+  const needed = playersNeeded(slot.turf); // players this individual game needs (018)
   const cancelled = game.status === "cancelled";
   const payer = isPayer(game, session?.user.id); // false = you joined with the code
   const allowed = payer && canCancel(game);
@@ -113,32 +118,59 @@ export default function PassScreen() {
     }
   }
 
-  // Remove the whole review, just its comment, or one photo. Asks once first.
-  async function handleRemove(target: string) {
-    if (!review) return;
-    if (confirmTarget !== target) {
-      setConfirmTarget(target);
-      return;
-    }
-    setRemoving(target);
+  // Host of an individual game: make it private, or open it again.
+  async function handleLock(value: "open" | "private") {
+    if (!game?.slot) return;
+    const locked = value === "private";
+    if ((game.slot.visibility === "locked") === locked) return;
+    setLocking(true);
     setError(null);
     try {
-      if (target === "review") {
-        await deleteReview(review.id);
-        setReview(null);
-      } else if (target === "comment") {
-        await removeReviewComment(review.id);
-        setReview({ ...review, body: null });
-      } else {
-        await removeReviewPhoto(review.id, target);
-        setReview({ ...review, photo_paths: review.photo_paths.filter((p) => p !== target) });
-      }
+      await setSlotLock(game.slot.id, locked);
+      setGame({ ...game, slot: { ...game.slot, visibility: locked ? "locked" : "open" } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't remove that.");
+      setError(e instanceof Error ? e.message : "Couldn't change that.");
     } finally {
-      setRemoving(null);
-      setConfirmTarget(null);
+      setLocking(false);
     }
+  }
+
+  // The ⋯ next to "Your rating": delete the comment or the whole review (it asks first).
+  function reviewMenu(r: MyReview): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (r.body) {
+      items.push({
+        label: "Delete comment",
+        icon: "comment-remove-outline",
+        confirm: "Delete your comment? Your stars and photos stay.",
+        onPress: async () => {
+          await removeReviewComment(r.id);
+          setReview({ ...r, body: null });
+        },
+      });
+    }
+    items.push({
+      label: "Delete review",
+      icon: "trash-can-outline",
+      confirm: "Delete your whole review, including its photos?",
+      onPress: async () => {
+        await deleteReview(r.id);
+        setReview(null);
+      },
+    });
+    return items;
+  }
+
+  // Tap one of your photos: view it big, with ⋯ -> Delete photo.
+  function viewPhoto(r: MyReview, path: string) {
+    setViewing({
+      path,
+      caption: "Your photo",
+      onDelete: async () => {
+        await removeReviewPhoto(r.id, path);
+        setReview((current) => (current ? { ...current, photo_paths: current.photo_paths.filter((p) => p !== path) } : null));
+      },
+    });
   }
 
   async function handleLeave() {
@@ -199,6 +231,33 @@ export default function PassScreen() {
         </Appear>
       ) : null}
 
+      {/* Upcoming individual game: players needed, and (host only) lock / reopen it. */}
+      {!cancelled && group === "upcoming" && slot.mode === "individual" ? (
+        <Appear index={2} style={styles.reviewBox}>
+          <NeededMeter count={slot.booked_count} needed={needed} startsAt={slot.starts_at} />
+          {game.role === "host" && payer ? (
+            <SegmentedControl
+              label="Others can join?"
+              options={[
+                { value: "open", label: "Open to others" },
+                { value: "private", label: "Private (lock)", disabled: slot.booked_count < needed },
+              ]}
+              value={slot.visibility === "locked" ? "private" : "open"}
+              onChange={handleLock}
+              hint={
+                locking
+                  ? "Saving..."
+                  : slot.booked_count < needed
+                    ? `You can lock it once ${needed} players are in.`
+                    : slot.visibility === "locked"
+                      ? "Private: nobody else can join."
+                      : null
+              }
+            />
+          ) : null}
+        </Appear>
+      ) : null}
+
       {!cancelled ? (
         <Appear index={3} style={styles.actions}>
           <PressableScale style={styles.navigate} onPress={() => openDirections(slot.turf.lat, slot.turf.lng)}>
@@ -226,68 +285,31 @@ export default function PassScreen() {
         <Appear index={4} style={styles.reviewBox}>
           {review ? (
             <>
+              {/* Like a post: title, stars and a ⋯ at the top right. */}
               <View style={styles.reviewTop}>
-                <Text style={styles.reviewTitle}>Your rating</Text>
+                <Text style={[styles.reviewTitle, styles.flex1]}>Your rating</Text>
                 <Stars value={review.stars} size={20} />
+                <MoreMenu items={reviewMenu(review)} />
               </View>
-              {/* Your comment, with its own remove button. */}
               {review.body ? (
-                <Animated.View exiting={FadeOut.duration(200)} style={styles.commentRow}>
-                  <Text style={[styles.reviewBody, styles.flex1]}>{review.body}</Text>
-                  <PressableScale
-                    style={[styles.removeChip, confirmTarget === "comment" && styles.removeChipConfirm]}
-                    onPress={() => handleRemove("comment")}
-                    disabled={removing !== null}
-                    accessibilityLabel="Remove comment"
-                  >
-                    {confirmTarget === "comment" ? (
-                      <Text style={styles.removeText}>{removing === "comment" ? "..." : "Remove?"}</Text>
-                    ) : (
-                      <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.textMuted} />
-                    )}
-                  </PressableScale>
+                <Animated.View exiting={FadeOut.duration(200)}>
+                  <Text style={styles.reviewBody}>{review.body}</Text>
                 </Animated.View>
               ) : null}
 
-              {/* Your photos: tap the x on one to take it down (tap again to confirm). */}
+              {/* Your photos: tap one to view it (its ⋯ has Delete photo). */}
               {review.photo_paths.length > 0 ? (
                 <View style={styles.photoRow}>
-                  {review.photo_paths.map((path) => {
-                    const asking = confirmTarget === path;
-                    return (
-                      <Animated.View key={path} exiting={FadeOut.duration(200)} style={styles.photoBox}>
+                  {review.photo_paths.map((path) => (
+                    <Animated.View key={path} exiting={FadeOut.duration(200)} style={styles.photoBox}>
+                      <PressableScale onPress={() => viewPhoto(review, path)}>
                         <Image source={{ uri: mediaUrl(path) }} style={styles.photo} contentFit="cover" />
-                        <PressableScale
-                          style={[styles.photoX, asking && styles.photoXConfirm]}
-                          onPress={() => handleRemove(path)}
-                          disabled={removing !== null}
-                          accessibilityLabel="Remove photo"
-                        >
-                          {asking ? (
-                            <Text style={styles.photoXText}>{removing === path ? "..." : "Remove?"}</Text>
-                          ) : (
-                            <MaterialCommunityIcons name="close" size={14} color={colors.text} />
-                          )}
-                        </PressableScale>
-                      </Animated.View>
-                    );
-                  })}
+                      </PressableScale>
+                    </Animated.View>
+                  ))}
                 </View>
               ) : null}
-              {review.photo_paths.length > 0 ? (
-                <Text style={styles.muted}>Shown on the turf page and your profile.</Text>
-              ) : null}
-
-              <PressableScale style={styles.cancelLink} onPress={() => handleRemove("review")} disabled={removing !== null}>
-                <MaterialCommunityIcons name="trash-can-outline" size={18} color={colors.danger} />
-                <Text style={styles.cancelText}>
-                  {removing === "review"
-                    ? "Deleting..."
-                    : confirmTarget === "review"
-                      ? "Tap again to delete your whole review and photos"
-                      : "Delete my whole review"}
-                </Text>
-              </PressableScale>
+              <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
             </>
           ) : (
             <PressableScale
@@ -517,7 +539,7 @@ const styles = StyleSheet.create({
   reviewTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.sm,
   },
   reviewTitle: {
     color: colors.text,
@@ -527,30 +549,6 @@ const styles = StyleSheet.create({
   reviewBody: {
     color: colors.text,
     fontSize: fontSize.md,
-  },
-  commentRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  removeChip: {
-    minWidth: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  removeChipConfirm: {
-    backgroundColor: colors.dangerSurface,
-    paddingHorizontal: spacing.sm,
-  },
-  removeText: {
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    fontWeight: "800",
   },
   photoRow: {
     flexDirection: "row",
@@ -565,26 +563,6 @@ const styles = StyleSheet.create({
   photo: {
     width: "100%",
     height: "100%",
-  },
-  photoX: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    minWidth: 24,
-    height: 24,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(0,0,0,0.7)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  photoXConfirm: {
-    backgroundColor: colors.danger,
-    paddingHorizontal: spacing.sm,
-  },
-  photoXText: {
-    color: colors.text,
-    fontSize: 11,
-    fontWeight: "900",
   },
   cancelLink: {
     flexDirection: "row",

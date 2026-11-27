@@ -2,14 +2,31 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInDown, FadeInRight } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeInRight,
+  FadeOut,
+  LinearTransition,
+} from "react-native-reanimated";
 
 import { Avatar } from "@/components/avatar";
+import { MoreMenu, type MenuItem } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
 import { PhotoViewer, type ViewerPhoto } from "@/components/reviews/photo-viewer";
 import { Stars } from "@/components/stars";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { averageRating, fetchTurfReviews, type TurfReview } from "@/lib/reviews";
+import { useAuth } from "@/lib/auth";
+import {
+  averageRating,
+  deleteReview,
+  fetchMyReviews,
+  fetchTurfReviews,
+  removeReviewComment,
+  removeReviewPhoto,
+  type TurfReview,
+} from "@/lib/reviews";
 import { formatDay } from "@/lib/time";
 import { mediaUrl } from "@/lib/turfs";
 import { useCountUp } from "@/lib/use-count-up";
@@ -25,11 +42,15 @@ type Props = {
 const nameOf = (r: TurfReview) => (r.username ? `@${r.username}` : "Private player");
 
 // Turf page: the rating, "Players who played here" photos and the latest reviews.
+// Your own review is marked "You" and can be deleted here, photo by photo or whole.
 export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
+  const { session } = useAuth();
   const [reviews, setReviews] = useState<TurfReview[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [viewing, setViewing] = useState<ViewerPhoto | null>(null);
+  const [mine, setMine] = useState<Set<string>>(new Set()); // ids of YOUR reviews
+  const [rating, setRating] = useState({ sum: ratingSum, count: ratingCount }); // changes if you delete yours
 
   useEffect(() => {
     fetchTurfReviews(turfId)
@@ -37,7 +58,70 @@ export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
       .catch((e: Error) => setError(e.message));
   }, [turfId]);
 
-  const average = averageRating(ratingSum, ratingCount);
+  // Logged in: which of these reviews are yours.
+  useEffect(() => {
+    if (!session) return;
+    fetchMyReviews()
+      .then((map) => setMine(new Set([...map.values()].map((r) => r.id))))
+      .catch(() => setMine(new Set()));
+  }, [session]);
+
+  // Take one of your photos down (from the review, this page and your profile).
+  async function deletePhoto(review: TurfReview, path: string) {
+    await removeReviewPhoto(review.id, path);
+    setReviews(
+      (list) =>
+        list?.map((r) => (r.id === review.id ? { ...r, photo_paths: r.photo_paths.filter((p) => p !== path) } : r)) ??
+        null
+    );
+  }
+
+  // Delete your whole review: stars, text and photos (the ⋯ menu asks first).
+  async function deleteWhole(review: TurfReview) {
+    await deleteReview(review.id);
+    setReviews((list) => list?.filter((r) => r.id !== review.id) ?? null);
+    setRating((old) => ({ sum: Math.max(0, old.sum - review.stars), count: Math.max(0, old.count - 1) }));
+  }
+
+  // Remove just your comment; stars and photos stay.
+  async function removeComment(review: TurfReview) {
+    await removeReviewComment(review.id);
+    setReviews((list) => list?.map((r) => (r.id === review.id ? { ...r, body: null } : r)) ?? null);
+  }
+
+  // The big-photo view; your own photos also get "Delete photo".
+  function view(review: TurfReview, path: string, withProfileLink: boolean) {
+    const isMine = mine.has(review.id);
+    setViewing({
+      path,
+      caption: isMine ? "Your photo" : nameOf(review),
+      action: withProfileLink && review.username ? { label: "Profile", onPress: openProfile(review)! } : undefined,
+      onDelete: isMine ? () => deletePhoto(review, path) : undefined,
+    });
+  }
+
+  // What the ⋯ on your own review offers.
+  function menuFor(review: TurfReview): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (review.body) {
+      items.push({
+        label: "Delete comment",
+        icon: "comment-remove-outline",
+        confirm: "Delete your comment? Your stars and photos stay.",
+        onPress: () => removeComment(review),
+      });
+    }
+    items.push({
+      label: "Delete review",
+      icon: "trash-can-outline",
+      confirm: "Delete your whole review, including its photos?",
+      onPress: () => deleteWhole(review),
+    });
+    return items;
+  }
+
+  const ratingCountNow = rating.count;
+  const average = averageRating(rating.sum, rating.count);
   // The big number rolls up from 0.0 (counted in tenths so it can be whole numbers).
   const shownTenths = useCountUp(Math.round((average ?? 0) * 10), 700, 0);
 
@@ -61,9 +145,9 @@ export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
         <View style={styles.summaryRight}>
           <Stars value={average ?? 0} size={20} />
           <Text style={styles.muted}>
-            {ratingCount === 0
+            {ratingCountNow === 0
               ? "No ratings yet. Play here and be the first!"
-              : `${ratingCount} ${ratingCount === 1 ? "rating" : "ratings"} from players who played here`}
+              : `${ratingCountNow} ${ratingCountNow === 1 ? "rating" : "ratings"} from players who played here`}
           </Text>
         </View>
       </View>
@@ -80,19 +164,13 @@ export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
               <Animated.View
                 key={path}
                 entering={FadeInRight.delay(Math.min(i, 8) * 60).duration(320).easing(Easing.out(Easing.cubic))}
+                exiting={FadeOut.duration(200)}
+                layout={LinearTransition.duration(250)}
               >
-                <PressableScale
-                  onPress={() =>
-                    setViewing({
-                      path,
-                      caption: nameOf(review),
-                      action: review.username ? { label: "Profile", onPress: openProfile(review)! } : undefined,
-                    })
-                  }
-                >
+                <PressableScale onPress={() => view(review, path, true)}>
                   <Image source={{ uri: mediaUrl(path) }} style={styles.photo} contentFit="cover" transition={200} />
                   <Text style={styles.photoBy} numberOfLines={1}>
-                    {nameOf(review)}
+                    {mine.has(review.id) ? "You" : nameOf(review)}
                   </Text>
                 </PressableScale>
               </Animated.View>
@@ -106,7 +184,9 @@ export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
         <Animated.View
           key={r.id}
           entering={FadeInDown.delay(i < FIRST_SHOWN ? i * 60 : 0).duration(300).easing(Easing.out(Easing.cubic))}
-          style={styles.review}
+          exiting={FadeOut.duration(200)}
+          layout={LinearTransition.duration(250)}
+          style={[styles.review, mine.has(r.id) && styles.reviewMine]}
         >
           <View style={styles.reviewHead}>
             <Pressable onPress={openProfile(r)} disabled={!r.username} style={styles.who}>
@@ -114,17 +194,20 @@ export function TurfReviews({ turfId, ratingSum, ratingCount }: Props) {
               <View style={styles.flex1}>
                 <Text style={[styles.username, !r.username && styles.private]} numberOfLines={1}>
                   {nameOf(r)}
+                  {mine.has(r.id) ? <Text style={styles.youTag}> · You</Text> : null}
                 </Text>
                 <Text style={styles.date}>{formatDay(r.created_at)}</Text>
               </View>
             </Pressable>
             <Stars value={r.stars} size={14} />
+            {/* Yours: ⋯ at the top right, like a post. */}
+            {mine.has(r.id) ? <MoreMenu items={menuFor(r)} /> : null}
           </View>
           {r.body ? <Text style={styles.body}>{r.body}</Text> : null}
           {r.photo_paths.length > 0 ? (
             <View style={styles.thumbRow}>
               {r.photo_paths.map((path) => (
-                <PressableScale key={path} onPress={() => setViewing({ path, caption: nameOf(r) })}>
+                <PressableScale key={path} onPress={() => view(r, path, false)}>
                   <Image source={{ uri: mediaUrl(path) }} style={styles.thumb} contentFit="cover" />
                 </PressableScale>
               ))}
@@ -208,6 +291,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.sm,
+  },
+  reviewMine: {
+    borderColor: colors.accent,
+  },
+  youTag: {
+    color: colors.accent,
+    fontWeight: "900",
   },
   reviewHead: {
     flexDirection: "row",

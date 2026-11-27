@@ -4,6 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { Appear } from "@/components/appear";
 import { BookingConfirmed } from "@/components/booking/booking-confirmed";
+import { NeededMeter } from "@/components/booking/needed-meter";
 import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
 import { PriceBreakdown } from "@/components/booking/price-breakdown";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
@@ -21,7 +22,7 @@ import {
   type SlotForBooking,
 } from "@/lib/booking";
 import { useLiveSlots } from "@/lib/live-slots";
-import { formatJoinPrice, formatRupees } from "@/lib/pricing";
+import { formatJoinPrice, formatRupees, playersNeeded } from "@/lib/pricing";
 import { joinShareText } from "@/lib/share";
 import { GENDER_RULE_LABELS } from "@/lib/slots";
 import { formatDay, formatTimeRange } from "@/lib/time";
@@ -160,7 +161,11 @@ function JoinGame({ slotId }: { slotId: string }) {
     );
   }
   if (slot.visibility === "locked") {
-    return <Message text={`Private group booking: ${slot.booked_count} playing. Nobody else can join.`} />;
+    return (
+      <Message
+        text={`${isGroup ? "Private group booking" : "Private game"}: ${slot.booked_count} playing. Nobody else can join.`}
+      />
+    );
   }
   if (new Date(slot.starts_at) <= new Date()) {
     return <Message text="This game has already started." />;
@@ -199,6 +204,10 @@ function JoinGame({ slotId }: { slotId: string }) {
       <Appear index={2} style={styles.section}>
         <Text style={styles.heading}>How many spots?</Text>
         <SpotsStepper value={chosenSpots} min={1} max={spotsLeft} onChange={setSpots} />
+        {/* Individual games: how close it is to going ahead, counting the spots you're adding. */}
+        {!isGroup ? (
+          <NeededMeter count={slot.booked_count + chosenSpots} needed={playersNeeded(slot.turf)} startsAt={slot.starts_at} />
+        ) : null}
       </Appear>
 
       <Appear index={3}>

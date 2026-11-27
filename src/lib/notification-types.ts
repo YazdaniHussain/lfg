@@ -16,6 +16,8 @@ export const NOTIFICATION_ICONS: Record<string, string> = {
   new_booking: "calendar-plus",
   turf_live: "check-decagram-outline",
   turf_hidden: "eye-off-outline",
+  game_on: "check-circle-outline", // an individual game reached its players
+  game_called_off: "calendar-remove-outline", // not enough players 3 hours before
 };
 
 // "now", "5m ago", "3h ago", "2d ago", then "28 Nov"

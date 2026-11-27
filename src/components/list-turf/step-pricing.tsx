@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { TextField } from "@/components/form/text-field";
 import { HourStepper } from "@/components/list-turf/hour-stepper";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import type { FormState } from "@/lib/turf-form";
+import { formatRupees } from "@/lib/pricing";
+import { fairPriceCheck, type FormState } from "@/lib/turf-form";
 
 type Props = { form: FormState; update: (changes: Partial<FormState>) => void };
 
@@ -14,6 +15,7 @@ export function StepPricing({ form, update }: Props) {
   const length = Number(form.length);
   const width = Number(form.width);
   const area = length > 0 && width > 0 ? Math.round(length * width) : null;
+  const fair = fairPriceCheck(form);
 
   return (
     <View style={styles.wrapper}>
@@ -71,6 +73,21 @@ export function StepPricing({ form, update }: Props) {
         </View>
       </View>
 
+      {/* Live fair-price check (same rule as the database). */}
+      {fair ? (
+        <View style={[styles.fairBox, !fair.ok && styles.fairBoxBad]}>
+          <Text style={[styles.fairMain, !fair.ok && styles.fairBad]}>
+            Full individual game: {fair.max} x {formatRupees(fair.perPerson)} = {formatRupees(fair.full)}{" "}
+            {fair.ok ? "✓" : `(less than ${formatRupees(fair.perHour)})`}
+          </Text>
+          <Text style={styles.fairSub}>
+            {fair.ok
+              ? `Individual games need ${fair.needed} players to go ahead or be made private (${formatRupees(fair.perHour)} ÷ ${formatRupees(fair.perPerson)}, rounded up).`
+              : "It must earn at least your whole-turf price. Raise the price per person or max players, or lower the price per hour."}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.row}>
         <HourStepper
           label="Opens"
@@ -101,6 +118,30 @@ const styles = StyleSheet.create({
   },
   half: {
     flex: 1,
+  },
+  fairBox: {
+    gap: spacing.xs,
+    backgroundColor: colors.accentSurface,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  fairBoxBad: {
+    backgroundColor: colors.dangerSurface,
+    borderColor: colors.danger,
+  },
+  fairMain: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  fairBad: {
+    color: colors.danger,
+  },
+  fairSub: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
   },
   areaBox: {
     flexDirection: "row",

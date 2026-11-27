@@ -5,7 +5,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { formatJoinPrice, formatRupees, type TurfPrices } from "@/lib/pricing";
+import { formatJoinPrice, formatRupees, playersNeeded, type TurfPrices } from "@/lib/pricing";
 import { GENDER_RULE_LABELS, slotStatus, type Slot } from "@/lib/slots";
 import { formatTimeRange } from "@/lib/time";
 
@@ -20,7 +20,8 @@ export function SlotRow({ slot, turf, isMine }: Props) {
   const time = formatTimeRange(slot.starts_at, slot.ends_at);
 
   // Private or full games are closed to others, but you can still open your own.
-  const closed = status.kind === "groupPrivate" || status.kind === "full";
+  const closed = status.kind === "private" || status.kind === "full";
+  const needed = playersNeeded(turf);
   const tappable = isMine || !closed;
 
   function handlePress() {
@@ -42,14 +43,15 @@ export function SlotRow({ slot, turf, isMine }: Props) {
       break;
     case "individual":
       main = `${status.spotsLeft} of ${status.capacity} spots left`;
-      sub = `${formatRupees(status.price)} each · ${GENDER_RULE_LABELS[slot.gender_rule]}`;
+      // Under the players needed: "3/8 to confirm"; at or above it: "Game on".
+      sub = `${slot.booked_count >= needed ? "Game on ✓" : `${slot.booked_count}/${needed} to confirm`} · ${formatRupees(status.price)} each · ${GENDER_RULE_LABELS[slot.gender_rule]}`;
       break;
     case "groupOpen":
       main = `Group · ${status.spotsLeft} ${status.spotsLeft === 1 ? "spot" : "spots"} left`;
       sub = `${formatJoinPrice(status.joinPrice)} · ${GENDER_RULE_LABELS[slot.gender_rule]}`;
       break;
-    case "groupPrivate":
-      main = "Group · Private";
+    case "private":
+      main = status.mode === "group" ? "Group · Private" : "Private game";
       sub = `${status.playing} playing`;
       mainStyle = styles.mainClosed;
       break;
@@ -85,7 +87,7 @@ export function SlotRow({ slot, turf, isMine }: Props) {
           <View style={styles.mainRow}>
             {closed ? (
               <MaterialCommunityIcons
-                name={status.kind === "groupPrivate" ? "lock" : "account-group"}
+                name={status.kind === "private" ? "lock" : "account-group"}
                 size={14}
                 color={colors.textMuted}
               />
