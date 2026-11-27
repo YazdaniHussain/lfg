@@ -161,6 +161,18 @@ export default function PassScreen() {
             <Text style={styles.navigateText}>Navigate</Text>
           </PressableScale>
           <ShareWhatsAppButton text={passText} label="Send to WhatsApp" />
+          <PressableScale
+            style={styles.stickerButton}
+            onPress={() =>
+              router.push({
+                pathname: "/sticker",
+                params: { kind: group === "past" ? "played" : "playing", bookingId: game.id },
+              })
+            }
+          >
+            <MaterialCommunityIcons name="star-four-points-outline" size={20} color={colors.accent} />
+            <Text style={styles.stickerText}>{group === "past" ? "Share my game sticker" : "Make an \"I'm playing\" sticker"}</Text>
+          </PressableScale>
         </Appear>
       ) : null}
 
@@ -358,6 +370,21 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
     fontSize: fontSize.lg,
     fontWeight: "900",
+  },
+  stickerButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.lg,
+  },
+  stickerText: {
+    color: colors.accent,
+    fontSize: fontSize.lg,
+    fontWeight: "800",
   },
   cancelLink: {
     flexDirection: "row",

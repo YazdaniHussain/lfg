@@ -132,6 +132,11 @@ export default function ProfileScreen() {
       {!isOwner ? (
         <View style={styles.buttonRow}>
           <SmallButton title="Find players" onPress={() => router.push("/search")} />
+          <SmallButton
+            title="Stats sticker"
+            accent
+            onPress={() => router.push({ pathname: "/sticker", params: { kind: "stats" } })}
+          />
         </View>
       ) : null}
 

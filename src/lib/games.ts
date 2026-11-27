@@ -18,13 +18,24 @@ export type MyGame = {
     ends_at: string;
     mode: "individual" | "group" | null;
     visibility: "open" | "locked" | null;
-    turf: { id: string; name: string; address: string; lat: number; lng: number; sports: Sport[] };
+    capacity: number | null;
+    booked_count: number;
+    turf: {
+      id: string;
+      name: string;
+      address: string;
+      lat: number;
+      lng: number;
+      sports: Sport[];
+      length_m: number;
+      width_m: number;
+    };
   } | null; // null if the turf was hidden after reports
 };
 
 const GAME_COLUMNS =
   "id, user_id, code, spots, amount, role, status, payment_status, " +
-  "slot:slots(id, starts_at, ends_at, mode, visibility, turf:turfs(id, name, address, lat, lng, sports))";
+  "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, sports, length_m, width_m))";
 
 // Bookings are private: the database returns your own, plus ones you joined
 // with a code ("bookings: read own or playing in" rule, 011).

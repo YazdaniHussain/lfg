@@ -1,0 +1,296 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type HostInstance,
+} from "react-native";
+import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
+import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+
+import { Appear } from "@/components/appear";
+import { PrimaryButton } from "@/components/form/primary-button";
+import { SegmentedControl } from "@/components/form/segmented-control";
+import { PressableScale } from "@/components/pressable-scale";
+import { RequirePlayer } from "@/components/require-player";
+import { StickerOverlaySvg } from "@/components/stickers/sticker-overlay-svg";
+import { StickerSvg } from "@/components/stickers/sticker-svg";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAuth } from "@/lib/auth";
+import { generateArt, OVERLAY_H, OVERLAY_W, STICKER_H, STICKER_W } from "@/lib/sticker-art";
+import { loadStickerData, type StickerData, type StickerKind } from "@/lib/sticker-content";
+import { copySticker, shareSticker } from "@/lib/sticker-share";
+
+type Mode = "story" | "overlay";
+
+export default function StickerScreen() {
+  const { kind, bookingId } = useLocalSearchParams<{ kind: StickerKind; bookingId?: string }>();
+  return (
+    <RequirePlayer action="make a sticker">
+      <Sticker kind={kind} bookingId={bookingId} />
+    </RequirePlayer>
+  );
+}
+
+function Sticker({ kind, bookingId }: { kind: StickerKind; bookingId?: string }) {
+  const { profile } = useAuth();
+  const { width: screenWidth } = useWindowDimensions();
+  const previewWidth = Math.min(screenWidth - spacing.xl * 2, 340);
+
+  const [data, setData] = useState<StickerData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("story");
+  const [remix, setRemix] = useState(0); // 0 = the original for this game; more = variations
+  const [busy, setBusy] = useState<"share" | "copy" | null>(null);
+  const stickerRef = useRef<HostInstance>(null);
+
+  useEffect(() => {
+    loadStickerData(kind, bookingId, profile?.username)
+      .then(setData)
+      .catch((e: Error) => setError(e.message));
+  }, [kind, bookingId, profile?.username]);
+
+  // The art is generated from the seed (+ remix number): same seed, same art.
+  const art = useMemo(() => (data ? generateArt(`${data.seed}#${remix}`) : null), [data, remix]);
+
+  const size = mode === "story" ? { width: STICKER_W, height: STICKER_H } : { width: OVERLAY_W, height: OVERLAY_H };
+  const previewHeight = mode === "story" ? (previewWidth * STICKER_H) / STICKER_W : (previewWidth * OVERLAY_H) / OVERLAY_W;
+
+  async function run(action: "share" | "copy") {
+    if (!data) return;
+    setBusy(action);
+    setError(null);
+    setNotice(null);
+    try {
+      const name = `${data.fileName}${mode === "overlay" ? "-overlay" : ""}${remix ? `-v${remix + 1}` : ""}`;
+      if (action === "share") {
+        await shareSticker(stickerRef, name, size);
+      } else {
+        await copySticker(stickerRef, size);
+        setNotice("Copied! Open your Instagram story on a photo or video and paste it.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!data || !art) {
+    return (
+      <View style={styles.centre}>
+        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator size="large" color={colors.accent} />}
+        {!error ? <Text style={styles.muted}>Generating your sticker...</Text> : null}
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.modeSwitch}>
+        <SegmentedControl
+          options={[
+            { value: "story", label: "Full story" },
+            { value: "overlay", label: "Overlay" },
+          ]}
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            setNotice(null);
+          }}
+        />
+      </View>
+
+      <Appear index={0} style={styles.frame}>
+        {/* Overlay preview sits on a checkerboard (the usual "see-through" sign); only the inner View is saved. */}
+        <View style={[styles.previewBox, { width: previewWidth, height: previewHeight }]}>
+          {mode === "overlay" ? <Checkerboard width={previewWidth} height={previewHeight} /> : null}
+          {/* collapsable={false}: Android must keep this View so view-shot can capture it. */}
+          <View
+            ref={stickerRef}
+            collapsable={false}
+            style={{ width: previewWidth, height: previewHeight, backgroundColor: "transparent" }}
+          >
+            {/* key: each remix / mode change cross-fades from the old art to the new. */}
+            <Animated.View
+              key={`${mode}-${remix}`}
+              entering={FadeIn.duration(450).easing(Easing.out(Easing.cubic))}
+              exiting={FadeOut.duration(250)}
+              style={StyleSheet.absoluteFill}
+            >
+              {mode === "story" ? (
+                <StickerSvg art={art} content={data.content} width={previewWidth} />
+              ) : (
+                <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} />
+              )}
+            </Animated.View>
+          </View>
+        </View>
+      </Appear>
+
+      <Appear index={1}>
+        <Text style={styles.caption}>
+          {mode === "story" ? (
+            <>
+              One of a kind, drawn from this {kind === "stats" ? "moment in your stats" : "game"}. Style:{" "}
+              <Text style={styles.captionStrong}>{art.style}</Text>
+            </>
+          ) : (
+            kind === "stats"
+              ? "See-through: your trail across the city's turfs and your last 12 weeks. Put it on your photo or video."
+              : "See-through: the real turf with every player, under the sky at the hour you played."
+          )}
+        </Text>
+      </Appear>
+
+      <Appear index={2} style={styles.buttons}>
+        {/* Remix only for the generative story art; the overlay is all real data. */}
+        {mode === "story" ? (
+          <PressableScale style={styles.remix} onPress={() => setRemix((n) => n + 1)}>
+            <MaterialCommunityIcons name="shuffle-variant" size={20} color={colors.accent} />
+            <Text style={styles.remixText}>Remix</Text>
+          </PressableScale>
+        ) : null}
+        <View style={styles.flex1}>
+          {mode === "story" ? (
+            <PrimaryButton
+              title={Platform.OS === "web" ? "Download PNG" : "Share to story"}
+              onPress={() => run("share")}
+              loading={busy === "share"}
+            />
+          ) : (
+            <PrimaryButton title="Copy sticker" onPress={() => run("copy")} loading={busy === "copy"} />
+          )}
+        </View>
+      </Appear>
+
+      {mode === "overlay" ? (
+        <Appear index={3} style={styles.fullWidth}>
+          <PrimaryButton
+            title={Platform.OS === "web" ? "Download PNG" : "Share PNG"}
+            variant="outline"
+            onPress={() => run("share")}
+            loading={busy === "share"}
+          />
+        </Appear>
+      ) : null}
+
+      {notice ? (
+        <Animated.Text entering={FadeIn.duration(250)} style={styles.notice}>
+          {notice}
+        </Animated.Text>
+      ) : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </ScrollView>
+  );
+}
+
+// Grey-and-dark squares behind the overlay preview, so you can see it's transparent.
+function Checkerboard({ width, height }: { width: number; height: number }) {
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Pattern id="checker" width="24" height="24" patternUnits="userSpaceOnUse">
+          <Rect width="24" height="24" fill="#1E1E1E" />
+          <Rect width="12" height="12" fill="#2A2A2A" />
+          <Rect x="12" y="12" width="12" height="12" fill="#2A2A2A" />
+        </Pattern>
+      </Defs>
+      <Rect width={width} height={height} fill="url(#checker)" />
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.xl,
+    gap: spacing.lg,
+    alignItems: "center",
+  },
+  centre: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  modeSwitch: {
+    alignSelf: "stretch",
+  },
+  frame: {
+    // A soft lime glow around the preview.
+    shadowColor: colors.accent,
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 10,
+    borderRadius: radius.lg,
+  },
+  previewBox: {
+    borderRadius: radius.lg,
+    overflow: "hidden",
+    backgroundColor: colors.background,
+  },
+  caption: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    textAlign: "center",
+  },
+  captionStrong: {
+    color: colors.accent,
+    fontWeight: "800",
+  },
+  buttons: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignSelf: "stretch",
+  },
+  fullWidth: {
+    alignSelf: "stretch",
+  },
+  flex1: {
+    flex: 1,
+  },
+  remix: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+  },
+  remixText: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  notice: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  muted: {
+    color: colors.textMuted,
+    fontSize: fontSize.md,
+  },
+  error: {
+    color: colors.danger,
+    fontSize: fontSize.md,
+    textAlign: "center",
+  },
+});

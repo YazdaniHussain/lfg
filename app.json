@@ -53,7 +53,8 @@
         {
           "locationWhenInUsePermission": "LFG uses your location to show nearby turfs and to pin your turf's exact location."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

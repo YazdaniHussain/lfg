@@ -67,6 +67,12 @@ export function formatTimeRange(startIso: string, endIso: string): string {
   return `${start.text} ${start.period} - ${end.text} ${end.period}`;
 }
 
+// "7:00 PM" (IST).
+export function formatClock(iso: string): string {
+  const { text, period } = hourParts(iso);
+  return `${text} ${period}`;
+}
+
 // "Sat 7 PM" or "Sat 7:30 PM" (IST), for short messages like WhatsApp shares.
 export function formatShortStart(iso: string): string {
   const ist = toIstWallClock(new Date(iso));
