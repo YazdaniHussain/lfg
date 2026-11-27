@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 // Animates a number from its previous value to `target` (e.g. ₹700 -> ₹1,260),
 // so prices "roll" instead of jumping. Ease-out: fast at first, gentle at the end.
-export function useCountUp(target: number, durationMs = 350): number {
-  const [shown, setShown] = useState(target);
-  const fromRef = useRef(target);
+// startFrom: roll up from this on first show (e.g. 0) instead of starting at target.
+export function useCountUp(target: number, durationMs = 350, startFrom?: number): number {
+  const [shown, setShown] = useState(startFrom ?? target);
+  const fromRef = useRef(startFrom ?? target);
 
   useEffect(() => {
     const from = fromRef.current;
