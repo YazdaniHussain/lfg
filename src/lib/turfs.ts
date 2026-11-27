@@ -41,6 +41,7 @@ export type TurfWithDistance = { turf: TurfListItem; km: number };
 export async function fetchNearbyTurfs(): Promise<{
   items: TurfWithDistance[];
   usingFallback: boolean;
+  origin: { lat: number; lng: number }; // where distances are measured from
 }> {
   // Ask for location and fetch turfs at the same time, not one after the other.
   const [location, turfs] = await Promise.all([getUserLocation(), fetchActiveTurfs()]);
@@ -49,13 +50,13 @@ export async function fetchNearbyTurfs(): Promise<{
     .map((turf) => ({ turf, km: distanceKm(location.lat, location.lng, turf.lat, turf.lng) }))
     .sort((a, b) => a.km - b.km);
 
-  return { items, usingFallback: location.isFallback };
+  return { items, usingFallback: location.isFallback, origin: { lat: location.lat, lng: location.lng } };
 }
 
 // ---------- Turf page ----------
 
 const TURF_DETAIL_COLUMNS =
-  "id, name, address, sports, is_outdoor, length_m, width_m, area_sqm, max_players, " +
+  "id, name, address, sports, is_outdoor, lat, lng, length_m, width_m, area_sqm, max_players, " +
   "price_per_person, price_per_hour, photo_paths";
 
 export type TurfDetails = {
@@ -64,6 +65,8 @@ export type TurfDetails = {
   address: string;
   sports: Sport[];
   is_outdoor: boolean;
+  lat: number;
+  lng: number;
   length_m: number;
   width_m: number;
   area_sqm: number;

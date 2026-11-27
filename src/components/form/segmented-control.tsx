@@ -8,7 +8,7 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 type Option<T extends string> = { value: T; label: string; disabled?: boolean };
 
 type Props<T extends string> = {
-  label: string;
+  label?: string;
   options: Option<T>[];
   value: T | null;
   onChange: (value: T) => void;
@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
 
   return (
     <View style={styles.wrapper}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
       <View
         style={[styles.track, error ? styles.trackError : null]}
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}

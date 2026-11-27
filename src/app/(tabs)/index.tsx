@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { SegmentedControl } from "@/components/form/segmented-control";
+import { MapTurfCard } from "@/components/map/map-turf-card";
+import { TurfMap } from "@/components/map/turf-map";
 import { TurfCard } from "@/components/turf-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +14,9 @@ import { fetchNearbyTurfs, type TurfWithDistance } from "@/lib/turfs";
 export default function Home() {
   const [turfs, setTurfs] = useState<TurfWithDistance[]>([]);
   const [usingFallback, setUsingFallback] = useState(false);
+  const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null); // me (or Anantapur)
+  const [view, setView] = useState<"list" | "map">("list");
+  const [selectedId, setSelectedId] = useState<string | null>(null); // pin tapped on the map
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,9 +28,10 @@ export default function Home() {
 
   useEffect(() => {
     fetchNearbyTurfs()
-      .then(({ items, usingFallback }) => {
+      .then(({ items, usingFallback, origin }) => {
         setTurfs(items);
         setUsingFallback(usingFallback);
+        setOrigin(origin);
         setError(null);
       })
       .catch((e: Error) => setError(e.message))
@@ -45,10 +53,27 @@ export default function Home() {
     setReloadCount((n) => n + 1);
   }
 
+  const selected = turfs.find((t) => t.turf.id === selectedId) ?? null;
+
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title}>Turfs near you</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Turfs near you</Text>
+          <View style={styles.viewSwitch}>
+            <SegmentedControl
+              options={[
+                { value: "list", label: "List" },
+                { value: "map", label: "Map" },
+              ]}
+              value={view}
+              onChange={(v) => {
+                setView(v);
+                setSelectedId(null);
+              }}
+            />
+          </View>
+        </View>
         {usingFallback && !loading && (
           <Text style={styles.note}>Showing distances from Anantapur</Text>
         )}
@@ -64,6 +89,33 @@ export default function Home() {
             <Text style={styles.retryText}>Try again</Text>
           </Pressable>
         </View>
+      ) : view === "map" && origin ? (
+        // key: switching List/Map cross-fades between the two.
+        <Animated.View key="map" entering={FadeIn.duration(250)} style={styles.mapBox}>
+          <TurfMap
+            center={origin}
+            markers={turfs.map(({ turf }) => ({ id: turf.id, lat: turf.lat, lng: turf.lng, title: turf.name }))}
+            selectedId={selectedId}
+            userLocation={usingFallback ? null : origin}
+            onMarkerPress={setSelectedId}
+            onMapPress={() => setSelectedId(null)}
+          />
+          {selected ? (
+            // key: a different turf slides a fresh card up from the bottom.
+            <Animated.View
+              key={selected.turf.id}
+              entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))}
+              exiting={FadeOut.duration(150)}
+              style={styles.mapCard}
+            >
+              <MapTurfCard turf={selected.turf} distanceKm={selected.km} />
+            </Animated.View>
+          ) : (
+            <Animated.View entering={FadeIn.duration(200)} style={styles.mapHint} pointerEvents="none">
+              <Text style={styles.mapHintText}>Tap a pin to see the turf</Text>
+            </Animated.View>
+          )}
+        </Animated.View>
       ) : (
         <FlatList
           data={turfs}
@@ -94,7 +146,45 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     gap: spacing.xs,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  viewSwitch: {
+    width: 140,
+  },
+  mapBox: {
+    flex: 1,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    borderRadius: radius.lg,
+    overflow: "hidden", // rounded corners on the map
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  mapCard: {
+    position: "absolute",
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.md,
+  },
+  mapHint: {
+    position: "absolute",
+    alignSelf: "center",
+    bottom: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  mapHintText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
   title: {
+    flexShrink: 1,
     color: colors.text,
     fontSize: fontSize.xxl,
     fontWeight: "800",

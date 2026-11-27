@@ -1,10 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useRef } from "react";
-import { StyleSheet, Text, View, type HostInstance } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
-import { useZoomTransition } from "@/components/zoom-transition";
+import { useOpenTurf } from "@/components/use-open-turf";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatKm } from "@/lib/distance";
@@ -19,24 +17,7 @@ type Props = {
 // Compact tile for the 2-column grid on Home: just what you need to decide
 // at a glance. Everything else is on the turf page.
 export function TurfCard({ turf, distanceKm }: Props) {
-  const { zoomFrom } = useZoomTransition();
-  const sportIconRef = useRef<HostInstance>(null); // the zoom starts from this icon
-
-  function openTurf() {
-    const navigate = () => router.push({ pathname: "/turf/[id]", params: { id: turf.id } });
-    const iconView = sportIconRef.current;
-    if (!iconView) {
-      navigate();
-      return;
-    }
-    // Find where the icon is on screen right now, then grow it from there.
-    iconView.measureInWindow((x, y, width, height) => {
-      zoomFrom(
-        { x: x + width / 2, y: y + height / 2, size: width, icon: SPORT_ICONS[turf.sports[0]] },
-        navigate
-      );
-    });
-  }
+  const { iconRef: sportIconRef, openTurf } = useOpenTurf(turf);
 
   return (
     <PressableScale style={styles.card} onPress={openTurf}>

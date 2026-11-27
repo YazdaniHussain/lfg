@@ -6,12 +6,15 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { Appear } from "@/components/appear";
 import { DateChips } from "@/components/date-chips";
 import { LiveDot } from "@/components/live-dot";
+import { TurfMap } from "@/components/map/turf-map";
+import { PressableScale } from "@/components/pressable-scale";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { useLiveSlots } from "@/lib/live-slots";
+import { openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
 import { canSeeSlot, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
 import { nextDays, type DayOption } from "@/lib/time";
@@ -154,12 +157,28 @@ export default function TurfScreen() {
         <Stat value={formatRupees(turf.price_per_hour)} label="per hour · whole turf" />
       </Appear>
 
+      {/* Where it is: a small fixed map + Navigate (hands off to Google/Apple Maps). */}
+      <Appear index={3} style={styles.section}>
+        <View style={styles.mapPreview}>
+          <TurfMap
+            center={{ lat: turf.lat, lng: turf.lng }}
+            zoom="close"
+            markers={[{ id: turf.id, lat: turf.lat, lng: turf.lng, title: turf.name }]}
+            selectedId={turf.id}
+            interactive={false}
+          />
+        </View>
+        <PressableScale style={styles.navigateButton} onPress={() => openDirections(turf.lat, turf.lng)}>
+          <MaterialCommunityIcons name="navigation-variant" size={20} color={colors.onAccent} />
+          <Text style={styles.navigateText}>Navigate</Text>
+        </PressableScale>
+      </Appear>
+
       {/* Coming later: rating + reviews (Step 15), "Documents checked" badge (Step 18),
-          map + Navigate (Step 7), Updates (Step 17), tournaments (Step 16),
-          Report this turf (Step 8), rain chance for outdoor turfs (Step 15). */}
+          tournaments (Step 16), Report this turf (Step 8). */}
 
       {/* Dates and slots */}
-      <Appear index={3} style={styles.section}>
+      <Appear index={4} style={styles.section}>
         <View style={styles.headingRow}>
           <Text style={styles.heading}>Pick a date</Text>
           <LiveDot />
@@ -278,6 +297,27 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.sm,
     marginTop: 2,
+  },
+  mapPreview: {
+    height: 170,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  navigateButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.md,
+  },
+  navigateText: {
+    color: colors.onAccent,
+    fontSize: fontSize.lg,
+    fontWeight: "900",
   },
   headingRow: {
     flexDirection: "row",
