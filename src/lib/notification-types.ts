@@ -18,6 +18,7 @@ export const NOTIFICATION_ICONS: Record<string, string> = {
   turf_hidden: "eye-off-outline",
   game_on: "check-circle-outline", // an individual game reached its players
   game_called_off: "calendar-remove-outline", // not enough players 3 hours before
+  turf_closed: "store-remove-outline", // the owner closed the turf at your game's time
 };
 
 // "now", "5m ago", "3h ago", "2d ago", then "28 Nov"

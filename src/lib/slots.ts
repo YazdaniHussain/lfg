@@ -14,10 +14,11 @@ export type Slot = {
   visibility: "open" | "locked" | null; // open = others can join
   gender_rule: GenderRule;
   host_id: string | null; // the first booker
+  closed: boolean; // the owner closed the turf at this time (020)
 };
 
 export const SLOT_COLUMNS =
-  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id";
+  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id, closed";
 
 // Slots of one turf on one IST day, earliest first, skipping ones already started.
 export async function fetchSlotsForDay(
@@ -71,6 +72,7 @@ export function canSeeSlot(
 }
 
 export type SlotStatus =
+  | { kind: "closed" } // the owner closed the turf at this time
   | { kind: "available" } // nobody booked: book a spot or the whole turf
   | { kind: "individual"; spotsLeft: number; capacity: number; price: number } // spots on sale
   | { kind: "groupOpen"; spotsLeft: number; joinPrice: number } // group game with room for others
@@ -79,7 +81,7 @@ export type SlotStatus =
 
 export function slotStatus(slot: Slot): SlotStatus {
   if (slot.mode === null) {
-    return { kind: "available" };
+    return slot.closed ? { kind: "closed" } : { kind: "available" };
   }
   if (slot.visibility === "locked") {
     return { kind: "private", playing: slot.booked_count, mode: slot.mode };
@@ -100,3 +102,23 @@ export const GENDER_RULE_LABELS: Record<GenderRule, string> = {
   men: "Men only",
   women: "Women only",
 };
+
+// IST days (keys like "2026-11-29") on which EVERY hour of this turf is closed
+// by the owner, for the "Closed" label on the date chips. One request.
+export async function fetchClosedDays(turfId: string, fromIso: string, toIso: string): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("slots")
+    .select("starts_at, closed")
+    .eq("turf_id", turfId)
+    .gte("starts_at", fromIso)
+    .lt("starts_at", toIso);
+  if (error) throw new Error(error.message);
+
+  const IST_MS = 5.5 * 3600 * 1000;
+  const days = new Map<string, boolean>(); // day -> all closed so far?
+  for (const row of data ?? []) {
+    const key = new Date(new Date(row.starts_at).getTime() + IST_MS).toISOString().slice(0, 10);
+    days.set(key, (days.get(key) ?? true) && row.closed);
+  }
+  return new Set([...days].filter(([, allClosed]) => allClosed).map(([key]) => key));
+}

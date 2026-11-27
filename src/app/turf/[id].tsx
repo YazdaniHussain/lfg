@@ -18,7 +18,7 @@ import { useAuth } from "@/lib/auth";
 import { useLiveSlots } from "@/lib/live-slots";
 import { openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
-import { canSeeSlot, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
+import { canSeeSlot, fetchClosedDays, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
 import { nextDays, type DayOption } from "@/lib/time";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
@@ -45,6 +45,15 @@ export default function TurfScreen() {
       .catch((e: Error) => setTurfError(e.message))
       .finally(() => setTurfLoading(false));
   }, [id]);
+
+  // Days the owner closed completely: their date chip says "Closed".
+  const [closedDays, setClosedDays] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    fetchClosedDays(id, days[0].startIso, days[days.length - 1].endIso)
+      .then(setClosedDays)
+      .catch(() => setClosedDays(new Set()));
+  }, [id, days]);
+  const shownDays = days.map((d) => (closedDays.has(d.key) ? { ...d, dateText: "Closed" } : d));
 
   // Live: when anyone books or joins a slot of this turf, update that row in place.
   useLiveSlots(`turf_id=eq.${id}`, (updated) => {
@@ -182,7 +191,7 @@ export default function TurfScreen() {
           <Text style={styles.heading}>Pick a date</Text>
           <LiveDot />
         </View>
-        <DateChips days={days} selectedKey={selectedDay.key} onSelect={chooseDay} />
+        <DateChips days={shownDays} selectedKey={selectedDay.key} onSelect={chooseDay} />
       </Appear>
 
       <View style={styles.slotList}>

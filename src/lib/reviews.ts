@@ -3,6 +3,7 @@
 
 import { randomUUID } from "expo-crypto";
 
+import { readFileBytes } from "@/lib/read-file";
 import { supabase } from "@/lib/supabase";
 
 export const MAX_REVIEW_PHOTOS = 3;
@@ -60,7 +61,7 @@ async function uploadReviewPhoto(userId: string, photo: LocalPhoto): Promise<str
   const type = (photo.mimeType ?? "").toLowerCase();
   const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
   const contentType = ext === "jpg" ? "image/jpeg" : `image/${ext}`;
-  const bytes = await fetch(photo.uri).then((r) => r.arrayBuffer());
+  const bytes = await readFileBytes(photo.uri);
   if (bytes.byteLength > MAX_FILE_BYTES) throw new Error("One photo is bigger than 5 MB. Please pick a smaller one.");
 
   const path = `${userId}/reviews/${randomUUID()}.${ext}`;

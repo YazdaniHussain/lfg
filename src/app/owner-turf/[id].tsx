@@ -1,15 +1,28 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { StatusPill } from "@/components/owner/status-pill";
+import { SmallButton } from "@/components/small-button";
 import { TurfPhotos } from "@/components/turf-photos";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { deleteMyDocuments, fetchMyTurfs, openLicence, type MyTurf } from "@/lib/owner";
+import {
+  deleteMyDocuments,
+  fetchMyTurfs,
+  fetchClosedRanges,
+  fetchTurfEditable,
+  openLicence,
+  reopenTurfHours,
+  type ClosedRange,
+  type MyTurf,
+  type TurfEditable,
+} from "@/lib/owner";
+import { formatRupees, playersNeeded } from "@/lib/pricing";
+import { formatDay, formatTimeRange } from "@/lib/time";
 
 // The owner's own view of one turf: status, licence actions.
 export default function OwnerTurfScreen() {
@@ -21,12 +34,43 @@ export default function OwnerTurfScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
+  const [prices, setPrices] = useState<TurfEditable | null>(null);
+
   useEffect(() => {
     fetchMyTurfs()
       .then((rows) => setTurf(rows.find((t) => t.id === id) ?? null))
       .catch((e: Error) => setMessage(e.message))
       .finally(() => setLoading(false));
   }, [id, reloadCount]);
+
+  const [closedRanges, setClosedRanges] = useState<ClosedRange[]>([]);
+  const [reopening, setReopening] = useState<string | null>(null); // fromIso of the range being reopened
+
+  // Coming back from "Edit" or "Close": show the new prices, photos and closed hours.
+  useFocusEffect(
+    useCallback(() => {
+      setReloadCount((n) => n + 1);
+      fetchTurfEditable(id)
+        .then(setPrices)
+        .catch(() => setPrices(null));
+      fetchClosedRanges(id)
+        .then(setClosedRanges)
+        .catch(() => setClosedRanges([]));
+    }, [id])
+  );
+
+  async function reopen(range: ClosedRange) {
+    setReopening(range.fromIso);
+    setMessage(null);
+    try {
+      await reopenTurfHours(id, range.fromIso, range.toIso);
+      setClosedRanges((list) => list.filter((r) => r.fromIso !== range.fromIso));
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Couldn't reopen.");
+    } finally {
+      setReopening(null);
+    }
+  }
 
   if (loading) {
     return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
@@ -90,7 +134,68 @@ export default function OwnerTurfScreen() {
         )}
       </Appear>
 
-      <Appear index={2} style={styles.card}>
+      {/* Prices + photos: change them any time. */}
+      {prices ? (
+        <Appear index={2} style={styles.card}>
+          <View style={styles.cardHeader}>
+            <MaterialCommunityIcons name="cash-multiple" size={22} color={colors.accent} />
+            <Text style={[styles.cardTitle, styles.flex1]}>Prices & photos</Text>
+            <View style={styles.editButton}>
+              <SmallButton
+                title="Edit"
+                accent
+                onPress={() => router.push({ pathname: "/edit-turf/[id]", params: { id: turf.id } })}
+              />
+            </View>
+          </View>
+          <View style={styles.priceRow}>
+            <View style={styles.priceCell}>
+              <Text style={styles.priceValue}>{formatRupees(prices.price_per_person)}</Text>
+              <Text style={styles.muted}>per person · up to {prices.max_players}</Text>
+            </View>
+            <View style={styles.priceCell}>
+              <Text style={styles.priceValue}>{formatRupees(prices.price_per_hour)}</Text>
+              <Text style={styles.muted}>per hour · whole turf</Text>
+            </View>
+          </View>
+          <Text style={styles.muted}>
+            Individual games need {playersNeeded(prices)} players · {prices.photo_paths.length}{" "}
+            {prices.photo_paths.length === 1 ? "photo" : "photos"}
+          </Text>
+        </Appear>
+      ) : null}
+
+      {/* Close for a day or some hours (going out of town, repairs...). */}
+      <Appear index={3} style={styles.card}>
+        <View style={styles.cardHeader}>
+          <MaterialCommunityIcons name="store-remove-outline" size={22} color={colors.accent} />
+          <Text style={[styles.cardTitle, styles.flex1]}>Closed days & hours</Text>
+        </View>
+        {closedRanges.length === 0 ? (
+          <Text style={styles.muted}>Open as usual. Can&apos;t open one day? Close it here so nobody books.</Text>
+        ) : (
+          closedRanges.map((r) => (
+            <Animated.View key={r.fromIso} entering={FadeIn.duration(200)} style={styles.closedRow}>
+              <View style={styles.flex1}>
+                <Text style={styles.closedDay}>{formatDay(r.fromIso)}</Text>
+                <Text style={styles.muted}>{formatTimeRange(r.fromIso, r.toIso)}</Text>
+              </View>
+              <View style={styles.editButton}>
+                <SmallButton title="Reopen" onPress={() => reopen(r)} loading={reopening === r.fromIso} />
+              </View>
+            </Animated.View>
+          ))
+        )}
+        <View style={styles.actions}>
+          <PrimaryButton
+            title="Close for a day / hours"
+            variant="outline"
+            onPress={() => router.push({ pathname: "/close-turf/[id]", params: { id: turf.id } })}
+          />
+        </View>
+      </Appear>
+
+      <Appear index={4} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="shield-lock-outline" size={22} color={colors.accent} />
           <Text style={styles.cardTitle}>Trade licence</Text>
@@ -168,6 +273,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+  },
+  flex1: {
+    flex: 1,
+  },
+  editButton: {
+    width: 80,
+  },
+  closedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.background,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  closedDay: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  priceRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+  },
+  priceCell: {
+    flex: 1,
+  },
+  priceValue: {
+    color: colors.text,
+    fontSize: fontSize.xxl,
+    fontWeight: "900",
   },
   cardTitle: {
     color: colors.text,

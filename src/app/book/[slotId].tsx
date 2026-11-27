@@ -178,6 +178,9 @@ function BookSlot({ slotId }: { slotId: string }) {
   }
 
   // Quick checks for a nicer message; the database checks again when booking.
+  if (slot.closed && slot.mode === null) {
+    return <Message text="The turf is closed at this time. Please pick another slot." />;
+  }
   if (slot.mode !== null) {
     return <Message text="Someone has already booked this slot." />;
   }

@@ -20,7 +20,7 @@ export function SlotRow({ slot, turf, isMine }: Props) {
   const time = formatTimeRange(slot.starts_at, slot.ends_at);
 
   // Private or full games are closed to others, but you can still open your own.
-  const closed = status.kind === "private" || status.kind === "full";
+  const closed = status.kind === "private" || status.kind === "full" || status.kind === "closed";
   const needed = playersNeeded(turf);
   const tappable = isMine || !closed;
 
@@ -37,6 +37,11 @@ export function SlotRow({ slot, turf, isMine }: Props) {
   let sub: string;
   let mainStyle: TextStyle = styles.mainOpen;
   switch (status.kind) {
+    case "closed":
+      main = "Closed";
+      sub = "The turf is closed at this time";
+      mainStyle = styles.mainClosed;
+      break;
     case "available":
       main = "Available";
       sub = `${formatRupees(turf.price_per_person)}/person · ${formatRupees(turf.price_per_hour)}/hr`;
@@ -87,7 +92,7 @@ export function SlotRow({ slot, turf, isMine }: Props) {
           <View style={styles.mainRow}>
             {closed ? (
               <MaterialCommunityIcons
-                name={status.kind === "private" ? "lock" : "account-group"}
+                name={status.kind === "private" ? "lock" : status.kind === "closed" ? "store-remove-outline" : "account-group"}
                 size={14}
                 color={colors.textMuted}
               />

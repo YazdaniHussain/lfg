@@ -1,5 +1,6 @@
 import { randomUUID } from "expo-crypto";
 
+import { readFileBytes } from "@/lib/read-file";
 import { supabase } from "@/lib/supabase";
 
 // ---------- Stats card ----------
@@ -46,7 +47,7 @@ export async function uploadAvatar(
 ): Promise<string> {
   const isPng = file.mimeType === "image/png";
   const path = `${userId}/avatar/${randomUUID()}.${isPng ? "png" : "jpg"}`;
-  const bytes = await fetch(file.uri).then((r) => r.arrayBuffer());
+  const bytes = await readFileBytes(file.uri);
   if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("That photo is bigger than 5 MB.");
 
   const { error } = await supabase.storage

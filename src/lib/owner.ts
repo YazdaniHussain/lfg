@@ -1,6 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { Linking, Platform } from "react-native";
 
+import { readFileBytes } from "@/lib/read-file";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
 
@@ -55,7 +56,7 @@ async function upload(bucket: "licences" | "media", path: string, file: PickedFi
     throw new Error("That file is bigger than 5 MB. Please choose a smaller one.");
   }
   // Read the picked file into memory and send its bytes to Storage.
-  const bytes = await fetch(file.uri).then((r) => r.arrayBuffer());
+  const bytes = await readFileBytes(file.uri);
   if (bytes.byteLength > MAX_FILE_BYTES) {
     throw new Error("That file is bigger than 5 MB. Please choose a smaller one.");
   }
@@ -80,6 +81,141 @@ export async function uploadTurfPhoto(ownerId: string, file: PickedFile): Promis
   const path = `${ownerId}/turfs/${randomUUID()}.${ext}`;
   await upload("media", path, file, contentType);
   return path;
+}
+
+// ---------- Edit prices + photos (any time, 019_edit_turf.sql) ----------
+
+export type TurfEditable = {
+  max_players: number;
+  price_per_person: number;
+  price_per_hour: number;
+  photo_paths: string[];
+  open_hour: number; // read-only here; used by "Close turf" to offer the right hours
+  close_hour: number;
+};
+
+export async function fetchTurfEditable(turfId: string): Promise<TurfEditable> {
+  const { data, error } = await supabase
+    .from("turfs")
+    .select("max_players, price_per_person, price_per_hour, photo_paths, open_hour, close_hour")
+    .eq("id", turfId)
+    .single();
+  if (error) throw new Error(error.message);
+  return data as TurfEditable;
+}
+
+// A photo in the edit form: one already saved, or one just picked (uploaded on Save).
+export type EditPhoto = { saved: string } | { picked: PickedFile; key: string };
+
+// Uploads the new photos, saves everything in one database call, then deletes
+// the photo files you removed. If saving fails, the new uploads are removed.
+export async function saveTurfEdits(input: {
+  ownerId: string;
+  turfId: string;
+  maxPlayers: number;
+  pricePerPerson: number;
+  pricePerHour: number;
+  photos: EditPhoto[];
+  originalPaths: string[];
+}): Promise<void> {
+  const uploaded: string[] = [];
+  try {
+    const paths: string[] = [];
+    for (const photo of input.photos) {
+      if ("saved" in photo) {
+        paths.push(photo.saved);
+      } else {
+        const path = await uploadTurfPhoto(input.ownerId, photo.picked);
+        uploaded.push(path);
+        paths.push(path);
+      }
+    }
+    const { error } = await supabase.rpc("update_turf_details", {
+      p_turf_id: input.turfId,
+      p_max_players: input.maxPlayers,
+      p_price_per_person: input.pricePerPerson,
+      p_price_per_hour: input.pricePerHour,
+      p_photo_paths: paths,
+    });
+    // The fair-price rule's message starts with "[step:3] " (for the listing form): drop it here.
+    if (error) throw new Error(error.message.replace(/^\[step:\d\]\s*/, ""));
+
+    const removed = input.originalPaths.filter((p) => !paths.includes(p));
+    if (removed.length > 0) await supabase.storage.from("media").remove(removed);
+  } catch (e) {
+    if (uploaded.length > 0) await supabase.storage.from("media").remove(uploaded);
+    throw e;
+  }
+}
+
+// ---------- Close the turf for a day / some hours (020_close_turf.sql) ----------
+
+export type ClosePreview = {
+  free_hours: number; // will close straight away
+  booked_hours: number; // have bookings: cancel them or keep them
+  already_closed: number;
+  players: number; // in the booked hours
+  amount: number; // paid for the booked hours (refunded if cancelled)
+};
+
+export async function previewCloseTurf(turfId: string, fromIso: string, toIso: string): Promise<ClosePreview> {
+  const { data, error } = await supabase.rpc("preview_close_turf", {
+    p_turf_id: turfId,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+  if (error) throw new Error(error.message);
+  return data as ClosePreview;
+}
+
+export type CloseResult = { closed: number; cancelled: number; refunded: number; kept: number };
+
+export async function closeTurfHours(
+  turfId: string,
+  fromIso: string,
+  toIso: string,
+  cancelBooked: boolean
+): Promise<CloseResult> {
+  const { data, error } = await supabase.rpc("close_turf_hours", {
+    p_turf_id: turfId,
+    p_from: fromIso,
+    p_to: toIso,
+    p_cancel_booked: cancelBooked,
+  });
+  if (error) throw new Error(error.message);
+  return data as CloseResult;
+}
+
+export async function reopenTurfHours(turfId: string, fromIso: string, toIso: string): Promise<void> {
+  const { error } = await supabase.rpc("reopen_turf_hours", { p_turf_id: turfId, p_from: fromIso, p_to: toIso });
+  if (error) throw new Error(error.message);
+}
+
+// A run of back-to-back closed hours on one day, e.g. Sat 29 Nov, 2 PM - 8 PM.
+export type ClosedRange = { fromIso: string; toIso: string };
+
+// Upcoming closed hours of a turf, joined into ranges (one per run of hours).
+export async function fetchClosedRanges(turfId: string): Promise<ClosedRange[]> {
+  const { data, error } = await supabase
+    .from("slots")
+    .select("starts_at, ends_at")
+    .eq("turf_id", turfId)
+    .eq("closed", true)
+    .gt("starts_at", new Date().toISOString())
+    .order("starts_at");
+  if (error) throw new Error(error.message);
+
+  const ranges: ClosedRange[] = [];
+  for (const row of data ?? []) {
+    const last = ranges[ranges.length - 1];
+    // This hour starts exactly when the previous range ends: extend that range.
+    if (last && new Date(last.toIso).getTime() === new Date(row.starts_at).getTime()) {
+      last.toIso = row.ends_at;
+    } else {
+      ranges.push({ fromIso: row.starts_at, toIso: row.ends_at });
+    }
+  }
+  return ranges;
 }
 
 // ---------- Submit ----------

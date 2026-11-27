@@ -65,7 +65,7 @@ export function checkPricing(f: FormState): string | null {
 
 // Fair prices (same rule as the database, 018): max players x price per person
 // must be at least the whole-turf price. null until all three numbers are typed.
-export function fairPriceCheck(f: FormState) {
+export function fairPriceCheck(f: Pick<FormState, "maxPlayers" | "pricePerPerson" | "pricePerHour">) {
   const max = num(f.maxPlayers);
   const perPerson = num(f.pricePerPerson);
   const perHour = num(f.pricePerHour);
