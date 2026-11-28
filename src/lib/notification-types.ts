@@ -25,6 +25,8 @@ export const NOTIFICATION_ICONS: Record<string, string> = {
   tournament_cancelled: "trophy-broken", // refunded
   tournament_withdrawn: "account-remove-outline", // you withdrew
   tournament_withdrawal: "account-remove-outline", // owner: a team withdrew
+  new_follower: "account-heart-outline", // someone followed you
+  friend_game: "account-group", // someone you follow opened a game
 };
 
 // "now", "5m ago", "3h ago", "2d ago", then "28 Nov"

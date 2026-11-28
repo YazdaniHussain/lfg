@@ -1,36 +1,63 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
+import { HeaderActions } from "@/components/header-actions";
 import { PressableScale } from "@/components/pressable-scale";
+import { ProfileMenu } from "@/components/profile-menu";
+import { ProfilePhotos } from "@/components/reviews/profile-photos";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { fetchPublicProfile, type ProfilePhoto } from "@/lib/profiles";
 import { fetchMyStats, setShowUsername, uploadAvatar, type MyStats } from "@/lib/stats";
 
 export default function ProfileScreen() {
   const { session, profile, leaveGuestMode, signOut, refreshProfile } = useAuth();
+  const navigation = useNavigation();
   const [signingOut, setSigningOut] = useState(false);
   const [stats, setStats] = useState<MyStats | null>(null);
+  const [follow, setFollow] = useState<{ followers: number; following: number } | null>(null);
+  const [photos, setPhotos] = useState<ProfilePhoto[] | null>(null); // your review photos (grid below)
   const [uploading, setUploading] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const isOwner = profile?.role === "owner";
+  const username = profile?.username ?? null;
 
-  // Fresh stats every time the tab comes into view (after playing, joining...).
+  // Top-right on this tab: search, bell and the ☰ menu.
+  useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <HeaderActions showSearch={!isOwner} onMenu={session ? () => setMenuOpen(true) : undefined} />
+      ),
+    });
+  }, [navigation, isOwner, session]);
+
+  // Fresh stats and follower counts every time the tab comes into view.
   useFocusEffect(
     useCallback(() => {
       if (!session || isOwner) return;
       fetchMyStats()
         .then(setStats)
         .catch(() => setStats(null));
-    }, [session, isOwner])
+      if (username) {
+        fetchPublicProfile(username)
+          .then((p) => {
+            setFollow(p ? { followers: p.followers ?? 0, following: p.following ?? 0 } : null);
+            setPhotos(p?.photos ?? []);
+          })
+          .catch(() => setFollow(null));
+      }
+    }, [session, isOwner, username])
   );
 
   // Guest (browsing without an account)
@@ -75,11 +102,11 @@ export default function ProfileScreen() {
     }
   }
 
-  async function toggleShowUsername(show: boolean) {
+  async function setPrivate(isPrivate: boolean) {
     setSavingPrivacy(true);
     setMessage(null);
     try {
-      await setShowUsername(userId, show);
+      await setShowUsername(userId, !isPrivate);
       await refreshProfile();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't save that.");
@@ -88,12 +115,15 @@ export default function ProfileScreen() {
     }
   }
 
+  const openList = (kind: "followers" | "following") =>
+    username ? () => router.push({ pathname: "/follows/[username]", params: { username, kind } }) : undefined;
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {/* Avatar on the left (tap to change), name and handle on the right. */}
-      <Appear index={0} style={styles.header}>
+      {/* One row: photo (tap to change), then games / followers / following. */}
+      <Appear index={0} style={styles.top}>
         <PressableScale onPress={changeAvatar} disabled={uploading} accessibilityLabel="Change profile photo">
-          <Avatar path={profile?.avatar_path ?? null} name={profile?.full_name ?? "?"} size={80} />
+          <Avatar path={profile?.avatar_path ?? null} name={profile?.full_name ?? "?"} size={84} />
           <View style={styles.cameraBadge}>
             {uploading ? (
               <ActivityIndicator size="small" color={colors.onAccent} />
@@ -102,45 +132,44 @@ export default function ProfileScreen() {
             )}
           </View>
         </PressableScale>
-        <View style={styles.headerText}>
+
+        {isOwner ? (
+          <View style={styles.ownerText}>
+            <Text style={styles.name} numberOfLines={1}>
+              {profile?.full_name ?? "Profile"}
+            </Text>
+            {/* Owners are known by their phone (only they see it). */}
+            <Text style={styles.handle}>{profile?.phone}</Text>
+          </View>
+        ) : (
+          <View style={styles.counts}>
+            <Count value={stats?.games_played} label="Games" />
+            <Count value={follow?.followers} label="Followers" onPress={openList("followers")} />
+            <Count value={follow?.following} label="Following" onPress={openList("following")} />
+          </View>
+        )}
+      </Appear>
+
+      {/* Name, @username + role, bio: compact, under the row. */}
+      <Appear index={1} style={styles.about}>
+        {!isOwner ? (
           <Text style={styles.name} numberOfLines={1}>
             {profile?.full_name ?? "Profile not found"}
           </Text>
-          {/* Players are known by username; owners by their phone (only they see it). */}
-          <Text style={styles.handle} numberOfLines={1}>
-            {isOwner ? profile?.phone : `@${profile?.username}`}
-          </Text>
+        ) : null}
+        <View style={styles.handleRow}>
+          {!isOwner ? <Text style={styles.handle}>@{username}</Text> : null}
           <View style={styles.rolePill}>
             <Text style={styles.roleText}>{isOwner ? "Turf owner" : "Player"}</Text>
           </View>
-        </View>
-      </Appear>
-
-      {profile?.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-
-      {profile ? (
-        <View style={styles.buttonRow}>
-          <SmallButton title="Edit profile" onPress={() => router.push("/edit-profile")} />
-          {!isOwner && profile.username ? (
-            <SmallButton
-              title="View my profile"
-              onPress={() => router.push({ pathname: "/u/[username]", params: { username: profile.username! } })}
-            />
+          {!isOwner && profile && !profile.is_public ? (
+            <MaterialCommunityIcons name="lock-outline" size={14} color={colors.textMuted} />
           ) : null}
         </View>
-      ) : null}
-      {!isOwner ? (
-        <View style={styles.buttonRow}>
-          <SmallButton title="Find players" onPress={() => router.push("/search")} />
-          <SmallButton
-            title="Stats sticker"
-            accent
-            onPress={() => router.push({ pathname: "/sticker", params: { kind: "stats" } })}
-          />
-        </View>
-      ) : null}
+        {profile?.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+      </Appear>
 
-      {/* Players: the stats card. */}
+      {/* Players: the stats card (games, hours, favourite turf, streak). */}
       {!isOwner ? (
         stats ? (
           <StatsCard stats={stats} />
@@ -149,58 +178,41 @@ export default function ProfileScreen() {
         )
       ) : null}
 
-      {/* Players: one switch for the profile page and Who's playing. */}
-      {!isOwner && profile ? (
-        <Appear index={5} style={styles.switchRow}>
-          <View style={styles.switchText}>
-            <Text style={styles.switchTitle}>Private account</Text>
-            <Text style={styles.switchHint}>
-              {profile.is_public
-                ? "Anyone on LFG can see your profile and stats."
-                : "Others only see your username and \"This account is private\". In games you show as \"Private player\"."}
-            </Text>
-          </View>
-          <Switch
-            value={!profile.is_public}
-            onValueChange={(isPrivate) => toggleShowUsername(!isPrivate)}
-            disabled={savingPrivacy}
-            trackColor={{ false: colors.border, true: colors.accent }}
-            thumbColor={colors.text}
-          />
-        </Appear>
+      {/* Players: your turf photos from reviews, right here (tap to view or delete). */}
+      {!isOwner && username && photos ? (
+        // key: after a refresh the grid starts from the fresh list.
+        <ProfilePhotos key={photos.map((ph) => ph.path).join(",")} photos={photos} isMe username={username} />
       ) : null}
-
-      <View style={styles.card}>
-        <Row label="Email" value={session.user.email ?? "-"} last={isOwner || !profile} />
-        {!isOwner && profile ? <Row label="Gender" value={capitalise(profile.gender)} last /> : null}
-      </View>
 
       {message ? <Text style={styles.message}>{message}</Text> : null}
 
-      {/* Small and out of the way, like the log out item in an app's settings. */}
-      <Pressable onPress={handleSignOut} disabled={signingOut} style={styles.logoutRow}>
-        {signingOut ? (
-          <ActivityIndicator size="small" color={colors.danger} />
-        ) : (
-          <MaterialCommunityIcons name="logout" size={18} color={colors.danger} />
-        )}
-        <Text style={styles.logoutText}>Log out</Text>
-      </Pressable>
+      <ProfileMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        isOwner={isOwner}
+        isPrivate={!(profile?.is_public ?? true)}
+        savingPrivacy={savingPrivacy}
+        signingOut={signingOut}
+        onEditProfile={() => router.push("/edit-profile")}
+        onViewProfile={() => username && router.push({ pathname: "/u/[username]", params: { username } })}
+        onStatsSticker={() => router.push({ pathname: "/sticker", params: { kind: "stats" } })}
+        onTogglePrivate={setPrivate}
+        onSignOut={handleSignOut}
+      />
     </ScrollView>
   );
 }
 
-function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
+// A big number with a label; tappable when it opens a list.
+function Count({ value, label, onPress }: { value: number | undefined; label: string; onPress?: () => void }) {
   return (
-    <View style={[styles.row, last && styles.rowLast]}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
+    <PressableScale style={styles.count} onPress={onPress} disabled={!onPress}>
+      <Animated.Text key={String(value)} entering={FadeIn.duration(220)} style={styles.countValue}>
+        {value ?? "–"}
+      </Animated.Text>
+      <Text style={styles.countLabel}>{label}</Text>
+    </PressableScale>
   );
-}
-
-function capitalise(text: string | null): string {
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "-";
 }
 
 const styles = StyleSheet.create({
@@ -212,7 +224,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
-  header: {
+  top: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.lg,
@@ -230,26 +242,51 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  headerText: {
+  counts: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  count: {
+    alignItems: "center",
+    minWidth: 64,
+  },
+  countValue: {
+    color: colors.text,
+    fontSize: fontSize.xl,
+    fontWeight: "900",
+  },
+  countLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
+  ownerText: {
     flex: 1,
     gap: 2,
-    alignItems: "flex-start",
+  },
+  about: {
+    gap: spacing.xs,
+    marginTop: -spacing.sm,
   },
   name: {
     color: colors.text,
     fontSize: fontSize.xl,
     fontWeight: "800",
   },
+  handleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   handle: {
     color: colors.textMuted,
     fontSize: fontSize.md,
   },
   rolePill: {
-    marginTop: spacing.xs,
     borderColor: colors.accent,
     borderWidth: 1,
     borderRadius: radius.pill,
-    paddingVertical: 2,
+    paddingVertical: 1,
     paddingHorizontal: spacing.sm,
   },
   roleText: {
@@ -270,73 +307,10 @@ const styles = StyleSheet.create({
   spinner: {
     marginVertical: spacing.xl,
   },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-  },
-  switchText: {
-    flex: 1,
-    gap: 2,
-  },
-  switchTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontWeight: "700",
-  },
-  switchHint: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-  },
-  card: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: spacing.md,
-    borderBottomColor: colors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: spacing.md,
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  rowLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-  },
-  rowValue: {
-    flexShrink: 1,
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontWeight: "600",
-    textAlign: "right",
-  },
   message: {
     color: colors.danger,
     fontSize: fontSize.md,
     textAlign: "center",
-  },
-  logoutRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  logoutText: {
-    color: colors.danger,
-    fontSize: fontSize.md,
-    fontWeight: "600",
   },
   guest: {
     flex: 1,
@@ -344,7 +318,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.xl,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   guestTitle: {
     color: colors.text,
@@ -355,6 +329,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.md,
     textAlign: "center",
-    marginBottom: spacing.md,
   },
 });

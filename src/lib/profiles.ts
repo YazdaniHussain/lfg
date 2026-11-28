@@ -19,6 +19,9 @@ export type PublicProfile = {
   avatar_path: string | null;
   is_private: boolean;
   is_me: boolean;
+  followers?: number; // counts show even for private accounts (like Instagram)
+  following?: number;
+  i_follow?: boolean;
   // Only for public accounts (or your own):
   bio?: string | null;
   member_since?: string; // "Nov 2026"

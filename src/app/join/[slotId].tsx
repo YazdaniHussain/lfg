@@ -28,23 +28,24 @@ import { GENDER_RULE_LABELS } from "@/lib/slots";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 export default function JoinScreen() {
-  const { slotId } = useLocalSearchParams<{ slotId: string }>();
+  // players: from "Find a game" (how many of you), to start the counter there.
+  const { slotId, players } = useLocalSearchParams<{ slotId: string; players?: string }>();
   return (
     <RequirePlayer action="join this game">
-      <JoinGame slotId={slotId} />
+      <JoinGame slotId={slotId} startPlayers={Number(players) || null} />
     </RequirePlayer>
   );
 }
 
 type Phase = "form" | "paying" | "done";
 
-function JoinGame({ slotId }: { slotId: string }) {
+function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: number | null }) {
   const [slot, setSlot] = useState<SlotForBooking | null>(null);
   const [alreadyIn, setAlreadyIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [spots, setSpots] = useState(1);
+  const [spots, setSpots] = useState(startPlayers ?? 1);
   const [phase, setPhase] = useState<Phase>("form");
   const [payError, setPayError] = useState<string | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);

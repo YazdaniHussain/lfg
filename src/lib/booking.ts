@@ -58,6 +58,26 @@ export async function bookSlot(params: {
   return data as Booking;
 }
 
+// Whole turf for 2-3 hours in a row (028): all hours or none, one booking
+// (code + pass) per hour.
+export async function bookSlots(params: {
+  slotIds: string[];
+  players: number;
+  genderRule: GenderRule;
+  openSpots: number; // 0 = private
+  joinPrice: number;
+}): Promise<Booking[]> {
+  const { data, error } = await supabase.rpc("book_slots", {
+    p_slot_ids: params.slotIds,
+    p_players: params.players,
+    p_gender_rule: params.genderRule,
+    p_open_spots: params.openSpots,
+    p_join_price: params.joinPrice,
+  });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Booking[];
+}
+
 // The host of an individual game makes it private (locked) or opens it again.
 // The database only allows locking once the game has the players needed.
 export async function setSlotLock(slotId: string, locked: boolean): Promise<void> {

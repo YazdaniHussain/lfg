@@ -5,21 +5,32 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { BellButton } from "@/components/bell-button";
 import { colors, spacing } from "@/constants/theme";
 
-// Top-right of every tab: (players) a search icon, then the notification bell.
-export function HeaderActions({ showSearch }: { showSearch: boolean }) {
+type Props = {
+  showSearch: boolean; // players: the "find players" icon
+  onMenu?: () => void; // Profile tab: the ☰ menu button, after the bell
+};
+
+// Top-right of every tab: (players) a search icon, the notification bell and,
+// on the Profile tab, the ☰ menu.
+export function HeaderActions({ showSearch, onMenu }: Props) {
   return (
     <View style={styles.row}>
       {showSearch ? (
         <Pressable
           onPress={() => router.push("/search")}
           hitSlop={10}
-          style={styles.search}
+          style={styles.icon}
           accessibilityLabel="Find players"
         >
           <MaterialCommunityIcons name="account-search-outline" size={24} color={colors.text} />
         </Pressable>
       ) : null}
       <BellButton />
+      {onMenu ? (
+        <Pressable onPress={onMenu} hitSlop={10} style={styles.menu} accessibilityLabel="Menu">
+          <MaterialCommunityIcons name="menu" size={26} color={colors.text} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -29,7 +40,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  search: {
+  icon: {
     paddingLeft: spacing.lg,
+  },
+  menu: {
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
   },
 });

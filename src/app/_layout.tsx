@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { Stack, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
@@ -50,13 +50,15 @@ function RootNavigator() {
         animation: "slide_from_right",
       }}
     >
-      {/* Tabs: for logged-in users and guests who chose "browse turfs". */}
-      <Stack.Protected guard={signedIn || isGuest}>
+      {/* Tabs: for logged-in users and guests who chose "browse turfs".
+          redirectTo: anyone else opening "/" goes to Welcome. Without it the
+          router picked some other open screen (the web showed Login, then Find). */}
+      <Stack.Protected guard={signedIn || isGuest} redirectTo="/welcome">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
 
       {/* Welcome: only for logged-out users who haven't chosen to browse. */}
-      <Stack.Protected guard={!signedIn && !isGuest}>
+      <Stack.Protected guard={!signedIn && !isGuest} redirectTo={"/" as Href}>
         <Stack.Screen name="welcome" options={{ headerShown: false, animation: "fade" }} />
       </Stack.Protected>
 
@@ -76,6 +78,9 @@ function RootNavigator() {
       <Stack.Screen name="edit-turf/[id]" options={{ title: "Edit prices & photos", animation: "fade_from_bottom" }} />
       <Stack.Screen name="close-turf/[id]" options={{ title: "Close the turf", animation: "fade_from_bottom" }} />
       <Stack.Screen name="tournament/[id]" options={{ title: "Tournament", animation: "fade" }} />
+      <Stack.Screen name="find" options={{ title: "Find a game", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="book-hours" options={{ title: "Book hours" }} />
+      <Stack.Screen name="follows/[username]" options={{ title: "Followers" }} />
       <Stack.Screen name="create-tournament/[turfId]" options={{ title: "Create tournament", animation: "fade_from_bottom" }} />
       <Stack.Screen name="pass/[bookingId]" options={{ title: "Booking pass" }} />
       <Stack.Screen name="claim/[code]" options={{ title: "Join a booking", animation: "fade_from_bottom" }} />

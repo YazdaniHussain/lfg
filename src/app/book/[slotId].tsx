@@ -37,10 +37,11 @@ import { joinShareText } from "@/lib/share";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 export default function BookScreen() {
-  const { slotId } = useLocalSearchParams<{ slotId: string }>();
+  // players: from "Find a game" (how many of you), to start the counters there.
+  const { slotId, players } = useLocalSearchParams<{ slotId: string; players?: string }>();
   return (
     <RequirePlayer action="book this slot">
-      <BookSlot slotId={slotId} />
+      <BookSlot slotId={slotId} startPlayers={Number(players) || null} />
     </RequirePlayer>
   );
 }
@@ -51,7 +52,7 @@ const MAX_GROUP = 60; // same limit as book_slot
 const MAX_OPEN_SPOTS = 40;
 const JOIN_PRICE_CHOICES = [0, 50, 100, 150]; // one tap instead of typing
 
-function BookSlot({ slotId }: { slotId: string }) {
+function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: number | null }) {
   const { profile } = useAuth();
 
   const [slot, setSlot] = useState<SlotForBooking | null>(null);
@@ -59,8 +60,8 @@ function BookSlot({ slotId }: { slotId: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [mode, setMode] = useState<BookingMode | null>(null);
-  const [spots, setSpots] = useState(1); // individual: spots for me (+ friends)
-  const [groupSize, setGroupSize] = useState(6); // group: people coming with me
+  const [spots, setSpots] = useState(startPlayers ?? 1); // individual: spots for me (+ friends)
+  const [groupSize, setGroupSize] = useState(startPlayers ?? 6); // group: people coming with me
   const [privacy, setPrivacy] = useState<GroupPrivacy>("private");
   const [openSpots, setOpenSpots] = useState(2);
   const [joinPrice, setJoinPrice] = useState(0);

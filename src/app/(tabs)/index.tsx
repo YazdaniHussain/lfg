@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { FindBar } from "@/components/find-bar";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
@@ -46,6 +47,8 @@ export default function Home() {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
+        {/* Start here: search by sport, time and group size. */}
+        <FindBar />
         <View style={styles.titleRow}>
           <Text style={styles.title}>Turfs near you</Text>
           <View style={styles.viewSwitch}>
@@ -133,7 +136,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
-    gap: spacing.xs,
+    gap: spacing.md,
   },
   titleRow: {
     flexDirection: "row",

@@ -11,6 +11,7 @@ import { PressableScale } from "@/components/pressable-scale";
 import { ReportTurf } from "@/components/report-turf";
 import { TurfReviews } from "@/components/reviews/turf-reviews";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
+import { TurfFollowButton } from "@/components/turf-follow-button";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
@@ -145,7 +146,10 @@ export default function TurfScreen() {
 
       {/* Name, address, tags */}
       <Appear index={1} style={styles.section}>
-        <Text style={styles.name}>{turf.name}</Text>
+        <View style={styles.nameRow}>
+          <Text style={[styles.name, styles.flex1]}>{turf.name}</Text>
+          <TurfFollowButton turfId={turf.id} />
+        </View>
         <View style={styles.inline}>
           <MaterialCommunityIcons name="map-marker" size={16} color={colors.textMuted} />
           <Text style={styles.address}>{turf.address}</Text>
@@ -279,6 +283,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.xxl,
     fontWeight: "900",
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  flex1: {
+    flex: 1,
   },
   inline: {
     flexDirection: "row",

@@ -1,13 +1,13 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { TextField } from "@/components/form/text-field";
 import { GENDER_OPTIONS, type Gender } from "@/constants/profile-options";
-import { colors, fontSize } from "@/constants/theme";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth, type Profile } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useUsernameCheck } from "@/lib/use-username-check";
@@ -24,7 +24,7 @@ export default function EditProfileScreen() {
 }
 
 function EditProfileForm({ profile }: { profile: Profile }) {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, session } = useAuth();
   const isOwner = profile.role === "owner";
 
   // Start with the current values.
@@ -124,6 +124,13 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         maxLength={160} // same limit as the database
       />
 
+      {/* Your login email: only you see it here (never shown to anyone else). */}
+      <View style={styles.emailBox}>
+        <Text style={styles.emailLabel}>Email (login)</Text>
+        <Text style={styles.emailValue}>{session?.user.email ?? "-"}</Text>
+        <Text style={styles.emailHint}>Only you can see this. It can&apos;t be changed here.</Text>
+      </View>
+
       {formError ?<Text style={styles.error}>{formError}</Text> : null}
 
       <PrimaryButton title="Save changes" onPress={handleSave} loading={saving} disabled={hasErrors} />
@@ -139,6 +146,28 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     textAlign: "center",
     paddingTop: 80,
+  },
+  emailBox: {
+    gap: 2,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  emailLabel: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+  },
+  emailValue: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "700",
+  },
+  emailHint: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
   },
   error: {
     color: colors.danger,

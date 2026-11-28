@@ -6,6 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
+import { FollowBar } from "@/components/follow-bar";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { RequirePlayer } from "@/components/require-player";
@@ -72,6 +73,17 @@ function ProfilePage({ username }: { username: string }) {
             <Text style={styles.bio}>{profile.bio}</Text>
           </Appear>
         ) : null}
+        {/* Followers / following + Follow button. */}
+        <Appear index={2} style={styles.followBox}>
+          <FollowBar
+            username={profile.username}
+            followers={profile.followers ?? 0}
+            following={profile.following ?? 0}
+            iFollow={profile.i_follow ?? false}
+            isMe={profile.is_me}
+            listsHidden={hidden}
+          />
+        </Appear>
       </View>
 
       {profile.is_me ? (
@@ -194,6 +206,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     textAlign: "center",
     lineHeight: 20,
+  },
+  followBox: {
+    alignSelf: "stretch",
   },
   meRow: {
     gap: spacing.sm,
