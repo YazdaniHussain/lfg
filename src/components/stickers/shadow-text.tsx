@@ -1,5 +1,6 @@
 import { Text as SvgText } from "react-native-svg";
 
+import { STICKER_FONT } from "@/components/stickers/sticker-font";
 type Props = {
   x: number;
   y: number;
@@ -16,10 +17,10 @@ type Props = {
 export function ShadowText({ x, y, size, weight, fill, children, spacing = 0, anchor = "start" }: Props) {
   return (
     <>
-      <SvgText x={x + 3} y={y + 4} fill="#000000" fillOpacity={0.55} fontSize={size} fontWeight={weight} letterSpacing={spacing} textAnchor={anchor}>
+      <SvgText fontFamily={STICKER_FONT} x={x + 3} y={y + 4} fill="#000000" fillOpacity={0.55} fontSize={size} fontWeight={weight} letterSpacing={spacing} textAnchor={anchor}>
         {children}
       </SvgText>
-      <SvgText x={x} y={y} fill={fill} fontSize={size} fontWeight={weight} letterSpacing={spacing} textAnchor={anchor}>
+      <SvgText fontFamily={STICKER_FONT} x={x} y={y} fill={fill} fontSize={size} fontWeight={weight} letterSpacing={spacing} textAnchor={anchor}>
         {children}
       </SvgText>
     </>

@@ -30,12 +30,12 @@ export type Tournament = {
   rules: string | null;
   poster_path: string | null;
   status: "open" | "full" | "cancelled";
-  turf: { name: string; address: string; lat: number; lng: number };
+  turf: { name: string; address: string; lat: number; lng: number; length_m: number; width_m: number };
 };
 
 const COLUMNS =
   "id, turf_id, owner_id, title, kind, sport, starts_at, ends_at, unit, total_spots, spots_taken, " +
-  "players_per_team, entry_fee, prize, rules, poster_path, status, turf:turfs(name, address, lat, lng)";
+  "players_per_team, entry_fee, prize, rules, poster_path, status, turf:turfs(name, address, lat, lng, length_m, width_m)";
 
 export const KIND_LABELS: Record<TournamentKind, string> = {
   practice: "Practice",
@@ -111,6 +111,16 @@ export async function fetchMyTournamentEntries(): Promise<MyTournamentEntry[]> {
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as MyTournamentEntry[];
+}
+
+export type BoardEntry = { entry_no: number; label: string; is_me: boolean };
+
+// Registered entries in signup order: team names (solo: @username or
+// "Private player"). For the bracket and your kit number.
+export async function fetchTournamentBoard(id: string): Promise<BoardEntry[]> {
+  const { data, error } = await supabase.rpc("get_tournament_board", { p_tournament_id: id });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as BoardEntry[];
 }
 
 export async function registerTournament(id: string, teamName: string | null, players: number): Promise<TournamentEntry> {

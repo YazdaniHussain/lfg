@@ -1,4 +1,4 @@
-import type { CrestData } from "@/components/stickers/crest";
+import type { TournamentStickerData } from "@/components/stickers/tournament/tournament-art";
 import type { PlayDay } from "@/components/stickers/overlay/play-graph";
 import type { TrailStop } from "@/components/stickers/overlay/turf-trail";
 import type { OverlayData } from "@/components/stickers/sticker-overlay-svg";
@@ -8,7 +8,7 @@ import { fetchMyGame, fetchMyGames, type MyGame } from "@/lib/games";
 import { skyAt } from "@/lib/sky";
 import { fetchMyStats } from "@/lib/stats";
 import { formatClock, formatDay, formatTimeRange } from "@/lib/time";
-import { fetchMyEntries, fetchTournament, KIND_COLORS, KIND_LABELS } from "@/lib/tournaments";
+import { fetchMyEntries, fetchTournament, fetchTournamentBoard, KIND_COLORS, KIND_LABELS } from "@/lib/tournaments";
 
 export type StickerKind = "playing" | "played" | "stats" | "tournament";
 
@@ -23,14 +23,22 @@ export type StickerData = {
   content: StickerContent;
   overlay: OverlayData; // what the transparent overlay draws (real data only)
   fileName: string;
-  crest?: CrestData; // tournament stickers: the team crest drawn on the story
+  tournament?: TournamentStickerData; // tournament stickers: kit, bracket and lineup (real data)
 };
 
-// "Night Owls" -> "NO", "Strikers" -> "ST", "arjun_7" -> "AR"
-function initialsOf(name: string): string {
-  const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return (words[0] ?? "LF").slice(0, 2).toUpperCase();
+// The bracket's first round: real entries in signup order, open spots after.
+// Up to 16 spots are drawn; bigger tournaments show the block of 16 with you.
+function bracketLeaves(total: number, board: { entry_no: number; label: string; is_me: boolean }[], myNo: number) {
+  const full = 2 ** Math.ceil(Math.log2(Math.max(2, total))); // 6 teams -> an 8-team bracket
+  const size = Math.min(full, 16);
+  const start = full > 16 ? Math.floor((myNo - 1) / 16) * 16 : 0;
+  const leaves = Array.from({ length: size }, (_, i) => {
+    const e = board[start + i];
+    return e && start + i < total ? { label: e.label, isMe: e.is_me } : { label: null, isMe: false };
+  });
+  const names: Record<number, string> = { 2: "Final", 4: "Semi-finals", 8: "Quarter-finals", 16: "Round of 16" };
+  const roundLabel = full > 16 ? `Round of ${full} · your block of 16` : (names[full] ?? `Round of ${full}`);
+  return { leaves, roundLabel };
 }
 
 const STARS = { practice: 1, friendly: 2, serious: 3 } as const;
@@ -93,31 +101,39 @@ export async function loadStickerData(
     if (!t || !entry) throw new Error("You're not registered for this tournament.");
     const team = entry.team_name;
     const over = new Date(t.ends_at).getTime() <= now;
-    const crest: CrestData = {
-      seed: entry.id, // every entry gets its own crest
-      color: KIND_COLORS[t.kind],
-      initials: initialsOf(team ?? username ?? "LFG"),
-      stars: STARS[t.kind],
-      ribbon: (team ?? `@${username ?? "player"}`).toUpperCase().slice(0, 24),
+    const board = await fetchTournamentBoard(t.id);
+    const myNo = board.find((b) => b.is_me)?.entry_no ?? 1; // your real signup order
+    const name = team ?? `@${username ?? "player"}`;
+    const tournament: TournamentStickerData = {
+      kit: { seed: entry.id, color: KIND_COLORS[t.kind], sport: t.sport, name, number: myNo },
+      bracket: { ...bracketLeaves(t.total_spots, board, myNo), color: KIND_COLORS[t.kind] },
+      lineup: {
+        seed: entry.id,
+        sport: t.sport,
+        lengthM: Number(t.turf.length_m),
+        widthM: Number(t.turf.width_m),
+        players: entry.players,
+        teamName: name,
+      },
     };
     return {
       seed: `tournament:${entry.id}`,
-      fileName: `lfg-${(team ?? username ?? "entry").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-crest`,
-      crest,
+      fileName: `lfg-${(team ?? username ?? "entry").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${t.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      tournament,
       content: {
         kicker: over ? (team ? "WE COMPETED" : "I COMPETED") : team ? "WE'RE IN" : "I'M IN",
         title: t.title,
         lines: [team ? `Team ${team}` : `@${username ?? "player"}`, `${formatDay(t.starts_at)} · ${t.turf.name}`],
         stats: [
+          { value: `#${myNo}`, label: "entry" },
           { value: String(entry.players), label: entry.players === 1 ? "player" : "players" },
-          { value: String(t.total_spots), label: t.unit === "team" ? "teams" : "entries" },
           { value: "★".repeat(STARS[t.kind]), label: KIND_LABELS[t.kind] },
         ],
         footer: `${over ? "Played" : "Registered"} on LFG · ${siteHost()}`,
       },
       overlay: {
         type: "tournament",
-        crest,
+        tournament,
         facts: `${formatDay(t.starts_at)} · ${t.turf.name} · ${SPORT_LABELS[t.sport]}`,
       },
     };

@@ -248,13 +248,13 @@ export default function TournamentScreen() {
             {entry.amount === 0 ? "Free entry" : `${formatRupees(entry.amount)} paid`}
           </Text>
           <Text style={styles.muted}>Turn up at {t.turf.name} before the start. The organiser has your name.</Text>
-          {/* The reward: your entry's own crest, as a story sticker. */}
+          {/* The reward: kit, bracket or lineup stickers from real data. */}
           <PressableScale
             style={styles.crestButton}
             onPress={() => router.push({ pathname: "/sticker", params: { kind: "tournament", tournamentId: t.id } })}
           >
             <MaterialCommunityIcons name="shield-star-outline" size={20} color={colors.onAccent} />
-            <Text style={styles.crestText}>{entry.team_name ? "Get your team crest" : "Get your entry crest"}</Text>
+            <Text style={styles.crestText}>{entry.team_name ? "Make your team sticker" : "Make your tournament sticker"}</Text>
           </PressableScale>
           {!canWithdraw && !started && !cancelled ? (
             <Text style={styles.muted}>Withdrawals closed (24 hours before the start).</Text>

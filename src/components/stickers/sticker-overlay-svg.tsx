@@ -4,9 +4,13 @@ import { Pitch } from "@/components/stickers/overlay/pitch";
 import { PlayGraph, type PlayDay } from "@/components/stickers/overlay/play-graph";
 import { SkyClock } from "@/components/stickers/overlay/sky-clock";
 import { TurfTrail, type TrailStop } from "@/components/stickers/overlay/turf-trail";
-import { Crest, type CrestData } from "@/components/stickers/crest";
 import { ShadowText } from "@/components/stickers/shadow-text";
 import type { StickerContent } from "@/components/stickers/sticker-svg";
+import {
+  TournamentArt,
+  type TournamentDesign,
+  type TournamentStickerData,
+} from "@/components/stickers/tournament/tournament-art";
 import { OVERLAY_H, OVERLAY_W } from "@/lib/sticker-art";
 import type { Sky } from "@/lib/sky";
 import type { Sport } from "@/lib/turfs";
@@ -27,7 +31,7 @@ export type OverlayData =
     }
   | {
       type: "tournament";
-      crest: CrestData;
+      tournament: TournamentStickerData;
       facts: string; // "Sat 6 Dec · Night Shift Turf · 8 teams"
     }
   | {
@@ -42,6 +46,7 @@ type Props = {
   overlay: OverlayData;
   content: StickerContent; // kicker + title
   width: number; // on-screen width; the drawing is always 1080 x 1350
+  design?: TournamentDesign; // tournament stickers: which design (kit / bracket / lineup)
 };
 
 const LIME = "#C6FF00";
@@ -49,7 +54,7 @@ const LIME = "#C6FF00";
 // The transparent sticker you place on your own photo or video.
 //   Game:  the sky at the hour you played, above the real turf with every player.
 //   Stats: your trail across the city's turfs, above your 12-week play graph.
-export function StickerOverlaySvg({ overlay, content, width }: Props) {
+export function StickerOverlaySvg({ overlay, content, width, design = "kit" }: Props) {
   const height = (width * OVERLAY_H) / OVERLAY_W;
 
   return (
@@ -77,9 +82,9 @@ export function StickerOverlaySvg({ overlay, content, width }: Props) {
           </ShadowText>
         </>
       ) : overlay.type === "tournament" ? (
-        // The team crest, big, with the tournament under it.
+        // Your kit, the bracket or your lineup, big, with the tournament under it.
         <>
-          <Crest {...overlay.crest} cx={540} top={150} size={520} />
+          <TournamentArt design={design} data={overlay.tournament} box={{ x: 70, y: 110, width: 940, height: 760 }} />
           <ShadowText x={540} y={1010} size={40} weight="900" fill={LIME} spacing={6} anchor="middle">
             {`LFG · ${content.kicker}`}
           </ShadowText>

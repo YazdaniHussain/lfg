@@ -11,6 +11,9 @@ type Props = {
   capacity: number; // total dots (filled + open spots)
   seed: string;
   box: { x: number; y: number; width: number; height: number }; // where to draw
+  // Optional exact spots (u along the length, v across, both 0..1), e.g. a
+  // team's formation. Without it, dots are spread over the field.
+  positions?: { u: number; v: number }[];
 };
 
 const LIME = "#C6FF00";
@@ -18,7 +21,7 @@ const LIME = "#C6FF00";
 // The actual turf seen from above: its real length x width, the markings of
 // its sport, and one dot per player. Filled = playing, hollow = an open
 // spot, and the glowing one is you.
-export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box }: Props) {
+export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box, positions }: Props) {
   // Fit the real proportions inside the box.
   const ratio = Math.max(1, lengthM / Math.max(1, widthM));
   let w = box.width;
@@ -42,7 +45,9 @@ export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box }: 
   const cellH = h / rows;
   const rand = seededRandom(`pitch:${seed}`);
   const dotR = Math.max(10, Math.min(22, Math.min(cellW, cellH) / 4.5));
-  const dots = Array.from({ length: total }, (_, i) => {
+  const dots = positions
+    ? positions.map((p) => ({ x: x0 + p.u * w, y: y0 + p.v * h }))
+    : Array.from({ length: total }, (_, i) => {
     const col = i % cols;
     const row = Math.floor(i / cols);
     let dx = x0 + cellW * (col + 0.5) + (rand() - 0.5) * cellW * 0.45;

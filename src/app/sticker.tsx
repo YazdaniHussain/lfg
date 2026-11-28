@@ -20,7 +20,7 @@ import { SegmentedControl } from "@/components/form/segmented-control";
 import { PressableScale } from "@/components/pressable-scale";
 import { RequirePlayer } from "@/components/require-player";
 import { StickerOverlaySvg } from "@/components/stickers/sticker-overlay-svg";
-import { Crest } from "@/components/stickers/crest";
+import { TournamentArt, type TournamentDesign } from "@/components/stickers/tournament/tournament-art";
 import { StickerSvg } from "@/components/stickers/sticker-svg";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
@@ -53,6 +53,7 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("story");
   const [remix, setRemix] = useState(0); // 0 = the original for this game; more = variations
+  const [design, setDesign] = useState<TournamentDesign>("kit"); // tournament stickers only
   const [busy, setBusy] = useState<"share" | "copy" | null>(null);
   const stickerRef = useRef<HostInstance>(null);
 
@@ -111,6 +112,18 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
             setNotice(null);
           }}
         />
+        {/* Tournament stickers: three designs, all from real data. */}
+        {kind === "tournament" ? (
+          <SegmentedControl
+            options={[
+              { value: "kit", label: "Kit" },
+              { value: "bracket", label: "Bracket" },
+              { value: "lineup", label: "Lineup" },
+            ]}
+            value={design}
+            onChange={setDesign}
+          />
+        ) : null}
       </View>
 
       <Appear index={0} style={styles.frame}>
@@ -125,18 +138,20 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
           >
             {/* key: each remix / mode change cross-fades from the old art to the new. */}
             <Animated.View
-              key={`${mode}-${remix}`}
+              key={`${mode}-${remix}-${design}`}
               entering={FadeIn.duration(450).easing(Easing.out(Easing.cubic))}
               exiting={FadeOut.duration(250)}
               style={StyleSheet.absoluteFill}
             >
               {mode === "story" ? (
                 <StickerSvg art={art} content={data.content} width={previewWidth}>
-                  {/* Tournament stickers: the team crest, big, over the generated art. */}
-                  {data.crest ? <Crest {...data.crest} cx={540} top={300} size={500} /> : null}
+                  {/* Tournament stickers: your kit / the bracket / your lineup over the generated art. */}
+                  {data.tournament ? (
+                    <TournamentArt design={design} data={data.tournament} box={{ x: 90, y: 230, width: 900, height: 670 }} />
+                  ) : null}
                 </StickerSvg>
               ) : (
-                <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} />
+                <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} design={design} />
               )}
             </Animated.View>
           </View>
@@ -148,13 +163,13 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
           {mode === "story" ? (
             <>
               {kind === "tournament"
-                ? "Your team's own crest, made for this entry: no other team has it. Style: "
+                ? `${design === "kit" ? "Your team's kit with your real entry number" : design === "bracket" ? "The real draw, your road to the trophy" : "Your team lined up on the real turf"}, over one-of-a-kind art. Style: `
                 : `One of a kind, drawn from this ${kind === "stats" ? "moment in your stats" : "game"}. Style: `}
               <Text style={styles.captionStrong}>{art.style}</Text>
             </>
           ) : (
             kind === "tournament"
-              ? "See-through: your team crest and the tournament. Put it on your team photo."
+              ? "See-through, from real data: put it on your team photo."
               : kind === "stats"
               ? "See-through: your trail across the city's turfs and your last 12 weeks. Put it on your photo or video."
               : "See-through: the real turf with every player, under the sky at the hour you played."
@@ -240,6 +255,7 @@ const styles = StyleSheet.create({
   },
   modeSwitch: {
     alignSelf: "stretch",
+    gap: spacing.sm,
   },
   frame: {
     // A soft lime glow around the preview.
