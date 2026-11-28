@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 import { router, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { AccountSwitcher } from "@/components/account-switcher";
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
 import { HeaderActions } from "@/components/header-actions";
@@ -13,21 +15,29 @@ import { ProfileMenu } from "@/components/profile-menu";
 import { ProfilePhotos } from "@/components/reviews/profile-photos";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
+import { StatusPill } from "@/components/owner/status-pill";
+import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { fetchMyFollowCounts, type FollowCounts } from "@/lib/follows";
+import { fetchMyTurfs, type MyTurf } from "@/lib/owner";
 import { fetchPublicProfile, type ProfilePhoto } from "@/lib/profiles";
 import { fetchMyStats, setShowUsername, uploadAvatar, type MyStats } from "@/lib/stats";
+import { supabase } from "@/lib/supabase";
+import { mediaUrl } from "@/lib/turfs";
 
 export default function ProfileScreen() {
   const { session, profile, leaveGuestMode, signOut, refreshProfile } = useAuth();
   const navigation = useNavigation();
   const [signingOut, setSigningOut] = useState(false);
   const [stats, setStats] = useState<MyStats | null>(null);
-  const [follow, setFollow] = useState<{ followers: number; following: number } | null>(null);
+  const [follow, setFollow] = useState<FollowCounts | null>(null); // followers / following / turfs
+  const [myTurfs, setMyTurfs] = useState<MyTurf[] | null>(null); // owners: their turfs grid
   const [photos, setPhotos] = useState<ProfilePhoto[] | null>(null); // your review photos (grid below)
   const [uploading, setUploading] = useState(false);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const isOwner = profile?.role === "owner";
@@ -42,23 +52,55 @@ export default function ProfileScreen() {
     });
   }, [navigation, isOwner, session]);
 
-  // Fresh stats and follower counts every time the tab comes into view.
+  const loadCounts = useCallback(() => {
+    fetchMyFollowCounts()
+      .then(setFollow)
+      .catch(() => setFollow(null));
+  }, []);
+
+  // Fresh numbers every time the tab comes into view.
   useFocusEffect(
     useCallback(() => {
-      if (!session || isOwner) return;
+      if (!session) return;
+      loadCounts();
+      if (isOwner) {
+        fetchMyTurfs()
+          .then(setMyTurfs)
+          .catch(() => setMyTurfs([]));
+        return;
+      }
       fetchMyStats()
         .then(setStats)
         .catch(() => setStats(null));
       if (username) {
         fetchPublicProfile(username)
-          .then((p) => {
-            setFollow(p ? { followers: p.followers ?? 0, following: p.following ?? 0 } : null);
-            setPhotos(p?.photos ?? []);
-          })
-          .catch(() => setFollow(null));
+          .then((p) => setPhotos(p?.photos ?? []))
+          .catch(() => setPhotos([]));
       }
-    }, [session, isOwner, username])
+    }, [session, isOwner, username, loadCounts])
   );
+
+  // Live: someone follows you (or your turf) -> you get a notification ->
+  // refresh the counts right then, while you're looking at the tab.
+  const channelId = useId();
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`profile-follows:${userId}:${channelId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const kind = (payload.new as { kind?: string }).kind;
+          if (kind === "new_follower" || kind === "turf_follower") loadCounts();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, channelId, loadCounts]);
 
   // Guest (browsing without an account)
   if (!session) {
@@ -75,7 +117,7 @@ export default function ProfileScreen() {
       </View>
     );
   }
-  const userId = session.user.id;
+  const myId = session.user.id;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -93,7 +135,7 @@ export default function ProfileScreen() {
     if (result.canceled) return;
     setUploading(true);
     try {
-      await uploadAvatar(userId, result.assets[0], profile?.avatar_path ?? null);
+      await uploadAvatar(myId, result.assets[0], profile?.avatar_path ?? null);
       await refreshProfile();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't change the photo.");
@@ -106,7 +148,7 @@ export default function ProfileScreen() {
     setSavingPrivacy(true);
     setMessage(null);
     try {
-      await setShowUsername(userId, !isPrivate);
+      await setShowUsername(myId, !isPrivate);
       await refreshProfile();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Couldn't save that.");
@@ -115,8 +157,9 @@ export default function ProfileScreen() {
     }
   }
 
-  const openList = (kind: "followers" | "following") =>
-    username ? () => router.push({ pathname: "/follows/[username]", params: { username, kind } }) : undefined;
+  // Your lists: by username for players; "me" for owners (they have none).
+  const openList = (kind: "followers" | "following") => () =>
+    router.push({ pathname: "/follows/[username]", params: { username: username ?? "me", kind } });
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -133,32 +176,21 @@ export default function ProfileScreen() {
           </View>
         </PressableScale>
 
-        {isOwner ? (
-          <View style={styles.ownerText}>
-            <Text style={styles.name} numberOfLines={1}>
-              {profile?.full_name ?? "Profile"}
-            </Text>
-            {/* Owners are known by their phone (only they see it). */}
-            <Text style={styles.handle}>{profile?.phone}</Text>
-          </View>
-        ) : (
-          <View style={styles.counts}>
-            <Count value={stats?.games_played} label="Games" />
-            <Count value={follow?.followers} label="Followers" onPress={openList("followers")} />
-            <Count value={follow?.following} label="Following" onPress={openList("following")} />
-          </View>
-        )}
+        <View style={styles.counts}>
+          {isOwner ? <Count value={follow?.turfs} label="Turfs" /> : <Count value={stats?.games_played} label="Games" />}
+          <Count value={follow?.followers} label="Followers" onPress={openList("followers")} />
+          <Count value={follow?.following} label="Following" onPress={openList("following")} />
+        </View>
       </Appear>
 
       {/* Name, @username + role, bio: compact, under the row. */}
       <Appear index={1} style={styles.about}>
-        {!isOwner ? (
-          <Text style={styles.name} numberOfLines={1}>
-            {profile?.full_name ?? "Profile not found"}
-          </Text>
-        ) : null}
+        <Text style={styles.name} numberOfLines={1}>
+          {profile?.full_name ?? "Profile not found"}
+        </Text>
         <View style={styles.handleRow}>
-          {!isOwner ? <Text style={styles.handle}>@{username}</Text> : null}
+          {/* Players: @username. Owners: their phone (only they see it). */}
+          <Text style={styles.handle}>{isOwner ? profile?.phone : `@${username}`}</Text>
           <View style={styles.rolePill}>
             <Text style={styles.roleText}>{isOwner ? "Turf owner" : "Player"}</Text>
           </View>
@@ -184,6 +216,40 @@ export default function ProfileScreen() {
         <ProfilePhotos key={photos.map((ph) => ph.path).join(",")} photos={photos} isMe username={username} />
       ) : null}
 
+      {/* Owners: their turfs, like a photo grid. Tap one to manage it. */}
+      {isOwner && myTurfs ? (
+        <Appear index={2} style={styles.turfSection}>
+          <Text style={styles.sectionTitle}>My turfs</Text>
+          {myTurfs.length === 0 ? (
+            <Text style={styles.handle}>No turfs yet. List one from the My turfs tab.</Text>
+          ) : (
+            <View style={styles.turfGrid}>
+              {myTurfs.map((t) => (
+                <PressableScale
+                  key={t.id}
+                  style={styles.turfTile}
+                  onPress={() => router.push({ pathname: "/owner-turf/[id]", params: { id: t.id } })}
+                >
+                  {t.photo_paths[0] ? (
+                    <Image source={{ uri: mediaUrl(t.photo_paths[0]) }} style={styles.turfPhoto} contentFit="cover" />
+                  ) : (
+                    <View style={[styles.turfPhoto, styles.turfIcon]}>
+                      <MaterialCommunityIcons name={SPORT_ICONS[t.sports[0]]} size={36} color={colors.accent} />
+                    </View>
+                  )}
+                  <View style={styles.turfInfo}>
+                    <Text style={styles.turfName} numberOfLines={1}>
+                      {t.name}
+                    </Text>
+                    <StatusPill status={t.status} />
+                  </View>
+                </PressableScale>
+              ))}
+            </View>
+          )}
+        </Appear>
+      ) : null}
+
       {message ? <Text style={styles.message}>{message}</Text> : null}
 
       <ProfileMenu
@@ -194,11 +260,17 @@ export default function ProfileScreen() {
         savingPrivacy={savingPrivacy}
         signingOut={signingOut}
         onEditProfile={() => router.push("/edit-profile")}
-        onViewProfile={() => username && router.push({ pathname: "/u/[username]", params: { username } })}
+        onViewProfile={() =>
+          isOwner
+            ? router.push({ pathname: "/owner/[id]", params: { id: myId } }) // owners: their public owner page
+            : username && router.push({ pathname: "/u/[username]", params: { username } })
+        }
         onStatsSticker={() => router.push({ pathname: "/sticker", params: { kind: "stats" } })}
         onTogglePrivate={setPrivate}
         onSignOut={handleSignOut}
+        onSwitchAccount={() => setSwitcherOpen(true)}
       />
+      <AccountSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </ScrollView>
   );
 }
@@ -260,9 +332,45 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.sm,
   },
-  ownerText: {
-    flex: 1,
-    gap: 2,
+  turfSection: {
+    gap: spacing.md,
+  },
+  sectionTitle: {
+    color: colors.text,
+    fontSize: fontSize.xl,
+    fontWeight: "800",
+  },
+  turfGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  turfTile: {
+    width: "48.8%",
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  turfPhoto: {
+    width: "100%",
+    aspectRatio: 4 / 3,
+  },
+  turfIcon: {
+    backgroundColor: colors.accentSurface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  turfInfo: {
+    padding: spacing.sm,
+    gap: spacing.xs,
+    alignItems: "flex-start",
+  },
+  turfName: {
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "800",
   },
   about: {
     gap: spacing.xs,

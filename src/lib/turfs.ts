@@ -68,7 +68,7 @@ export async function fetchNearbyTurfs(): Promise<{
 
 const TURF_DETAIL_COLUMNS =
   "id, name, address, sports, is_outdoor, lat, lng, length_m, width_m, area_sqm, max_players, " +
-  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count";
+  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count, owner_id";
 
 export type TurfDetails = {
   id: string;
@@ -87,6 +87,7 @@ export type TurfDetails = {
   photo_paths: string[];
   rating_sum: number;
   rating_count: number;
+  owner_id: string | null; // null = a demo turf (no owner page)
 };
 
 // Returns null if the turf doesn't exist or isn't visible (e.g. hidden).

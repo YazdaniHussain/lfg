@@ -170,6 +170,7 @@ export default function PlayerSignupScreen() {
           autoComplete="email"
           keyboardType="email-address"
           error={showErrors ? errors.email : null}
+          hint="One email per account. Another LFG account? A Gmail alias like you+turf@gmail.com still reaches your inbox."
         />
       </Appear>
       <Appear index={7}>

@@ -7,6 +7,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { StatusPill } from "@/components/owner/status-pill";
+import { TurfUpdates } from "@/components/posts/turf-updates";
 import { PressableScale } from "@/components/pressable-scale";
 import { SmallButton } from "@/components/small-button";
 import { TurfPhotos } from "@/components/turf-photos";
@@ -25,6 +26,7 @@ import {
 import { formatRupees, playersNeeded } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 import { fetchTournaments, type Tournament } from "@/lib/tournaments";
+import { fetchTurfPosts, type TurfPost } from "@/lib/posts";
 
 // The owner's own view of one turf: status, licence actions.
 export default function OwnerTurfScreen() {
@@ -47,6 +49,7 @@ export default function OwnerTurfScreen() {
 
   const [closedRanges, setClosedRanges] = useState<ClosedRange[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [posts, setPosts] = useState<TurfPost[]>([]);
   const [reopening, setReopening] = useState<string | null>(null); // fromIso of the range being reopened
 
   // Coming back from "Edit" or "Close": show the new prices, photos and closed hours.
@@ -62,6 +65,9 @@ export default function OwnerTurfScreen() {
       fetchTournaments({ turfId: id, ownerView: true })
         .then(setTournaments)
         .catch(() => setTournaments([]));
+      fetchTurfPosts(id)
+        .then(setPosts)
+        .catch(() => setPosts([]));
     }, [id])
   );
 
@@ -171,8 +177,35 @@ export default function OwnerTurfScreen() {
         </Appear>
       ) : null}
 
-      {/* Tournaments at this turf: upcoming ones (tap for registrations) + create. */}
+      {/* Updates: post news for players (followers get notified) + your posts. */}
       <Appear index={3} style={styles.card}>
+        <View style={styles.cardHeader}>
+          <MaterialCommunityIcons name="bullhorn-outline" size={22} color={colors.accent} />
+          <Text style={[styles.cardTitle, styles.flex1]}>Updates</Text>
+        </View>
+        {turf.status === "active" ? (
+          <PrimaryButton
+            title="+ Post an update"
+            variant="outline"
+            onPress={() => router.push({ pathname: "/post-update/[turfId]", params: { turfId: turf.id } })}
+          />
+        ) : (
+          <Text style={styles.muted}>Your turf is hidden, so you can&apos;t post updates right now.</Text>
+        )}
+        {posts.length === 0 ? (
+          <Text style={styles.muted}>No updates yet. Share news, offers or timings with players.</Text>
+        ) : (
+          <TurfUpdates
+            posts={posts}
+            turfName={turf.name}
+            canDelete
+            onDeleted={(postId) => setPosts((list) => list.filter((p) => p.id !== postId))}
+          />
+        )}
+      </Appear>
+
+      {/* Tournaments at this turf: upcoming ones (tap for registrations) + create. */}
+      <Appear index={4} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="trophy-outline" size={22} color={colors.accent} />
           <Text style={[styles.cardTitle, styles.flex1]}>Tournaments</Text>
@@ -206,7 +239,7 @@ export default function OwnerTurfScreen() {
       </Appear>
 
       {/* Close for a day or some hours (going out of town, repairs...). */}
-      <Appear index={4} style={styles.card}>
+      <Appear index={5} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="store-remove-outline" size={22} color={colors.accent} />
           <Text style={[styles.cardTitle, styles.flex1]}>Closed days & hours</Text>
@@ -235,7 +268,7 @@ export default function OwnerTurfScreen() {
         </View>
       </Appear>
 
-      <Appear index={5} style={styles.card}>
+      <Appear index={6} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="shield-lock-outline" size={22} color={colors.accent} />
           <Text style={styles.cardTitle}>Trade licence</Text>

@@ -20,6 +20,7 @@ type Props = {
   onStatsSticker: () => void;
   onTogglePrivate: (isPrivate: boolean) => void;
   onSignOut: () => void;
+  onSwitchAccount: () => void;
 };
 
 // The ☰ menu on the Profile tab: drops down under the top bar on the right.
@@ -45,9 +46,9 @@ export function ProfileMenu(props: Props) {
             {/* Taps inside the menu don't close it. */}
             <Pressable>
               <Item icon="account-edit-outline" label="Edit profile" onPress={go(props.onEditProfile)} />
+              <Item icon="account-eye-outline" label="View my profile" onPress={go(props.onViewProfile)} />
               {!isOwner ? (
                 <>
-                  <Item icon="account-eye-outline" label="View my profile" onPress={go(props.onViewProfile)} />
                   <Item icon="star-four-points-outline" label="Stats sticker" onPress={go(props.onStatsSticker)} />
                   {/* Private account: switch right here, the menu stays open. */}
                   <View style={styles.item}>
@@ -66,6 +67,7 @@ export function ProfileMenu(props: Props) {
                   </View>
                 </>
               ) : null}
+              <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
               <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />
             </Pressable>
           </Animated.View>

@@ -1,4 +1,4 @@
-// Following players and turfs (027_follows.sql). Writes go through database
+// Following players and turfs (027 + 030). Writes go through database
 // functions; counts and lists come back without names, gender, email or phone.
 
 import { supabase } from "@/lib/supabase";
@@ -15,7 +15,7 @@ export async function setFollowTurf(turfId: string, follow: boolean): Promise<nu
   return data as number;
 }
 
-export type TurfFollow = { followers: number; i_follow: boolean };
+export type TurfFollow = { followers: number; i_follow: boolean; is_own: boolean };
 
 export async function fetchTurfFollow(turfId: string): Promise<TurfFollow> {
   const { data, error } = await supabase.rpc("get_turf_follow", { p_turf_id: turfId });
@@ -23,12 +23,29 @@ export async function fetchTurfFollow(turfId: string): Promise<TurfFollow> {
   return data as TurfFollow;
 }
 
-export type FollowKind = "followers" | "following";
-export type FollowPerson = { username: string; avatar_path: string | null; is_private: boolean };
+// Your own counts (players and owners): followers, following (players +
+// turfs), and how many turfs you own.
+export type FollowCounts = { followers: number; following: number; turfs: number };
 
-// A player's followers or following (empty for someone else's private account).
-export async function fetchFollowList(username: string, kind: FollowKind): Promise<FollowPerson[]> {
+export async function fetchMyFollowCounts(): Promise<FollowCounts> {
+  const { data, error } = await supabase.rpc("get_my_follow_counts");
+  if (error) throw new Error(error.message);
+  return data as FollowCounts;
+}
+
+export type FollowKind = "followers" | "following";
+// One row in a list: a player (ref = username) or a turf (ref = turf id).
+export type FollowRow = {
+  kind: "player" | "turf";
+  ref: string;
+  label: string; // "@arjun_7" or "Night Shift Turf"
+  avatar_path: string | null; // the player's avatar, or the turf's first photo
+  is_private: boolean;
+};
+
+// Someone's followers / following. username null = yours (owners have no username).
+export async function fetchFollowList(username: string | null, kind: FollowKind): Promise<FollowRow[]> {
   const { data, error } = await supabase.rpc("get_follow_list", { p_username: username, p_kind: kind });
   if (error) throw new Error(error.message);
-  return (data ?? []) as FollowPerson[];
+  return (data ?? []) as FollowRow[];
 }

@@ -10,7 +10,9 @@ import { TurfMap } from "@/components/map/turf-map";
 import { PressableScale } from "@/components/pressable-scale";
 import { ReportTurf } from "@/components/report-turf";
 import { TurfReviews } from "@/components/reviews/turf-reviews";
+import { TurfUpdates } from "@/components/posts/turf-updates";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
+import { OwnerLink } from "@/components/owner-link";
 import { TurfFollowButton } from "@/components/turf-follow-button";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
@@ -22,6 +24,7 @@ import { openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
 import { canSeeSlot, fetchClosedDays, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
 import { nextDays, type DayOption } from "@/lib/time";
+import { fetchTurfPosts, type TurfPost } from "@/lib/posts";
 import { fetchTournaments, useLiveTournaments, type Tournament } from "@/lib/tournaments";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
@@ -59,6 +62,15 @@ export default function TurfScreen() {
   useLiveTournaments(`turf_id=eq.${id}`, (u) =>
     setTournaments((list) => list.map((t) => (t.id === u.id ? { ...t, ...u } : t)))
   );
+
+  // The owner's updates (newest first).
+  const [posts, setPosts] = useState<TurfPost[]>([]);
+  const [allPosts, setAllPosts] = useState(false); // "Show all" pressed
+  useEffect(() => {
+    fetchTurfPosts(id)
+      .then(setPosts)
+      .catch(() => setPosts([]));
+  }, [id]);
 
   // Days the owner closed completely: their date chip says "Closed".
   const [closedDays, setClosedDays] = useState<Set<string>>(new Set());
@@ -154,6 +166,8 @@ export default function TurfScreen() {
           <MaterialCommunityIcons name="map-marker" size={16} color={colors.textMuted} />
           <Text style={styles.address}>{turf.address}</Text>
         </View>
+        {/* The owner's public page (demo turfs have no owner). */}
+        {turf.owner_id ? <OwnerLink ownerId={turf.owner_id} /> : null}
         <View style={styles.tagRow}>
           {turf.sports.map((sport) => (
             <View key={sport} style={styles.tag}>
@@ -233,6 +247,19 @@ export default function TurfScreen() {
         <TurfReviews turfId={turf.id} ratingSum={turf.rating_sum} ratingCount={turf.rating_count} />
       </Appear>
 
+      {/* The owner's updates: latest 2, "Show all" for the rest. */}
+      {posts.length > 0 ? (
+        <Appear index={5} style={styles.section}>
+          <Text style={styles.heading}>Updates</Text>
+          <TurfUpdates posts={allPosts ? posts : posts.slice(0, 2)} turfName={turf.name} />
+          {posts.length > 2 ? (
+            <PressableScale onPress={() => setAllPosts((v) => !v)} style={styles.showAll}>
+              <Text style={styles.showAllText}>{allPosts ? "Show fewer" : `Show all ${posts.length} updates`}</Text>
+            </PressableScale>
+          ) : null}
+        </Appear>
+      ) : null}
+
       {/* This turf's upcoming tournaments. */}
       {tournaments.length > 0 ? (
         <Appear index={5} style={styles.section}>
@@ -283,6 +310,15 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.xxl,
     fontWeight: "900",
+  },
+  showAll: {
+    alignItems: "center",
+    paddingVertical: spacing.sm,
+  },
+  showAllText: {
+    color: colors.accent,
+    fontSize: fontSize.md,
+    fontWeight: "800",
   },
   nameRow: {
     flexDirection: "row",

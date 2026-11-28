@@ -80,6 +80,8 @@ function RootNavigator() {
       <Stack.Screen name="tournament/[id]" options={{ title: "Tournament", animation: "fade" }} />
       <Stack.Screen name="find" options={{ title: "Find a game", animation: "fade_from_bottom" }} />
       <Stack.Screen name="book-hours" options={{ title: "Book hours" }} />
+      <Stack.Screen name="owner/[id]" options={{ title: "Turf owner" }} />
+      <Stack.Screen name="post-update/[turfId]" options={{ title: "Post an update", animation: "fade_from_bottom" }} />
       <Stack.Screen name="follows/[username]" options={{ title: "Followers" }} />
       <Stack.Screen name="create-tournament/[turfId]" options={{ title: "Create tournament", animation: "fade_from_bottom" }} />
       <Stack.Screen name="pass/[bookingId]" options={{ title: "Booking pass" }} />

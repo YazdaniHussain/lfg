@@ -8,11 +8,13 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchTurfFollow, setFollowTurf } from "@/lib/follows";
 
-// "♡ Follow · 12" on the turf page. Players get told about new tournaments at
-// turfs they follow. Others just see the count.
+// "♡ Follow · 12" on the turf page. Anyone logged in can follow (players and
+// owners), except the turf's own owner; logged-out visitors just see the count.
+// Followers hear about new tournaments and updates.
 export function TurfFollowButton({ turfId }: { turfId: string }) {
-  const { profile } = useAuth();
-  const canFollow = profile?.role === "player";
+  const { session } = useAuth();
+  const [isOwn, setIsOwn] = useState(false);
+  const canFollow = !!session && !isOwn;
   const [following, setFollowing] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,6 +24,7 @@ export function TurfFollowButton({ turfId }: { turfId: string }) {
       .then((f) => {
         setFollowing(f.i_follow);
         setCount(f.followers);
+        setIsOwn(f.is_own);
       })
       .catch(() => setCount(null));
   }, [turfId]);

@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { Href } from "expo-router";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { removeSavedAccount, saveAccount } from "@/lib/accounts";
 import { supabase } from "@/lib/supabase";
 
 export type Role = "player" | "owner";
@@ -83,6 +84,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const profileLoading = userId !== null && profileUserId !== userId;
   const currentProfile = userId !== null && profileUserId === userId ? profile : null;
+  // 3) Remember this account on the device for "Switch account". Runs again
+  //    whenever the login token is refreshed, so the saved token stays valid.
+  const refreshToken = session?.refresh_token ?? null;
+  const email = session?.user.email ?? null;
+  useEffect(() => {
+    if (!currentProfile || !refreshToken) return;
+    void saveAccount({
+      userId: currentProfile.id,
+      email: email ?? "",
+      name: currentProfile.full_name,
+      username: currentProfile.username,
+      role: currentProfile.role,
+      avatarPath: currentProfile.avatar_path,
+      refreshToken,
+    });
+  }, [currentProfile, refreshToken, email]);
+
   const [firstLoadDone, setFirstLoadDone] = useState(false);
   if (!firstLoadDone && sessionLoaded && !profileLoading) {
     setFirstLoadDone(true); // allowed: React re-renders straight away, no effect needed
@@ -98,6 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     leaveGuestMode: () => setIsGuest(false),
     signOut: async () => {
       setIsGuest(false);
+      // Logging out also removes this account from "Switch account" on this device.
+      if (userId) await removeSavedAccount(userId);
       await supabase.auth.signOut();
     },
     refreshProfile: async () => {

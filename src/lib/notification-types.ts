@@ -27,6 +27,8 @@ export const NOTIFICATION_ICONS: Record<string, string> = {
   tournament_withdrawal: "account-remove-outline", // owner: a team withdrew
   new_follower: "account-heart-outline", // someone followed you
   friend_game: "account-group", // someone you follow opened a game
+  turf_post: "bullhorn-outline", // a turf you follow posted an update
+  turf_follower: "heart-outline", // owner: someone followed your turf
 };
 
 // "now", "5m ago", "3h ago", "2d ago", then "28 Nov"
