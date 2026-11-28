@@ -7,6 +7,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { StatusPill } from "@/components/owner/status-pill";
+import { PressableScale } from "@/components/pressable-scale";
 import { SmallButton } from "@/components/small-button";
 import { TurfPhotos } from "@/components/turf-photos";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/owner";
 import { formatRupees, playersNeeded } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
+import { fetchTournaments, type Tournament } from "@/lib/tournaments";
 
 // The owner's own view of one turf: status, licence actions.
 export default function OwnerTurfScreen() {
@@ -44,6 +46,7 @@ export default function OwnerTurfScreen() {
   }, [id, reloadCount]);
 
   const [closedRanges, setClosedRanges] = useState<ClosedRange[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [reopening, setReopening] = useState<string | null>(null); // fromIso of the range being reopened
 
   // Coming back from "Edit" or "Close": show the new prices, photos and closed hours.
@@ -56,6 +59,9 @@ export default function OwnerTurfScreen() {
       fetchClosedRanges(id)
         .then(setClosedRanges)
         .catch(() => setClosedRanges([]));
+      fetchTournaments({ turfId: id, ownerView: true })
+        .then(setTournaments)
+        .catch(() => setTournaments([]));
     }, [id])
   );
 
@@ -165,8 +171,42 @@ export default function OwnerTurfScreen() {
         </Appear>
       ) : null}
 
-      {/* Close for a day or some hours (going out of town, repairs...). */}
+      {/* Tournaments at this turf: upcoming ones (tap for registrations) + create. */}
       <Appear index={3} style={styles.card}>
+        <View style={styles.cardHeader}>
+          <MaterialCommunityIcons name="trophy-outline" size={22} color={colors.accent} />
+          <Text style={[styles.cardTitle, styles.flex1]}>Tournaments</Text>
+        </View>
+        {tournaments.length === 0 ? (
+          <Text style={styles.muted}>Run one: players who have played here get a notification.</Text>
+        ) : (
+          tournaments.map((t) => (
+            <PressableScale
+              key={t.id}
+              style={styles.closedRow}
+              onPress={() => router.push({ pathname: "/tournament/[id]", params: { id: t.id } })}
+            >
+              <View style={styles.flex1}>
+                <Text style={[styles.closedDay, t.status === "cancelled" && styles.struck]}>{t.title}</Text>
+                <Text style={styles.muted}>
+                  {formatDay(t.starts_at)} · {t.status === "cancelled" ? "Cancelled" : `${t.spots_taken}/${t.total_spots} registered`}
+                </Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </PressableScale>
+          ))
+        )}
+        <View style={styles.actions}>
+          <PrimaryButton
+            title="+ Create tournament"
+            variant="outline"
+            onPress={() => router.push({ pathname: "/create-tournament/[turfId]", params: { turfId: turf.id } })}
+          />
+        </View>
+      </Appear>
+
+      {/* Close for a day or some hours (going out of town, repairs...). */}
+      <Appear index={4} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="store-remove-outline" size={22} color={colors.accent} />
           <Text style={[styles.cardTitle, styles.flex1]}>Closed days & hours</Text>
@@ -195,7 +235,7 @@ export default function OwnerTurfScreen() {
         </View>
       </Appear>
 
-      <Appear index={4} style={styles.card}>
+      <Appear index={5} style={styles.card}>
         <View style={styles.cardHeader}>
           <MaterialCommunityIcons name="shield-lock-outline" size={22} color={colors.accent} />
           <Text style={styles.cardTitle}>Trade licence</Text>
@@ -287,6 +327,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderRadius: radius.md,
     padding: spacing.md,
+  },
+  struck: {
+    textDecorationLine: "line-through",
+    color: colors.textMuted,
   },
   closedDay: {
     color: colors.text,

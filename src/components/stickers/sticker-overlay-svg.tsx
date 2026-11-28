@@ -4,6 +4,7 @@ import { Pitch } from "@/components/stickers/overlay/pitch";
 import { PlayGraph, type PlayDay } from "@/components/stickers/overlay/play-graph";
 import { SkyClock } from "@/components/stickers/overlay/sky-clock";
 import { TurfTrail, type TrailStop } from "@/components/stickers/overlay/turf-trail";
+import { Crest, type CrestData } from "@/components/stickers/crest";
 import { ShadowText } from "@/components/stickers/shadow-text";
 import type { StickerContent } from "@/components/stickers/sticker-svg";
 import { OVERLAY_H, OVERLAY_W } from "@/lib/sticker-art";
@@ -23,6 +24,11 @@ export type OverlayData =
       players: number;
       capacity: number;
       facts: string; // "Sat 28 Nov · 60 x 40 m · 19/22 players"
+    }
+  | {
+      type: "tournament";
+      crest: CrestData;
+      facts: string; // "Sat 6 Dec · Night Shift Turf · 8 teams"
     }
   | {
       type: "stats";
@@ -67,6 +73,20 @@ export function StickerOverlaySvg({ overlay, content, width }: Props) {
             {content.title.length > 22 ? `${content.title.slice(0, 21)}…` : content.title}
           </ShadowText>
           <ShadowText x={110} y={1160} size={38} weight="700" fill="#FFFFFF">
+            {overlay.facts}
+          </ShadowText>
+        </>
+      ) : overlay.type === "tournament" ? (
+        // The team crest, big, with the tournament under it.
+        <>
+          <Crest {...overlay.crest} cx={540} top={150} size={520} />
+          <ShadowText x={540} y={1010} size={40} weight="900" fill={LIME} spacing={6} anchor="middle">
+            {`LFG · ${content.kicker}`}
+          </ShadowText>
+          <ShadowText x={540} y={1090} size={64} weight="900" fill="#FFFFFF" anchor="middle">
+            {content.title.length > 24 ? `${content.title.slice(0, 23)}…` : content.title}
+          </ShadowText>
+          <ShadowText x={540} y={1160} size={36} weight="700" fill="#FFFFFF" anchor="middle">
             {overlay.facts}
           </ShadowText>
         </>

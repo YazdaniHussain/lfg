@@ -90,14 +90,16 @@ export type TurfEditable = {
   price_per_person: number;
   price_per_hour: number;
   photo_paths: string[];
-  open_hour: number; // read-only here; used by "Close turf" to offer the right hours
+  open_hour: number; // read-only here; used by "Close turf" / tournaments to offer the right hours
   close_hour: number;
+  name: string;
+  sports: Sport[];
 };
 
 export async function fetchTurfEditable(turfId: string): Promise<TurfEditable> {
   const { data, error } = await supabase
     .from("turfs")
-    .select("max_players, price_per_person, price_per_hour, photo_paths, open_hour, close_hour")
+    .select("max_players, price_per_person, price_per_hour, photo_paths, open_hour, close_hour, name, sports")
     .eq("id", turfId)
     .single();
   if (error) throw new Error(error.message);

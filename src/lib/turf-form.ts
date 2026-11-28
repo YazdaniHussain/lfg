@@ -43,8 +43,8 @@ export function checkLocation(f: FormState): string | null {
 }
 
 export function checkPricing(f: FormState): string | null {
-  if (!between(num(f.length), 10, 200) || !between(num(f.width), 10, 200)) {
-    return "Length and width must be between 10 and 200 metres.";
+  if (!between(num(f.length), 5, 200) || !between(num(f.width), 5, 200)) {
+    return "Length and width must be between 5 and 200 metres.";
   }
   if (!Number.isInteger(num(f.maxPlayers)) || !between(num(f.maxPlayers), 2, 30)) {
     return "Max players must be a whole number from 2 to 30.";

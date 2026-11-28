@@ -10,6 +10,7 @@ import { TurfMap } from "@/components/map/turf-map";
 import { PressableScale } from "@/components/pressable-scale";
 import { ReportTurf } from "@/components/report-turf";
 import { TurfReviews } from "@/components/reviews/turf-reviews";
+import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
@@ -20,6 +21,7 @@ import { openDirections } from "@/lib/navigation";
 import { formatRupees } from "@/lib/pricing";
 import { canSeeSlot, fetchClosedDays, fetchMySlotIds, fetchSlotsForDay, type Slot } from "@/lib/slots";
 import { nextDays, type DayOption } from "@/lib/time";
+import { fetchTournaments, useLiveTournaments, type Tournament } from "@/lib/tournaments";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
 export default function TurfScreen() {
@@ -45,6 +47,17 @@ export default function TurfScreen() {
       .catch((e: Error) => setTurfError(e.message))
       .finally(() => setTurfLoading(false));
   }, [id]);
+
+  // This turf's upcoming tournaments (live spot counts).
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  useEffect(() => {
+    fetchTournaments({ turfId: id })
+      .then(setTournaments)
+      .catch(() => setTournaments([]));
+  }, [id]);
+  useLiveTournaments(`turf_id=eq.${id}`, (u) =>
+    setTournaments((list) => list.map((t) => (t.id === u.id ? { ...t, ...u } : t)))
+  );
 
   // Days the owner closed completely: their date chip says "Closed".
   const [closedDays, setClosedDays] = useState<Set<string>>(new Set());
@@ -216,7 +229,17 @@ export default function TurfScreen() {
         <TurfReviews turfId={turf.id} ratingSum={turf.rating_sum} ratingCount={turf.rating_count} />
       </Appear>
 
-      {/* Coming later: "Documents checked" badge (Step 18), tournaments (Step 16). */}
+      {/* This turf's upcoming tournaments. */}
+      {tournaments.length > 0 ? (
+        <Appear index={5} style={styles.section}>
+          <Text style={styles.heading}>Tournaments here</Text>
+          {tournaments.map((t) => (
+            <TournamentCard key={t.id} tournament={t} />
+          ))}
+        </Appear>
+      ) : null}
+
+      {/* Coming later: "Documents checked" badge (Step 18). */}
 
       <ReportTurf turfId={turf.id} />
     </ScrollView>

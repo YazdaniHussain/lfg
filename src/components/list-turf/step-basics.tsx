@@ -2,20 +2,21 @@ import { View } from "react-native";
 
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { TextField } from "@/components/form/text-field";
+import { SportChips } from "@/components/sport-chips";
+import { SPORTS } from "@/constants/sports";
 import type { FormState } from "@/lib/turf-form";
 import type { Sport } from "@/lib/turfs";
 
 type Props = { form: FormState; update: (changes: Partial<FormState>) => void };
 
-const SPORT_CHOICES: { value: string; label: string; sports: Sport[] }[] = [
-  { value: "cricket", label: "Cricket", sports: ["cricket"] },
-  { value: "football", label: "Football", sports: ["football"] },
-  { value: "both", label: "Both", sports: ["cricket", "football"] },
-];
-
 // Step 1: name, sport(s), indoor/outdoor, address.
 export function StepBasics({ form, update }: Props) {
-  const sportValue = form.sports.length === 2 ? "both" : (form.sports[0] ?? null);
+  // Tap a sport to add it, tap again to remove it (a turf can have several).
+  function toggleSport(sport: Sport) {
+    update({
+      sports: form.sports.includes(sport) ? form.sports.filter((s) => s !== sport) : [...form.sports, sport],
+    });
+  }
 
   return (
     <View style={{ gap: 18 }}>
@@ -27,11 +28,11 @@ export function StepBasics({ form, update }: Props) {
         placeholder="e.g. Green Box Arena"
         maxLength={60}
       />
-      <SegmentedControl
-        label="Sports"
-        options={SPORT_CHOICES.map(({ value, label }) => ({ value, label }))}
-        value={sportValue}
-        onChange={(v) => update({ sports: SPORT_CHOICES.find((c) => c.value === v)!.sports })}
+      <SportChips
+        label="Sports (tap all that you have)"
+        options={SPORTS}
+        selected={form.sports}
+        onPress={(s) => s !== "all" && toggleSport(s)}
       />
       <SegmentedControl
         label="Type"

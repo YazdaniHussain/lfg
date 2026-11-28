@@ -25,7 +25,9 @@ export function SlotRow({ slot, turf, isMine }: Props) {
   const tappable = isMine || !closed;
 
   function handlePress() {
-    if (status.kind === "available") {
+    if (status.kind === "tournament") {
+      router.push({ pathname: "/tournament/[id]", params: { id: status.tournamentId } });
+    } else if (status.kind === "available") {
       router.push({ pathname: "/book/[slotId]", params: { slotId: slot.id } });
     } else {
       router.push({ pathname: "/join/[slotId]", params: { slotId: slot.id } });
@@ -37,6 +39,10 @@ export function SlotRow({ slot, turf, isMine }: Props) {
   let sub: string;
   let mainStyle: TextStyle = styles.mainOpen;
   switch (status.kind) {
+    case "tournament":
+      main = "Tournament";
+      sub = "Reserved · tap to see it";
+      break;
     case "closed":
       main = "Closed";
       sub = "The turf is closed at this time";

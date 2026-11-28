@@ -10,6 +10,8 @@ import Svg, {
   Text as SvgText,
 } from "react-native-svg";
 
+import type { ReactNode } from "react";
+
 import { STICKER_H, STICKER_W, type StickerArt } from "@/lib/sticker-art";
 
 export type StickerContent = {
@@ -24,6 +26,7 @@ type Props = {
   art: StickerArt;
   content: StickerContent;
   width: number; // on-screen width; the drawing itself is always 1080 x 1920
+  children?: ReactNode; // drawn over the art, under the text (e.g. a tournament crest)
 };
 
 // Splits a long title into lines of about `max` characters (whole words).
@@ -45,7 +48,7 @@ function wrap(text: string, max: number): string[] {
 
 // The whole sticker as one SVG: generated art behind, LFG-styled text on top.
 // Drawn at 1080 x 1920 (an Instagram story) and scaled to `width` on screen.
-export function StickerSvg({ art, content, width }: Props) {
+export function StickerSvg({ art, content, width, children }: Props) {
   const titleLines = wrap(content.title, content.title.length > 22 ? 14 : 12);
   const titleSize = titleLines.length > 2 ? 104 : 124;
   const textTop = 1180;
@@ -93,6 +96,8 @@ export function StickerSvg({ art, content, width }: Props) {
           <Polygon key={i} points={s.points} fill={s.fill} fillOpacity={s.opacity} />
         )
       )}
+
+      {children}
 
       <Rect x="0" y={STICKER_H * 0.5} width={STICKER_W} height={STICKER_H * 0.5} fill="url(#shade)" />
 

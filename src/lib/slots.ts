@@ -15,10 +15,11 @@ export type Slot = {
   gender_rule: GenderRule;
   host_id: string | null; // the first booker
   closed: boolean; // the owner closed the turf at this time (020)
+  tournament_id: string | null; // reserved for a tournament (021)
 };
 
 export const SLOT_COLUMNS =
-  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id, closed";
+  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id, closed, tournament_id";
 
 // Slots of one turf on one IST day, earliest first, skipping ones already started.
 export async function fetchSlotsForDay(
@@ -72,6 +73,7 @@ export function canSeeSlot(
 }
 
 export type SlotStatus =
+  | { kind: "tournament"; tournamentId: string } // reserved for a tournament
   | { kind: "closed" } // the owner closed the turf at this time
   | { kind: "available" } // nobody booked: book a spot or the whole turf
   | { kind: "individual"; spotsLeft: number; capacity: number; price: number } // spots on sale
@@ -80,6 +82,9 @@ export type SlotStatus =
   | { kind: "full"; playing: number; mode: BookingMode }; // no spots left
 
 export function slotStatus(slot: Slot): SlotStatus {
+  if (slot.tournament_id) {
+    return { kind: "tournament", tournamentId: slot.tournament_id };
+  }
   if (slot.mode === null) {
     return slot.closed ? { kind: "closed" } : { kind: "available" };
   }

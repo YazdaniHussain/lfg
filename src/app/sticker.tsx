@@ -20,6 +20,7 @@ import { SegmentedControl } from "@/components/form/segmented-control";
 import { PressableScale } from "@/components/pressable-scale";
 import { RequirePlayer } from "@/components/require-player";
 import { StickerOverlaySvg } from "@/components/stickers/sticker-overlay-svg";
+import { Crest } from "@/components/stickers/crest";
 import { StickerSvg } from "@/components/stickers/sticker-svg";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
@@ -30,15 +31,19 @@ import { copySticker, shareSticker } from "@/lib/sticker-share";
 type Mode = "story" | "overlay";
 
 export default function StickerScreen() {
-  const { kind, bookingId } = useLocalSearchParams<{ kind: StickerKind; bookingId?: string }>();
+  const { kind, bookingId, tournamentId } = useLocalSearchParams<{
+    kind: StickerKind;
+    bookingId?: string;
+    tournamentId?: string;
+  }>();
   return (
     <RequirePlayer action="make a sticker">
-      <Sticker kind={kind} bookingId={bookingId} />
+      <Sticker kind={kind} id={bookingId ?? tournamentId} />
     </RequirePlayer>
   );
 }
 
-function Sticker({ kind, bookingId }: { kind: StickerKind; bookingId?: string }) {
+function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
   const { profile } = useAuth();
   const { width: screenWidth } = useWindowDimensions();
   const previewWidth = Math.min(screenWidth - spacing.xl * 2, 340);
@@ -52,10 +57,10 @@ function Sticker({ kind, bookingId }: { kind: StickerKind; bookingId?: string })
   const stickerRef = useRef<HostInstance>(null);
 
   useEffect(() => {
-    loadStickerData(kind, bookingId, profile?.username)
+    loadStickerData(kind, id, profile?.username)
       .then(setData)
       .catch((e: Error) => setError(e.message));
-  }, [kind, bookingId, profile?.username]);
+  }, [kind, id, profile?.username]);
 
   // The art is generated from the seed (+ remix number): same seed, same art.
   const art = useMemo(() => (data ? generateArt(`${data.seed}#${remix}`) : null), [data, remix]);
@@ -126,7 +131,10 @@ function Sticker({ kind, bookingId }: { kind: StickerKind; bookingId?: string })
               style={StyleSheet.absoluteFill}
             >
               {mode === "story" ? (
-                <StickerSvg art={art} content={data.content} width={previewWidth} />
+                <StickerSvg art={art} content={data.content} width={previewWidth}>
+                  {/* Tournament stickers: the team crest, big, over the generated art. */}
+                  {data.crest ? <Crest {...data.crest} cx={540} top={300} size={500} /> : null}
+                </StickerSvg>
               ) : (
                 <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} />
               )}
@@ -139,11 +147,15 @@ function Sticker({ kind, bookingId }: { kind: StickerKind; bookingId?: string })
         <Text style={styles.caption}>
           {mode === "story" ? (
             <>
-              One of a kind, drawn from this {kind === "stats" ? "moment in your stats" : "game"}. Style:{" "}
+              {kind === "tournament"
+                ? "Your team's own crest, made for this entry: no other team has it. Style: "
+                : `One of a kind, drawn from this ${kind === "stats" ? "moment in your stats" : "game"}. Style: `}
               <Text style={styles.captionStrong}>{art.style}</Text>
             </>
           ) : (
-            kind === "stats"
+            kind === "tournament"
+              ? "See-through: your team crest and the tournament. Put it on your team photo."
+              : kind === "stats"
               ? "See-through: your trail across the city's turfs and your last 12 weeks. Put it on your photo or video."
               : "See-through: the real turf with every player, under the sky at the hour you played."
           )}

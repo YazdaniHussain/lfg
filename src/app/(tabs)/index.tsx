@@ -6,6 +6,7 @@ import { Appear } from "@/components/appear";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
+import { TournamentStrip } from "@/components/tournaments/tournament-strip";
 import { TurfCard } from "@/components/turf-card";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchNearbyTurfs, type TurfWithDistance } from "@/lib/turfs";
@@ -114,6 +115,8 @@ export default function Home() {
             </Appear>
           )}
           contentContainerStyle={styles.list}
+          // The highlighted tournaments strip sits above the turf grid (hidden when there are none).
+          ListHeaderComponent={<TournamentStrip />}
           ListEmptyComponent={<Text style={styles.note}>No turfs yet.</Text>}
         />
       )}

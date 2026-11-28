@@ -1,3 +1,4 @@
+import type { CrestData } from "@/components/stickers/crest";
 import type { PlayDay } from "@/components/stickers/overlay/play-graph";
 import type { TrailStop } from "@/components/stickers/overlay/turf-trail";
 import type { OverlayData } from "@/components/stickers/sticker-overlay-svg";
@@ -7,8 +8,9 @@ import { fetchMyGame, fetchMyGames, type MyGame } from "@/lib/games";
 import { skyAt } from "@/lib/sky";
 import { fetchMyStats } from "@/lib/stats";
 import { formatClock, formatDay, formatTimeRange } from "@/lib/time";
+import { fetchMyEntries, fetchTournament, KIND_COLORS, KIND_LABELS } from "@/lib/tournaments";
 
-export type StickerKind = "playing" | "played" | "stats";
+export type StickerKind = "playing" | "played" | "stats" | "tournament";
 
 // "lfg-turf.expo.app" for the footer (the live site, set in .env).
 function siteHost(): string {
@@ -21,7 +23,17 @@ export type StickerData = {
   content: StickerContent;
   overlay: OverlayData; // what the transparent overlay draws (real data only)
   fileName: string;
+  crest?: CrestData; // tournament stickers: the team crest drawn on the story
 };
+
+// "Night Owls" -> "NO", "Strikers" -> "ST", "arjun_7" -> "AR"
+function initialsOf(name: string): string {
+  const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0] ?? "LF").slice(0, 2).toUpperCase();
+}
+
+const STARS = { practice: 1, friendly: 2, serious: 3 } as const;
 
 const IST_OFFSET_MS = 5.5 * 3600 * 1000;
 const istDayKey = (ms: number) => new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
@@ -66,12 +78,50 @@ function buildWeeks(played: MyGame[], now: number): PlayDay[][] {
 }
 
 // Builds the words on the sticker, the seed for its art and the overlay's data.
+// id: the booking (game stickers) or the tournament (tournament sticker).
 export async function loadStickerData(
   kind: StickerKind,
-  bookingId: string | undefined,
+  id: string | undefined,
   username: string | null | undefined
 ): Promise<StickerData> {
   const now = Date.now();
+  const bookingId = id;
+
+  if (kind === "tournament") {
+    const [t, entries] = await Promise.all([id ? fetchTournament(id) : null, fetchMyEntries()]);
+    const entry = id ? entries.get(id) : undefined;
+    if (!t || !entry) throw new Error("You're not registered for this tournament.");
+    const team = entry.team_name;
+    const over = new Date(t.ends_at).getTime() <= now;
+    const crest: CrestData = {
+      seed: entry.id, // every entry gets its own crest
+      color: KIND_COLORS[t.kind],
+      initials: initialsOf(team ?? username ?? "LFG"),
+      stars: STARS[t.kind],
+      ribbon: (team ?? `@${username ?? "player"}`).toUpperCase().slice(0, 24),
+    };
+    return {
+      seed: `tournament:${entry.id}`,
+      fileName: `lfg-${(team ?? username ?? "entry").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-crest`,
+      crest,
+      content: {
+        kicker: over ? (team ? "WE COMPETED" : "I COMPETED") : team ? "WE'RE IN" : "I'M IN",
+        title: t.title,
+        lines: [team ? `Team ${team}` : `@${username ?? "player"}`, `${formatDay(t.starts_at)} · ${t.turf.name}`],
+        stats: [
+          { value: String(entry.players), label: entry.players === 1 ? "player" : "players" },
+          { value: String(t.total_spots), label: t.unit === "team" ? "teams" : "entries" },
+          { value: "★".repeat(STARS[t.kind]), label: KIND_LABELS[t.kind] },
+        ],
+        footer: `${over ? "Played" : "Registered"} on LFG · ${siteHost()}`,
+      },
+      overlay: {
+        type: "tournament",
+        crest,
+        facts: `${formatDay(t.starts_at)} · ${t.turf.name} · ${SPORT_LABELS[t.sport]}`,
+      },
+    };
+  }
 
   if (kind === "stats") {
     const [stats, games] = await Promise.all([fetchMyStats(), fetchMyGames()]);

@@ -2,7 +2,16 @@ import { distanceKm } from "@/lib/distance";
 import { getUserLocation } from "@/lib/location";
 import { supabase } from "@/lib/supabase";
 
-export type Sport = "cricket" | "football";
+export type Sport =
+  | "cricket"
+  | "football"
+  | "badminton"
+  | "tennis"
+  | "pickleball"
+  | "basketball"
+  | "volleyball"
+  | "hockey"
+  | "kabaddi";
 
 // Only the columns the list needs. (Players aren't allowed to read
 // licence or GSTIN columns at all, so we never use select("*") on turfs.)

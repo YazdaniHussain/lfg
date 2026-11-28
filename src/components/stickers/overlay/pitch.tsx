@@ -1,4 +1,4 @@
-import { Circle, G, Line, Rect } from "react-native-svg";
+import { Circle, G, Line, Path, Rect } from "react-native-svg";
 
 import { seededRandom } from "@/lib/sticker-art";
 import type { Sport } from "@/lib/turfs";
@@ -15,8 +15,8 @@ type Props = {
 
 const LIME = "#C6FF00";
 
-// The actual turf seen from above: its real length x width, football or
-// cricket markings, and one dot per player. Filled = playing, hollow = an open
+// The actual turf seen from above: its real length x width, the markings of
+// its sport, and one dot per player. Filled = playing, hollow = an open
 // spot, and the glowing one is you.
 export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box }: Props) {
   // Fit the real proportions inside the box.
@@ -56,7 +56,9 @@ export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box }: 
       {/* Field */}
       <Rect x={x0} y={y0} width={w} height={h} rx={14} fill={LIME} fillOpacity={0.08} stroke={LIME} strokeWidth={6} />
 
-      {sport === "football" ? (
+      {sport !== "football" && sport !== "cricket" ? (
+        <OtherMarkings sport={sport} x0={x0} y0={y0} w={w} h={h} m={m} cx={cx} cy={cy} />
+      ) : sport === "football" ? (
         <G stroke={LIME} strokeWidth={4} strokeOpacity={0.85} fill="none">
           <Line x1={cx} y1={y0} x2={cx} y2={y0 + h} />
           <Circle cx={cx} cy={cy} r={Math.min(9.15 * m, h * 0.22)} />
@@ -102,6 +104,78 @@ export function Pitch({ sport, lengthM, widthM, players, capacity, seed, box }: 
         }
         return <Circle key={i} cx={d.x} cy={d.y} r={dotR} fill="#FFFFFF" stroke="#0B0B0B" strokeWidth={3} />;
       })}
+    </G>
+  );
+}
+
+type MarkProps = { sport: Sport; x0: number; y0: number; w: number; h: number; m: number; cx: number; cy: number };
+
+// Simple, recognisable markings for the other sports (sizes in metres, kept
+// inside the drawn turf so small courts still look right).
+function OtherMarkings({ sport, x0, y0, w, h, m, cx, cy }: MarkProps) {
+  const line = { stroke: LIME, strokeWidth: 4, strokeOpacity: 0.85, fill: "none" } as const;
+  const clampX = (metres: number, share: number) => Math.min(metres * m, w * share);
+
+  // Net sports: a net across the middle, a service line on each side, and a
+  // centre line from each service line to the back.
+  if (sport === "badminton" || sport === "tennis" || sport === "pickleball" || sport === "volleyball") {
+    const service = { badminton: 1.98, tennis: 6.4, pickleball: 2.13, volleyball: 3 }[sport];
+    const sx = clampX(service, 0.3);
+    return (
+      <G {...line}>
+        <Line x1={cx - sx} y1={y0} x2={cx - sx} y2={y0 + h} />
+        <Line x1={cx + sx} y1={y0} x2={cx + sx} y2={y0 + h} />
+        {sport !== "volleyball" ? (
+          <>
+            <Line x1={x0} y1={cy} x2={cx - sx} y2={cy} />
+            <Line x1={cx + sx} y1={cy} x2={x0 + w} y2={cy} />
+          </>
+        ) : null}
+        {/* The net */}
+        <Line x1={cx} y1={y0 - 14} x2={cx} y2={y0 + h + 14} stroke="#FFFFFF" strokeWidth={7} strokeOpacity={1} strokeDasharray="10 6" />
+      </G>
+    );
+  }
+
+  if (sport === "basketball") {
+    const keyW = clampX(5.8, 0.22);
+    const keyH = Math.min(4.9 * m, h * 0.4);
+    return (
+      <G {...line}>
+        <Line x1={cx} y1={y0} x2={cx} y2={y0 + h} />
+        <Circle cx={cx} cy={cy} r={Math.min(1.8 * m, h * 0.18)} />
+        <Rect x={x0} y={cy - keyH / 2} width={keyW} height={keyH} />
+        <Rect x={x0 + w - keyW} y={cy - keyH / 2} width={keyW} height={keyH} />
+        <Circle cx={x0 + keyW} cy={cy} r={keyH / 2} />
+        <Circle cx={x0 + w - keyW} cy={cy} r={keyH / 2} />
+      </G>
+    );
+  }
+
+  if (sport === "kabaddi") {
+    const baulk = clampX(3.75, 0.3);
+    const bonus = clampX(4.75, 0.4);
+    return (
+      <G {...line}>
+        <Line x1={cx} y1={y0} x2={cx} y2={y0 + h} strokeWidth={6} />
+        <Line x1={cx - baulk} y1={y0} x2={cx - baulk} y2={y0 + h} />
+        <Line x1={cx + baulk} y1={y0} x2={cx + baulk} y2={y0 + h} />
+        <Line x1={cx - bonus} y1={y0} x2={cx - bonus} y2={y0 + h} strokeDasharray="12 10" />
+        <Line x1={cx + bonus} y1={y0} x2={cx + bonus} y2={y0 + h} strokeDasharray="12 10" />
+      </G>
+    );
+  }
+
+  // Hockey: halfway line, centre spot and a shooting "D" at each end.
+  const dR = Math.min(14.63 * m, h * 0.45, w * 0.2);
+  return (
+    <G {...line}>
+      <Line x1={cx} y1={y0} x2={cx} y2={y0 + h} />
+      <Circle cx={cx} cy={cy} r={6} fill={LIME} />
+      <Path d={`M ${x0} ${cy - dR} A ${dR} ${dR} 0 0 1 ${x0} ${cy + dR}`} />
+      <Path d={`M ${x0 + w} ${cy - dR} A ${dR} ${dR} 0 0 0 ${x0 + w} ${cy + dR}`} />
+      <Rect x={x0 - 14} y={cy - h * 0.06} width={14} height={h * 0.12} strokeWidth={5} />
+      <Rect x={x0 + w} y={cy - h * 0.06} width={14} height={h * 0.12} strokeWidth={5} />
     </G>
   );
 }
