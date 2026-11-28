@@ -12,6 +12,7 @@ export type MyGame = {
   role: "host" | "joiner";
   status: "confirmed" | "cancelled";
   payment_status: "paid" | "refunded";
+  cancel_fee: number; // kept by the turf when cancelled late (025); refund = amount - cancel_fee
   slot: {
     id: string;
     starts_at: string;
@@ -37,7 +38,7 @@ export type MyGame = {
 };
 
 const GAME_COLUMNS =
-  "id, user_id, code, spots, amount, role, status, payment_status, " +
+  "id, user_id, code, spots, amount, role, status, payment_status, cancel_fee, " +
   "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, sports, length_m, width_m, max_players, price_per_person, price_per_hour))";
 
 // Bookings are private: the database returns your own, plus ones you joined

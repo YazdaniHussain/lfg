@@ -11,6 +11,7 @@ export type MenuItem = {
   label: string; // "Delete review"
   icon: IconName;
   confirm: string; // asked before doing it: "Delete your review?"
+  confirmLabel?: string; // the red button's word (default "Delete"), e.g. "Withdraw"
   onPress: () => Promise<void>;
 };
 
@@ -84,7 +85,7 @@ export function MoreMenu({ items, color = colors.textMuted }: { items: MenuItem[
                         onPress={() => run(asking)}
                         disabled={busy}
                       >
-                        <Text style={styles.deleteText}>{busy ? "..." : "Delete"}</Text>
+                        <Text style={styles.deleteText}>{busy ? "..." : (asking.confirmLabel ?? "Delete")}</Text>
                       </Pressable>
                     </View>
                     {error ? <Text style={styles.error}>{error}</Text> : null}

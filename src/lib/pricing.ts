@@ -32,6 +32,28 @@ export function confirmDeadline(startsAt: string): string {
   return new Date(new Date(startsAt).getTime() - MIN_PLAYERS_CUTOFF_MS).toISOString();
 }
 
+// ---------- Cancellation fees (same as 025_cancellation_fees.sql) ----------
+
+// Bookings: free until 6 hours before the game; after that 15% stays with the turf.
+export const LATE_CANCEL_WINDOW_MS = 6 * 60 * 60 * 1000;
+export const LATE_CANCEL_PERCENT = 15;
+// Tournament withdrawal: 20% stays with the organiser, whenever you withdraw.
+export const WITHDRAW_FEE_PERCENT = 20;
+
+// amount x percent / 100, rounded to whole rupees. Whole-number maths first
+// (150 x 15 = 2250, / 100 = 22.5 -> 23), because 150 x 0.15 in JavaScript is
+// 22.4999..., which could round differently from the database.
+const percentOf = (amount: number, percent: number) => Math.round((amount * percent) / 100);
+
+// The fee if you cancel this booking now (same as booking_cancel_fee in the database).
+export function bookingCancelFee(amount: number, startsAt: string, now = Date.now()): number {
+  return new Date(startsAt).getTime() - now < LATE_CANCEL_WINDOW_MS ? percentOf(amount, LATE_CANCEL_PERCENT) : 0;
+}
+
+export function withdrawFee(amount: number): number {
+  return percentOf(amount, WITHDRAW_FEE_PERCENT);
+}
+
 // Indian digit grouping: 1260 -> "₹1,260", 125000 -> "₹1,25,000".
 export function formatRupees(amount: number): string {
   const digits = String(Math.round(amount));

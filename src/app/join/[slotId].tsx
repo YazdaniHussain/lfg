@@ -228,6 +228,9 @@ function JoinGame({ slotId }: { slotId: string }) {
           title={total > 0 ? `Pay ${formatRupees(total)} & join` : "Join for free"}
           onPress={handlePay}
         />
+        {total > 0 ? (
+          <Text style={styles.policy}>Free cancellation until 6 hours before the game. After that, a 15% fee.</Text>
+        ) : null}
         <ShareWhatsAppButton text={shareText(spotsLeft)} label="Share this game" />
       </Appear>
     </ScrollView>
@@ -281,6 +284,11 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.xl,
     fontWeight: "800",
+  },
+  policy: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    textAlign: "center",
   },
   errorBox: {
     backgroundColor: colors.dangerSurface,

@@ -8,14 +8,28 @@ import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { HaveACode } from "@/components/games/have-a-code";
 import { GameCard } from "@/components/games/game-card";
+import { TournamentGameCard } from "@/components/games/tournament-game-card";
 import { colors, fontSize, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchMyGames, groupOf, isPayer, type GameGroup, type MyGame } from "@/lib/games";
 import { fetchMyReviews, type MyReview } from "@/lib/reviews";
+import { fetchMyTournamentEntries, type MyTournamentEntry } from "@/lib/tournaments";
+
+// One row in My games: a booked game, or a tournament you registered for.
+type Item =
+  | { kind: "game"; id: string; startsAt: string; game: MyGame }
+  | { kind: "tournament"; id: string; startsAt: string; entry: MyTournamentEntry };
+
+// Tournament entries: cancelled (by the organiser), past (it ended) or upcoming.
+function entryGroup(e: MyTournamentEntry, now: number): GameGroup {
+  if (e.status === "cancelled" || !e.tournament || e.tournament.status === "cancelled") return "cancelled";
+  return new Date(e.tournament.ends_at).getTime() < now ? "past" : "upcoming";
+}
 
 export default function MyGamesScreen() {
   const { session } = useAuth();
   const [games, setGames] = useState<MyGame[]>([]);
+  const [entries, setEntries] = useState<MyTournamentEntry[]>([]); // tournaments you registered for
   const [reviews, setReviews] = useState<Map<string, MyReview>>(new Map()); // booking id -> your review
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,10 +40,11 @@ export default function MyGamesScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!session) return;
-      Promise.all([fetchMyGames(), fetchMyReviews()])
-        .then(([rows, mine]) => {
+      Promise.all([fetchMyGames(), fetchMyReviews(), fetchMyTournamentEntries()])
+        .then(([rows, mine, myEntries]) => {
           setGames(rows);
           setReviews(mine);
+          setEntries(myEntries);
           setLoadedAt(Date.now());
           setError(null);
         })
@@ -51,11 +66,16 @@ export default function MyGamesScreen() {
     );
   }
 
-  const grouped = { upcoming: [] as MyGame[], past: [] as MyGame[], cancelled: [] as MyGame[] };
-  for (const g of games) grouped[groupOf(g, loadedAt)].push(g);
+  // Games (bookings) and tournaments in one list, each in its group.
+  const grouped = { upcoming: [] as Item[], past: [] as Item[], cancelled: [] as Item[] };
+  for (const g of games) {
+    grouped[groupOf(g, loadedAt)].push({ kind: "game", id: g.id, startsAt: g.slot?.starts_at ?? "", game: g });
+  }
+  for (const e of entries) {
+    grouped[entryGroup(e, loadedAt)].push({ kind: "tournament", id: e.id, startsAt: e.tournament?.starts_at ?? "", entry: e });
+  }
   // Upcoming: soonest first. Past and cancelled: most recent first.
-  const byStart = (a: MyGame, b: MyGame) =>
-    new Date(a.slot?.starts_at ?? 0).getTime() - new Date(b.slot?.starts_at ?? 0).getTime();
+  const byStart = (a: Item, b: Item) => new Date(a.startsAt || 0).getTime() - new Date(b.startsAt || 0).getTime();
   grouped.upcoming.sort(byStart);
   grouped.past.sort((a, b) => byStart(b, a));
   grouped.cancelled.sort((a, b) => byStart(b, a));
@@ -97,12 +117,16 @@ export default function MyGamesScreen() {
           }
           renderItem={({ item, index }) => (
             <Appear index={index}>
-              <GameCard
-                game={item}
-                group={tab}
-                mine={isPayer(item, session.user.id)}
-                ratedStars={reviews.get(item.id)?.stars ?? null}
-              />
+              {item.kind === "tournament" ? (
+                <TournamentGameCard entry={item.entry} group={tab} />
+              ) : (
+                <GameCard
+                  game={item.game}
+                  group={tab}
+                  mine={isPayer(item.game, session.user.id)}
+                  ratedStars={reviews.get(item.game.id)?.stars ?? null}
+                />
+              )}
             </Appear>
           )}
         />

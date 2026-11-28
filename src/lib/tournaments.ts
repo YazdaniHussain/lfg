@@ -3,7 +3,7 @@
 // (021_tournaments.sql); the app never writes the tables directly.
 
 import { randomUUID } from "expo-crypto";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import { readFileBytes } from "@/lib/read-file";
 import { supabase } from "@/lib/supabase";
@@ -97,6 +97,22 @@ export async function fetchMyEntries(): Promise<Map<string, TournamentEntry>> {
   return new Map(((data ?? []) as TournamentEntry[]).map((e) => [e.tournament_id, e]));
 }
 
+export type MyTournamentEntry = TournamentEntry & {
+  created_at: string;
+  cancel_fee: number; // kept by the organiser if you withdrew (025)
+  tournament: Tournament | null;
+};
+
+// All your entries (also cancelled ones) with their tournament, for My games.
+export async function fetchMyTournamentEntries(): Promise<MyTournamentEntry[]> {
+  const { data, error } = await supabase
+    .from("tournament_entries")
+    .select(`id, tournament_id, team_name, players, amount, status, created_at, cancel_fee, tournament:tournaments(${COLUMNS})`)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as MyTournamentEntry[];
+}
+
 export async function registerTournament(id: string, teamName: string | null, players: number): Promise<TournamentEntry> {
   const { data, error } = await supabase.rpc("register_tournament", {
     p_tournament_id: id,
@@ -105,6 +121,17 @@ export async function registerTournament(id: string, teamName: string | null, pl
   });
   if (error) throw new Error(error.message);
   return data as TournamentEntry;
+}
+
+// Players can withdraw (full refund) until this long before the start
+// (same rule as withdraw_tournament in 024).
+export const WITHDRAW_CUTOFF_MS = 24 * 60 * 60 * 1000;
+
+// Gives your spot back and refunds you. Returns the amount refunded.
+export async function withdrawTournament(id: string): Promise<number> {
+  const { data, error } = await supabase.rpc("withdraw_tournament", { p_tournament_id: id });
+  if (error) throw new Error(error.message);
+  return data as number;
 }
 
 // ---------- Owner ----------
@@ -200,11 +227,15 @@ export function useLiveTournaments(
   useEffect(() => {
     onChangeRef.current = onChange;
   });
+  // Each screen gets its OWN channel. Same name twice (e.g. the Home strip and
+  // the Tournaments tab, both open) would hand back the first, already-subscribed
+  // channel, and adding a listener to it throws.
+  const instance = useId();
 
   useEffect(() => {
     if (filter === undefined) return; // not ready yet
     const channel = supabase
-      .channel(`tournaments:${filter ?? "all"}`)
+      .channel(`tournaments:${filter ?? "all"}:${instance}`)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "tournaments", ...(filter ? { filter } : {}) },
@@ -214,5 +245,5 @@ export function useLiveTournaments(
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [filter]);
+  }, [filter, instance]);
 }

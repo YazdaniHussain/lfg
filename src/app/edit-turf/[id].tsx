@@ -3,10 +3,11 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { TextField } from "@/components/form/text-field";
 import { FairPriceBox } from "@/components/list-turf/fair-price-box";
@@ -111,8 +112,7 @@ export default function EditTurfScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <FormScreen contentStyle={styles.content}>
         <Appear index={0} style={styles.section}>
           <Text style={styles.heading}>Prices</Text>
           <TextField
@@ -195,8 +195,7 @@ export default function EditTurfScreen() {
         <Appear index={2}>
           <PrimaryButton title="Save changes" onPress={save} loading={saving} />
         </Appear>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScreen>
   );
 }
 

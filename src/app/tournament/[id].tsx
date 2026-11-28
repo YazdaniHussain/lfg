@@ -1,22 +1,24 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { SuccessBurst } from "@/components/booking/success-burst";
+import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { TextField } from "@/components/form/text-field";
+import { MoreMenu } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
 import { FillBar, KindBadge, Poster } from "@/components/tournaments/tournament-card";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { openDirections } from "@/lib/navigation";
-import { formatRupees } from "@/lib/pricing";
+import { formatRupees, withdrawFee } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 import {
   cancelTournament,
@@ -27,6 +29,8 @@ import {
   registerTournament,
   spotsLeft,
   useLiveTournaments,
+  WITHDRAW_CUTOFF_MS,
+  withdrawTournament,
   type Registration,
   type Tournament,
   type TournamentEntry,
@@ -88,6 +92,18 @@ export default function TournamentScreen() {
   const cancelled = t.status === "cancelled";
   const canRegister = isPlayer && !entry && !cancelled && !started && left > 0;
   const teamPlayers = players ?? t.players_per_team;
+  // Same 24-hour rule as withdraw_tournament in the database.
+  const canWithdraw =
+    !!entry && !cancelled && new Date(t.starts_at).getTime() - new Date().getTime() >= WITHDRAW_CUTOFF_MS;
+
+  // Called by the ⋯ menu after you confirm. The database refunds and frees the spot.
+  async function withdraw() {
+    if (!t) return;
+    await withdrawTournament(t.id);
+    setEntry(null);
+    setPhase("form");
+    setT({ ...t, spots_taken: Math.max(0, t.spots_taken - 1), status: "open" });
+  }
 
   async function register() {
     if (!t) return;
@@ -133,7 +149,7 @@ export default function TournamentScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <FormScreen contentStyle={styles.content}>
       <Stack.Screen options={{ title: t.title }} />
 
       <Appear index={0} style={styles.posterBox}>
@@ -208,6 +224,22 @@ export default function TournamentScreen() {
       {/* Registered: your entry, like a ticket. */}
       {entry ? (
         <Animated.View entering={FadeInDown.duration(350).easing(Easing.out(Easing.cubic))} style={styles.ticket}>
+          {/* ⋯ at the top right: withdraw (until 24 hours before the start). */}
+          {canWithdraw ? (
+            <View style={styles.ticketMenu}>
+              <MoreMenu
+                items={[
+                  {
+                    label: "Withdraw & refund",
+                    icon: "account-remove-outline",
+                    confirm: `Withdraw ${entry.team_name ? `Team ${entry.team_name}` : "your entry"}?${entry.amount > 0 ? ` You get ${formatRupees(entry.amount - withdrawFee(entry.amount))} back (${formatRupees(withdrawFee(entry.amount))} cancellation fee, 20%).` : ""} Your spot opens up for others.`,
+                    confirmLabel: "Withdraw",
+                    onPress: withdraw,
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
           {phase === "done" ? <SuccessBurst /> : null}
           <Text style={styles.ticketKicker}>YOU&apos;RE IN</Text>
           <Text style={styles.ticketTitle}>{entry.team_name ? `Team ${entry.team_name}` : "Solo entry"}</Text>
@@ -224,6 +256,9 @@ export default function TournamentScreen() {
             <MaterialCommunityIcons name="shield-star-outline" size={20} color={colors.onAccent} />
             <Text style={styles.crestText}>{entry.team_name ? "Get your team crest" : "Get your entry crest"}</Text>
           </PressableScale>
+          {!canWithdraw && !started && !cancelled ? (
+            <Text style={styles.muted}>Withdrawals closed (24 hours before the start).</Text>
+          ) : null}
         </Animated.View>
       ) : null}
 
@@ -256,6 +291,11 @@ export default function TournamentScreen() {
             title={t.entry_fee === 0 ? "Register for free" : `Pay ${formatRupees(t.entry_fee)} & register`}
             onPress={register}
           />
+          {t.entry_fee > 0 ? (
+            <Text style={styles.muted}>
+              You can withdraw until 24 hours before the start; 20% of the entry fee is kept as a cancellation fee.
+            </Text>
+          ) : null}
         </Appear>
       ) : !entry && !isOrganiser && !cancelled ? (
         <Appear index={5}>
@@ -336,7 +376,7 @@ export default function TournamentScreen() {
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
-    </ScrollView>
+    </FormScreen>
   );
 }
 
@@ -525,6 +565,12 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderRadius: radius.lg,
     padding: spacing.lg,
+  },
+  ticketMenu: {
+    position: "absolute",
+    top: spacing.sm,
+    right: spacing.md,
+    zIndex: 1,
   },
   ticketKicker: {
     color: colors.accent,

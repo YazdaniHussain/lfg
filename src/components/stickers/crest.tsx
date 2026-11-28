@@ -21,12 +21,30 @@ type Props = CrestData & {
 const SECONDS = ["#0B0B0B", "#1E3A8A", "#7C4DFF", "#FF8A3D", "#00A88F", "#E11D48", "#3B2A1A"];
 
 // Shapes and patterns are drawn in a 400 x 480 box, then scaled into place.
+// 9 shapes x 10 patterns x 7 second colours (+ 2-4 bands for stripes/hoops).
 const SHAPES = [
-  "M0 0 H400 V250 C400 380 260 450 200 480 C140 450 0 380 0 250 Z", // shield
+  "M0 0 H400 V250 C400 380 260 450 200 480 C140 450 0 380 0 250 Z", // classic shield
   "M0 240 A200 200 0 1 0 400 240 A200 200 0 1 0 0 240 Z", // round badge
-  "M40 0 H360 L400 60 V260 C400 380 280 450 200 480 C120 450 0 380 0 260 V60 Z", // pointed shield
+  "M40 0 H360 L400 60 V260 C400 380 280 450 200 480 C120 450 0 380 0 260 V60 Z", // cut-corner shield
+  "M200 0 L400 120 L400 360 L200 480 L0 360 L0 120 Z", // hexagon
+  "M120 0 H280 L400 120 V360 L280 480 H120 L0 360 V120 Z", // octagon
+  "M200 0 L400 240 L200 480 L0 240 Z", // diamond
+  "M0 0 H400 V370 L200 480 L0 370 Z", // pennant
+  "M60 0 H340 A60 60 0 0 1 400 60 V420 A60 60 0 0 1 340 480 H60 A60 60 0 0 1 0 420 V60 A60 60 0 0 1 60 0 Z", // rounded square
+  "M0 70 C130 0 270 0 400 70 V260 C400 380 260 450 200 480 C140 450 0 380 0 260 Z", // arched shield
 ];
-const PATTERNS = ["stripes", "hoops", "chevron", "quarters", "sash"] as const;
+const PATTERNS = [
+  "stripes",
+  "hoops",
+  "chevron",
+  "quarters",
+  "sash",
+  "cross",
+  "halves",
+  "checkers",
+  "saltire",
+  "diamond",
+] as const;
 
 // A team crest generated for one tournament entry, like a club badge.
 export function Crest({ seed, color, initials, stars, ribbon, cx, top, size }: Props) {
@@ -61,24 +79,7 @@ export function Crest({ seed, color, initials, stars, ribbon, cx, top, size }: P
       {/* The field (type colour) with the pattern (second colour), clipped to the shape. */}
       <G clipPath={`url(#${clipId})`}>
         <Rect x={x0} y={top} width={size} height={480 * s} fill={color} />
-        {pattern === "stripes"
-          ? bandStarts(bands, 400).map((u) => (
-              <Rect key={u} x={x0 + u * s} y={top} width={(400 / (bands * 2 + 1)) * s} height={480 * s} fill={second} />
-            ))
-          : pattern === "hoops"
-            ? bandStarts(bands, 480).map((u) => (
-                <Rect key={u} x={x0} y={top + u * s} width={size} height={(480 / (bands * 2 + 1)) * s} fill={second} />
-              ))
-            : pattern === "chevron"
-              ? <Polygon points={pts([[0, 150], [200, 310], [400, 150], [400, 240], [200, 400], [0, 240]])} fill={second} />
-              : pattern === "quarters"
-                ? (
-                  <>
-                    <Rect x={x0} y={top} width={200 * s} height={240 * s} fill={second} />
-                    <Rect x={x0 + 200 * s} y={top + 240 * s} width={200 * s} height={240 * s} fill={second} />
-                  </>
-                )
-                : <Polygon points={pts([[0, 0], [100, 0], [400, 380], [400, 480], [300, 480], [0, 100]])} fill={second} />}
+        <Pattern pattern={pattern} bands={bands} second={second} x0={x0} top={top} s={s} pts={pts} />
       </G>
 
       {/* Outline: thick white, thin dark inside. */}
@@ -101,6 +102,68 @@ export function Crest({ seed, color, initials, stars, ribbon, cx, top, size }: P
       </ShadowText>
     </G>
   );
+}
+
+type PatternProps = {
+  pattern: (typeof PATTERNS)[number];
+  bands: number;
+  second: string;
+  x0: number;
+  top: number;
+  s: number;
+  pts: (list: [number, number][]) => string;
+};
+
+// The design inside the crest, in the second colour (drawn in the 400 x 480 box).
+function Pattern({ pattern, bands, second, x0, top, s, pts }: PatternProps) {
+  const rect = (key: string, u: number, v: number, w: number, h: number) => (
+    <Rect key={key} x={x0 + u * s} y={top + v * s} width={w * s} height={h * s} fill={second} />
+  );
+  switch (pattern) {
+    case "stripes": // vertical bands
+      return <>{bandStarts(bands, 400).map((u) => rect(`s${u}`, u, 0, 400 / (bands * 2 + 1), 480))}</>;
+    case "hoops": // horizontal bands
+      return <>{bandStarts(bands, 480).map((v) => rect(`h${v}`, 0, v, 400, 480 / (bands * 2 + 1)))}</>;
+    case "chevron": // a V across the middle
+      return <Polygon points={pts([[0, 150], [200, 310], [400, 150], [400, 240], [200, 400], [0, 240]])} fill={second} />;
+    case "quarters": // two opposite corners
+      return (
+        <>
+          {rect("q1", 0, 0, 200, 240)}
+          {rect("q2", 200, 240, 200, 240)}
+        </>
+      );
+    case "sash": // one diagonal band
+      return <Polygon points={pts([[0, 0], [100, 0], [400, 380], [400, 480], [300, 480], [0, 100]])} fill={second} />;
+    case "cross": // a plus through the centre
+      return (
+        <>
+          {rect("c1", 160, 0, 80, 480)}
+          {rect("c2", 0, 200, 400, 80)}
+        </>
+      );
+    case "halves": // left half
+      return rect("half", 0, 0, 200, 480);
+    case "checkers": // a 4 x 5 board
+      return (
+        <>
+          {Array.from({ length: 20 }, (_, i) => {
+            const col = i % 4;
+            const row = Math.floor(i / 4);
+            return (col + row) % 2 === 0 ? rect(`k${i}`, col * 100, row * 96, 100, 96) : null;
+          })}
+        </>
+      );
+    case "saltire": // an X
+      return (
+        <>
+          <Polygon points={pts([[0, 0], [70, 0], [400, 410], [400, 480], [330, 480], [0, 70]])} fill={second} />
+          <Polygon points={pts([[400, 0], [400, 70], [70, 480], [0, 480], [0, 410], [330, 0]])} fill={second} />
+        </>
+      );
+    case "diamond": // a diamond in the middle
+      return <Polygon points={pts([[200, 40], [370, 240], [200, 440], [30, 240]])} fill={second} />;
+  }
 }
 
 // Moves and scales a path written in the 400 x 480 box. Our shapes only use

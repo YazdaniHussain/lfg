@@ -3,11 +3,12 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, ZoomIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { SuccessBurst } from "@/components/booking/success-burst";
+import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { TextField } from "@/components/form/text-field";
 import { PressableScale } from "@/components/pressable-scale";
@@ -140,8 +141,7 @@ function Review({ bookingId }: { bookingId: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <FormScreen contentStyle={styles.content}>
         <Appear index={0} style={styles.head}>
           <Text style={styles.kicker}>HOW WAS IT?</Text>
           <Text style={styles.title}>{turf.name}</Text>
@@ -209,8 +209,7 @@ function Review({ bookingId }: { bookingId: string }) {
             disabled={stars === 0}
           />
         </Appear>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScreen>
   );
 }
 

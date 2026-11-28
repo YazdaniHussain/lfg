@@ -30,7 +30,7 @@ import {
 } from "@/lib/games";
 import { directionsUrl, openDirections } from "@/lib/navigation";
 import { setSlotLock } from "@/lib/booking";
-import { formatRupees, playersNeeded } from "@/lib/pricing";
+import { bookingCancelFee, formatRupees, playersNeeded } from "@/lib/pricing";
 import { deleteReview, fetchMyReview, removeReviewComment, removeReviewPhoto, type MyReview } from "@/lib/reviews";
 import { mediaUrl } from "@/lib/turfs";
 import { claimLink } from "@/lib/share";
@@ -89,6 +89,10 @@ export default function PassScreen() {
       ? `Whole turf · ${slot.visibility === "open" ? "Open to others" : "Private"}`
       : `${game.spots} ${game.spots === 1 ? "spot" : "spots"}`;
   const amountText = game.amount === 0 ? "Free" : formatRupees(game.amount);
+  // Cancelling now: free until 6 hours before, then 15% stays with the turf (025).
+  const fee = bookingCancelFee(game.amount, slot.starts_at);
+  const backText = fee > 0 ? `${formatRupees(game.amount - fee)} (${formatRupees(fee)} late-cancellation fee)` : amountText;
+  const refundedText = formatRupees(game.amount - (game.cancel_fee ?? 0));
 
   // The text that goes into WhatsApp; the user picks the chat and taps send.
   const passText = [
@@ -218,7 +222,7 @@ export default function PassScreen() {
 
           <Row label="Booking" value={what} />
           <Row label="Players" value={String(game.spots)} />
-          {payer ? <Row label={cancelled ? "Refunded" : "Paid"} value={amountText} /> : null}
+          {payer ? <Row label={cancelled ? "Refunded" : "Paid"} value={cancelled ? refundedText : amountText} /> : null}
           <Row label="Status" value={cancelled ? "Cancelled" : group === "past" ? "Played" : "Confirmed"} />
 
           {cancelled ? <CancelledStamp animate={justCancelled} /> : null}
@@ -362,8 +366,8 @@ export default function PassScreen() {
               <Text style={styles.confirmTitle}>Cancel this booking?</Text>
               <Text style={styles.muted}>
                 {slot.mode === "group" && game.role === "host"
-                  ? `This cancels the whole game for everyone. You get ${amountText} back.`
-                  : `You get ${amountText} back and your spots are freed.`}
+                  ? `This cancels the whole game for everyone (they get full refunds). You get ${backText} back.`
+                  : `You get ${backText} back and your spots are freed.`}
               </Text>
               <View style={styles.confirmButtons}>
                 <View style={styles.flex1}>
@@ -380,6 +384,11 @@ export default function PassScreen() {
                 <MaterialCommunityIcons name="close-circle-outline" size={18} color={colors.danger} />
                 <Text style={styles.cancelText}>Cancel booking</Text>
               </PressableScale>
+              <Text style={styles.note}>
+                {fee > 0
+                  ? `Under 6 hours to go: cancelling now keeps a ${formatRupees(fee)} fee (15%).`
+                  : "Free cancellation until 6 hours before the game. After that, a 15% fee."}
+              </Text>
             </Appear>
           )
         ) : (

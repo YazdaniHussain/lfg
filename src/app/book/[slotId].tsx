@@ -310,6 +310,7 @@ function BookSlot({ slotId }: { slotId: string }) {
       {mode ? (
         <Appear index={2}>
           <PrimaryButton title={`Pay ${formatRupees(total)} & book`} onPress={handlePay} />
+          <Text style={styles.policy}>Free cancellation until 6 hours before the game. After that, a 15% fee.</Text>
         </Appear>
       ) : null}
     </ScrollView>
@@ -361,6 +362,12 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.xl,
     fontWeight: "800",
+  },
+  policy: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    textAlign: "center",
+    marginTop: spacing.sm,
   },
   soonNote: {
     color: colors.accent,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import type { Slot } from "@/lib/slots";
 import { supabase } from "@/lib/supabase";
@@ -16,13 +16,16 @@ export function useLiveSlots(filter: string | null, onChange: (slot: Slot) => vo
   useEffect(() => {
     onChangeRef.current = onChange;
   });
+  // A unique channel per screen: two screens listening to the same filter
+  // (e.g. the same turf opened twice) must not share one channel.
+  const instance = useId();
 
   useEffect(() => {
     if (!filter) return;
 
     // A channel is one open connection "topic". The name only has to be unique.
     const channel = supabase
-      .channel(`slots:${filter}`)
+      .channel(`slots:${filter}:${instance}`)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "slots", filter },
@@ -35,5 +38,5 @@ export function useLiveSlots(filter: string | null, onChange: (slot: Slot) => vo
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [filter]);
+  }, [filter, instance]);
 }

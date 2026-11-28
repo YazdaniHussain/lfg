@@ -3,19 +3,20 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { DateChips } from "@/components/date-chips";
+import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { TextField } from "@/components/form/text-field";
 import { HourStepper } from "@/components/list-turf/hour-stepper";
 import { PressableScale } from "@/components/pressable-scale";
 import { SportChips } from "@/components/sport-chips";
-import { SPORT_LABELS } from "@/constants/sports";
+import { SPORTS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchTurfEditable } from "@/lib/owner";
@@ -124,8 +125,7 @@ export default function CreateTournamentScreen() {
   const fee = Number(entryFee || "0");
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <FormScreen contentStyle={styles.content}>
         <Appear index={0} style={styles.section}>
           <Text style={styles.kicker}>NEW TOURNAMENT AT {turf.name.toUpperCase()}</Text>
           <TextField label="Title" value={title} onChangeText={setTitle} maxLength={60} placeholder="e.g. Friday Night 7s" />
@@ -140,16 +140,14 @@ export default function CreateTournamentScreen() {
             onChange={setKind}
           />
           <View style={[styles.kindStripe, { backgroundColor: KIND_COLORS[kind] }]} />
-          {turf.sports.length > 1 ? (
-            <SportChips
-              label="Sport"
-              options={turf.sports}
-              selected={[sport]}
-              onPress={(s) => s !== "all" && setSport(s)}
-            />
-          ) : (
-            <Text style={styles.muted}>Sport: {SPORT_LABELS[sport]}</Text>
-          )}
+          {/* Any sport: a cricket turf can host a badminton or pickleball tournament.
+              The turf's own sports come first. */}
+          <SportChips
+            label="Sport"
+            options={[...turf.sports, ...SPORTS.filter((s) => !turf.sports.includes(s))]}
+            selected={[sport]}
+            onPress={(s) => s !== "all" && setSport(s)}
+          />
         </Appear>
 
         <Appear index={1} style={styles.section}>
@@ -244,8 +242,7 @@ export default function CreateTournamentScreen() {
         <Appear index={4}>
           <PrimaryButton title="Create tournament" onPress={create} loading={saving} />
         </Appear>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScreen>
   );
 }
 

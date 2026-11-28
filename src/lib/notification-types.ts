@@ -23,6 +23,8 @@ export const NOTIFICATION_ICONS: Record<string, string> = {
   tournament_registered: "ticket-confirmation-outline", // you're in
   tournament_registration: "account-plus-outline", // owner: someone registered
   tournament_cancelled: "trophy-broken", // refunded
+  tournament_withdrawn: "account-remove-outline", // you withdrew
+  tournament_withdrawal: "account-remove-outline", // owner: a team withdrew
 };
 
 // "now", "5m ago", "3h ago", "2d ago", then "28 Nov"

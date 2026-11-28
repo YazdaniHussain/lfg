@@ -46,7 +46,7 @@ export function GameCard({ game, group, mine, ratedStars }: Props) {
         <Text style={styles.meta}>
           {game.code} · {game.spots} {game.spots === 1 ? "player" : "players"}
           {mine
-            ? ` · ${game.status === "cancelled" ? `${formatRupees(game.amount)} refunded` : game.amount === 0 ? "Free" : formatRupees(game.amount)}`
+            ? ` · ${game.status === "cancelled" ? `${formatRupees(game.amount - (game.cancel_fee ?? 0))} refunded` : game.amount === 0 ? "Free" : formatRupees(game.amount)}`
             : ""}
         </Text>
         {/* A friend paid; you added yourself with the code. */}
