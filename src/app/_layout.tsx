@@ -1,12 +1,14 @@
-import { Stack, type Href } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
 
 import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { AppIconProvider } from "@/lib/app-icon";
+import { ChatProvider } from "@/lib/chat";
+import { readPendingCapture } from "@/lib/pending-capture";
 import { colors, isLightTheme } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { NotificationsProvider } from "@/lib/notifications";
@@ -23,7 +25,10 @@ export default function RootLayout() {
         <ZoomTransitionProvider>
           {/* The chosen app icon (☰ -> App icon): browser tab icon + Welcome screen. */}
           <AppIconProvider>
-            <RootNavigator />
+            {/* Live count of unread chats + requests (the badge on the Chats tab). */}
+            <ChatProvider>
+              <RootNavigator />
+            </ChatProvider>
           </AppIconProvider>
         </ZoomTransitionProvider>
       </NotificationsProvider>
@@ -38,7 +43,18 @@ function RootNavigator() {
   // It stays until BOTH the animation has ended AND we know if a login was
   // saved (ready), so the welcome screen never flashes for a logged-in user.
   // Then it fades away, showing the app that loaded underneath.
-  const [introEnded, setIntroEnded] = useState(false);
+  // Android closed the app while the camera was open (to free memory)? Then
+  // skip the intro and go straight back to that chat to finish the photo.
+  const [pendingCapture] = useState(() => readPendingCapture());
+  const [introEnded, setIntroEnded] = useState(() => pendingCapture !== null);
+  useEffect(() => {
+    if (!ready || !session || !pendingCapture) return;
+    const timer = setTimeout(
+      () => router.push({ pathname: "/chat/[id]", params: { id: pendingCapture.conversationId, resume: pendingCapture.kind } }),
+      300 // let the navigator finish mounting first
+    );
+    return () => clearTimeout(timer);
+  }, [ready, session, pendingCapture]);
   const onIntroEnded = useCallback(() => setIntroEnded(true), []);
   const showIntro = !(introEnded && ready);
 
@@ -91,6 +107,10 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="book/[slotId]" options={{ title: "Book" }} />
       <Stack.Screen name="join/[slotId]" options={{ title: "Join" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
+      <Stack.Screen name="chat/[id]" options={{ title: "Chat" }} />
+      <Stack.Screen name="new-chat" options={{ title: "New message", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="huddle/new" options={{ title: "Start a Huddle", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="share" options={{ title: "Share in LFG", animation: "fade_from_bottom" }} />
       <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
       <Stack.Screen name="app-icon" options={{ title: "App icon", animation: "fade_from_bottom" }} />
       <Stack.Screen name="list-turf" options={{ title: "List a turf", animation: "fade_from_bottom" }} />

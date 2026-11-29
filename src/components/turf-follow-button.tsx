@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -57,13 +56,7 @@ export function TurfFollowButton({ turfId }: { turfId: string }) {
 
   return (
     <PressableScale style={[styles.pill, following && styles.pillOn]} onPress={toggle} disabled={busy}>
-      <Animated.View key={String(following)} entering={FadeIn.duration(180)}>
-        <MaterialCommunityIcons
-          name={following ? "heart" : "heart-outline"}
-          size={16}
-          color={following ? colors.onAccent : colors.accent}
-        />
-      </Animated.View>
+      <MaterialCommunityIcons name={following ? "heart" : "heart-outline"} size={16} color={following ? colors.onAccent : colors.accent} />
       <Text style={[styles.text, following && styles.textOn]}>
         {following ? "Following" : "Follow"} · {count}
       </Text>

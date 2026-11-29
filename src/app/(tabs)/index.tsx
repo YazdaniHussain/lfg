@@ -12,6 +12,7 @@ import { limeRefresh } from "@/components/lime-refresh";
 import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
 import { SkeletonGrid } from "@/components/skeleton";
+import { HappeningNow } from "@/components/happening-now";
 import { TournamentStrip } from "@/components/tournaments/tournament-strip";
 import { TurfCard } from "@/components/turf-card";
 import { SPORT_ICONS } from "@/constants/sports";
@@ -231,7 +232,13 @@ export default function Home() {
           )}
           contentContainerStyle={styles.list}
           // The highlighted tournaments strip sits above the turf grid (hidden when there are none).
-          ListHeaderComponent={<TournamentStrip />}
+          ListHeaderComponent={
+            <>
+              {/* Live: open games with spots left + tournaments open now. */}
+              <HappeningNow />
+              <TournamentStrip />
+            </>
+          }
           refreshControl={limeRefresh(refreshing, refresh)}
           ListEmptyComponent={
             <EmptyState icon="soccer-field" title="No turfs yet" text="Turfs near you will show up here. Pull down to refresh." />

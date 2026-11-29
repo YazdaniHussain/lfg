@@ -44,7 +44,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "LFG uses your photos to add pictures of your turf and your trade licence."
+          "photosPermission": "LFG uses your photos to add pictures of your turf, your trade licence, and photos or videos you send in chats.",
+          "cameraPermission": "LFG uses the camera for Pitch Report snaps and photos you send in chats."
         }
       ],
       [
@@ -55,7 +56,15 @@
       ],
       "expo-sharing",
       "expo-asset",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-video",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LFG uses the camera for Pitch Report snaps, photo stickers and photos you send in chats.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

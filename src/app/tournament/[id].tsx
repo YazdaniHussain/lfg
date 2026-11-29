@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { ShareInLfgButton } from "@/components/chat/chat-buttons";
 import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { SuccessBurst } from "@/components/booking/success-burst";
@@ -256,6 +257,7 @@ export default function TournamentScreen() {
             <MaterialCommunityIcons name="shield-star-outline" size={20} color={colors.onAccent} />
             <Text style={styles.crestText}>{entry.team_name ? "Make your team sticker" : "Make your tournament sticker"}</Text>
           </PressableScale>
+          <ShareInLfgButton tournamentId={t.id} label={entry.team_name ? "Send to your team in LFG chat" : "Share in LFG chat"} />
           {!canWithdraw && !started && !cancelled ? (
             <Text style={styles.muted}>Withdrawals closed (24 hours before the start).</Text>
           ) : null}

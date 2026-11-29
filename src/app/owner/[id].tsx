@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { MessageButton } from "@/components/chat/chat-buttons";
 import { Avatar } from "@/components/avatar";
 import { PressableScale } from "@/components/pressable-scale";
 import { Stars } from "@/components/stars";
@@ -57,6 +58,7 @@ export default function OwnerProfileScreen() {
           <Text style={styles.muted}>On LFG since {owner.member_since}</Text>
         </View>
         {owner.bio ? <Text style={styles.bio}>{owner.bio}</Text> : null}
+        {!owner.is_me ? <MessageButton to={{ ownerId: owner.id }} /> : null}
       </Appear>
 
       {/* The numbers: all from real games and follows. */}

@@ -4,7 +4,6 @@ import { Image } from "expo-image";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 
 import { AccountSwitcher } from "@/components/account-switcher";
 import { Appear } from "@/components/appear";
@@ -297,9 +296,7 @@ export default function ProfileScreen() {
 function Count({ value, label, onPress }: { value: number | undefined; label: string; onPress?: () => void }) {
   return (
     <PressableScale style={styles.count} onPress={onPress} disabled={!onPress}>
-      <Animated.Text key={String(value)} entering={FadeIn.duration(220)} style={styles.countValue}>
-        {value ?? "–"}
-      </Animated.Text>
+      <Text style={styles.countValue}>{value ?? "–"}</Text>
       <Text style={styles.countLabel}>{label}</Text>
     </PressableScale>
   );

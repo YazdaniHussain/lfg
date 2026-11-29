@@ -20,7 +20,7 @@ import { formatClock, nextDays, type DayOption } from "@/lib/time";
 import { formatHour } from "@/lib/turf-form";
 import type { Sport } from "@/lib/turfs";
 
-const DAYS = nextDays(7);
+const DAYS = nextDays(14); // the whole booking window: slots always exist 14 days ahead (036)
 const HOURS = Array.from({ length: 19 }, (_, i) => i + 5); // 5 AM .. 11 PM
 const HOUR_MS = 3600 * 1000;
 const SORTS: { value: FindSort; label: string; icon: string }[] = [

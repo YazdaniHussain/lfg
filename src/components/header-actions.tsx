@@ -11,7 +11,7 @@ type Props = {
 };
 
 // Top-right of every tab: (players) a search icon, the notification bell and,
-// on the Profile tab, the ☰ menu.
+// on the Profile tab, the ☰ menu. (Chats have their own tab.)
 export function HeaderActions({ showSearch, onMenu }: Props) {
   return (
     <View style={styles.row}>

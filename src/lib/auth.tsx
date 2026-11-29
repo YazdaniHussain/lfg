@@ -118,7 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsGuest(false);
       // Logging out also removes this account from "Switch account" on this device.
       if (userId) await removeSavedAccount(userId);
-      await supabase.auth.signOut();
+      // "local": log out only THIS phone. (Supabase's default, "global", would
+      // also log the same account out on every other phone it's open on.)
+      await supabase.auth.signOut({ scope: "local" });
     },
     refreshProfile: async () => {
       if (!userId) return;

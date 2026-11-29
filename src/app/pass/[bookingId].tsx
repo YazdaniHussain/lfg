@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { ShareInLfgButton } from "@/components/chat/chat-buttons";
 import { NeededMeter } from "@/components/booking/needed-meter";
 import { PrintReveal } from "@/components/booking/print-reveal";
 import { PrimaryButton } from "@/components/form/primary-button";
@@ -268,6 +269,7 @@ export default function PassScreen() {
             <MaterialCommunityIcons name="navigation-variant" size={20} color={colors.onAccent} />
             <Text style={styles.navigateText}>Navigate</Text>
           </PressableScale>
+          {game.spots > 1 ? <ShareInLfgButton code={game.code} label="Share pass in LFG chat" /> : null}
           <ShareWhatsAppButton text={passText} label="Send to WhatsApp" />
           <PressableScale
             style={styles.stickerButton}

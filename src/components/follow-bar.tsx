@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -56,16 +55,18 @@ export function FollowBar({ username, followers, following, iFollow, isMe, lists
       {!isMe ? (
         <PressableScale style={[styles.button, follows && styles.buttonOn]} onPress={toggle} disabled={busy}>
           {busy ? (
-            <ActivityIndicator size="small" color={follows ? colors.text : colors.onAccent} />
+            <ActivityIndicator size="small" color={follows ? colors.accent : colors.onAccent} />
           ) : (
-            <Animated.View key={String(follows)} entering={FadeIn.duration(180)} style={styles.buttonInner}>
+            // Plain views here: a re-keyed "entering" fade inside the animated
+            // button could stay invisible on some Android phones.
+            <View style={styles.buttonInner}>
               <MaterialCommunityIcons
                 name={follows ? "account-check" : "account-plus"}
                 size={18}
-                color={follows ? colors.text : colors.onAccent}
+                color={follows ? colors.accent : colors.onAccent}
               />
               <Text style={[styles.buttonText, follows && styles.buttonTextOn]}>{follows ? "Following" : "Follow"}</Text>
-            </Animated.View>
+            </View>
           )}
         </PressableScale>
       ) : null}
@@ -77,9 +78,7 @@ export function FollowBar({ username, followers, following, iFollow, isMe, lists
 function Count({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
     <PressableScale style={styles.count} onPress={onPress} disabled={!onPress}>
-      <Animated.Text key={value} entering={FadeIn.duration(200)} style={styles.countValue}>
-        {value}
-      </Animated.Text>
+      <Text style={styles.countValue}>{value}</Text>
       <Text style={styles.countLabel}>{label}</Text>
     </PressableScale>
   );
@@ -122,7 +121,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   buttonOn: {
-    backgroundColor: colors.border,
+    // Following: outlined in the accent colour (clear on every theme)
+    backgroundColor: "transparent",
+    borderColor: colors.accent,
+    borderWidth: 1.5,
   },
   buttonInner: {
     flexDirection: "row",
@@ -135,7 +137,7 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   buttonTextOn: {
-    color: colors.text,
+    color: colors.accent,
   },
   error: {
     color: colors.danger,

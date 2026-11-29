@@ -1,56 +1,259 @@
-# Welcome to your Expo app 👋
+# LFG · Looking For Game
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+**Find a game, split the turf.** LFG is a turf and court booking app where groups open their slot to strangers and every player pays only for their own spot.
 
-## Get started
+Groups book a whole turf but often can't fill it, so they overpay for empty spots. Solo players can't find a game to join. On LFG a group opens its slot, strangers join and pay their share, and turf owners fill hours that would have stayed empty. It covers cricket, football, badminton, tennis, pickleball, basketball, volleyball, hockey and kabaddi.
 
-1. Install dependencies
+One app for both sides, with two kinds of account: **players** and **turf owners**. It runs on Android, iPhone and the web.
 
-   ```bash
-   npm install
-   ```
+## Live demo
 
-2. Start the app
+**https://lfg-turf.expo.app** (best at phone width)
 
-   ```bash
-   npx expo start
-   ```
+Create a free player or turf-owner account to try it. Payments are simulated, so no real money moves. The turfs you see are fictional demo turfs.
 
-In the output, you'll find options to open the app in a
+## Screenshots
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/01-welcome.png" width="200"><br>Welcome | <img src="docs/screenshots/02-home.png" width="200"><br>Home: turfs near you | <img src="docs/screenshots/03-map.png" width="200"><br>Map: your booking pinned | <img src="docs/screenshots/04-find.png" width="200"><br>Find a game |
+| <img src="docs/screenshots/05-turf.png" width="200"><br>Turf page | <img src="docs/screenshots/06-pass.png" width="200"><br>Booking pass | <img src="docs/screenshots/07-my-games.png" width="200"><br>My games | <img src="docs/screenshots/08-tournaments.png" width="200"><br>Tournaments |
+| <img src="docs/screenshots/09-sticker.png" width="200"><br>Stats sticker (Chrome style) | <img src="docs/screenshots/10-profile.png" width="200"><br>Profile | <img src="docs/screenshots/11-app-icon.png" width="200"><br>App icon = app theme | <img src="docs/screenshots/12-owner-turf.png" width="200"><br>Owner: my turf |
+| <img src="docs/screenshots/13-insights.png" width="200"><br>Owner: insights | | | |
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Features
 
-## Get a fresh project
+### Players
+- **Home:** a "Find a game" search, quick sport chips, a tournaments strip, and nearby turfs as a grid or on a map. The map shows your upcoming bookings and tournaments as highlighted pins with the sport's icon and time.
+- **Find a game:** pick a sport, day, time, number of hours (1 to 3) and group size. You get live results across all turfs: available, open games with spots left, or full. Sort by nearest, cheapest per person, cheapest whole turf, top rated or most spots. Two- or three-hour bookings take back-to-back hours together, all or nothing.
+- **Two ways to book:**
+  - **Book a spot:** pay per person, and others fill the rest of the slot like cinema seats.
+  - **Whole turf:** pay per hour. Keep it private, or open it to others at a price you set (free is allowed).
 
-When you're ready, run:
+  The first booking decides the slot's mode. Both modes let the host choose who can join: everyone, men only or women only.
+- **Fair games:** an individual game needs enough players to cover the turf's hourly price. If it isn't full 3 hours before the start, it's called off and everyone is refunded. A scheduled job checks this every 5 minutes.
+- **Booking pass and code:** one code (e.g. `LFG-7Q2K`) per booking. Friends with the app can join the booking with the code. The pass can be shared to WhatsApp.
+- **Live spots:** spots-left counts update in real time.
+- **Cancellation:** free until 6 hours before the game, then 15% is kept. Cancelling closes 1 hour before the game. Withdrawing from a tournament keeps 20%. When it isn't your fault (the owner closes the turf, a game is called off, the host cancels), you get a full refund.
+- **My games:** upcoming, past and cancelled games, plus tournaments.
+- **Profiles:** a stats card (games, hours, weekly streak, favourite turf), public or private profiles, player search, following players and turfs, and turf photos from reviews.
+- **Reviews:** after a game you can rate the turf 1 to 5 stars, add a comment and up to 3 photos.
+- **Tournaments:** register as a team or solo, and pay for your spots. You see live spots left, "Filling fast" and "LIVE" labels.
+- **Story stickers** (1080×1920 story, or a see-through overlay for your own photo), all drawn from real data:
+  - **Game sticker:** the real sky at the hour you play, above the real pitch.
+  - **Stats sticker:** your trail across the city's turfs, plus a 12-week play graph.
+  - **Tournament sticker:** your team's kit with your real signup number, the real bracket, or your lineup.
 
-```bash
-npm run reset-project
+  Styles: the original generative art, plus Chrome, Acid, Sticker, Aura, Swiss, Pixel sort and 8-Bit.
+- **App icon = app theme:** 15 logos. Choosing one also changes the colours of the whole app, from the loading intro onwards. There are 9 Gen Z themes, 3 of them light.
+- **Chats, like Instagram DMs:** chat with anyone on LFG from the Chats tab. Official turf chats go straight to the owner; personal chats from people you don't follow land in Requests. You can send text, photos, videos, GIFs, LFG stickers and drawings, and edit, unsend or delete messages and chats. Share your **booking pass** with up to (players − 1) friends, who tap Join with code. No phone numbers or emails are ever shown.
+- **Huddle:** plan a real game inside chats. Pick a free hour and send it to friends; everyone taps IN/OUT on the same live card; lock it and each player pays only their own spot.
+- **Played together and Pitch Report:** the top of a chat shows how many games you've really played together and your next one. Pitch Report is a photo stamped with the turf, the time and the sky, and it disappears after the game.
+- **Happening now:** a live slideshow on Home of open games with spots left and tournaments open for registration.
+- **Notifications:** an in-app inbox with a live unread count. You're notified when someone joins your game, when games are cancelled or called off, about new tournaments, when people follow you, and about turf updates.
+
+### Turf owners
+- **List a turf** in 5 steps: basics, an exact map pin, size and both prices, opening hours, and the licence plus photos. The turf goes live straight away if it passes the automatic checks (see below). Players can always book 14 days ahead: a nightly job adds the next day for every turf.
+- **Bookings:** each day's bookings per turf, with code, player, amount, an **Arrived** button and a no-show mark.
+- **Insights:**
+  - earnings for today, this week and this month compared with the period before
+  - occupancy
+  - a peak-hours heatmap and busiest days
+  - 30-day and 12-month charts
+  - expenses, and profit or loss
+- **Manage the turf:**
+  - edit prices and photos (the fair-price rule applies)
+  - close for a day or some hours, either refunding or keeping existing bookings
+  - post updates with photos, which notify followers
+  - create and cancel tournaments; this blocks the turf's hours
+- **Chats:** official turf chats from players arrive straight in the owner's Chats tab; block anyone if needed.
+- **Owner profile:** turfs, followers, games hosted and players hosted. Never the owner's phone or email.
+
+### Release history
+- **v1, core:**
+  - database and turf list; turf page with hourly slots
+  - player and owner accounts
+  - booking and simulated payment with row locking
+  - joining open games live, with gender rules and WhatsApp share
+  - two booking modes and booking codes
+  - the race test
+  - maps and navigation
+  - owner listing with automatic checks, and reports
+  - notifications
+  - passes, cancellation and the owner's bookings list
+  - joining a booking with a code
+  - polish and the first deploy
+- **v1.1, stats and business:**
+  - profile stats with a weekly streak
+  - player search and public/private profiles
+  - generative story stickers
+  - owner insights, expenses and profit
+  - reviews with photos
+  - fair booking rules
+- **v1.2, community and trust:**
+  - tournaments
+  - owner updates (posts)
+  - the AI document check
+  - follows and owner profiles
+  - Find a game and multi-hour booking
+  - cancellation fees
+  - the app icon picker and themes
+  - Gen Z sticker styles
+  - final polish and the security pass
+
+## Tech stack
+
+| Area | Used |
+|---|---|
+| App | Expo SDK 58, React Native 0.88, React 19, TypeScript, Expo Router (file-based routes) |
+| UI and motion | StyleSheet + one theme file (no UI library), Reanimated 4 (UI-thread animations), react-native-svg (stickers, charts, intro) |
+| Maps | react-native-maps on phones; react-leaflet + OpenStreetMap on web |
+| Backend | Supabase: Postgres, Auth, Row Level Security, Realtime, Storage, Edge Functions (Deno), pg_cron |
+| AI | Groq vision (`qwen/qwen3.8-27b`), called only from an Edge Function |
+| Device | expo-location, expo-image-picker, expo-document-picker, expo-image-manipulator, react-native-view-shot + expo-sharing, expo-haptics, expo-sqlite (key-value store) |
+| Hosting | EAS Hosting for the web build |
+
+## How overbooking is prevented
+
+Every booking, join, cancellation and tournament registration runs **inside the database**, in one Postgres function and one transaction. The app can't write bookings, spots or slots directly; Row Level Security blocks it.
+
+Each of these functions starts by **locking the slot's row**:
+
+```sql
+select ... from slots where id = p_slot_id for update;
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+`FOR UPDATE` means "I'm about to change this row; anyone else who wants to change it must wait until I'm done." Only one transaction at a time can hold the lock on a slot. Everyone else queues, and each one then sees the result of the transaction before it.
 
-### Other setup steps
+**Two people grabbing the last spot at the same moment:**
+1. Asha and Ravi both tap **Join**. Both requests reach the database at once, and the slot has 1 spot left.
+2. Asha's transaction locks the slot first. Ravi's has to wait at its `FOR UPDATE`.
+3. Asha's transaction checks: 1 spot left, so it creates her booking and spot, and sets the count to full. It commits and releases the lock.
+4. Ravi's transaction now gets the lock and reads the slot **again**. It sees 0 spots left.
+5. Ravi gets "Sorry, this game is full." He paid nothing, and the slot never has more players than its limit.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Without the lock, both would read "1 left" at the same time, and both would get in.
 
-## Learn more
+**The race test** ([scripts/race-test.ts](scripts/race-test.ts), full results in [docs/race-test-results.md](docs/race-test-results.md)) runs 20 rounds. In each round a slot has exactly **3 spots left**, and **9 players join at the same moment**:
 
-To learn more about developing your project with Expo, look at the following resources:
+| | With the lock (`join_slot`) | Without the lock (`join_slot_unsafe`) |
+|---|---|---|
+| Join attempts (9 at once × 20 rounds) | 180 | 180 |
+| Successful joins (should be 60) | **60** | **164** |
+| Rounds with exactly 3 winners | **20 of 20** | **0 of 20** |
+| Overbooked slots | **0 of 20** | **20 of 20** (26–28 players in 22-player slots) |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Same requests, same timing. The only difference is `FOR UPDATE`. The unsafe demo function existed only for this test and has been removed from the live database.
 
-## Join the community
+**The same lock protects:**
+- **Booking** a spot or the whole turf, including multi-hour bookings, which lock every hour in time order and book all or none.
+- **Joining** open games.
+- **Spot assignment:** each player gets a spot number, and a unique index on active spot numbers is a second safety net.
+- **Joining a booking with a code.**
+- **Cancelling**, and marking arrivals.
+- **Tournament registration and withdrawal.**
 
-Join our community of developers creating universal apps.
+## Trust and security
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+**Automatic listing checks.** `submit_turf` runs every check inside the database before a turf goes live. If any check fails, nothing is saved and the owner is told what to fix. It checks that:
+- all fields are valid,
+- the licence number isn't used by another turf,
+- no other active turf is within 30 m,
+- the licence file was really uploaded,
+- the owner has at most 5 turfs,
+- the prices are fair: max players × price per person must be at least the price per hour.
+
+**Player reports.** A player can report a turf once (fake, wrong location, closed, other). Three reports from different players hide the turf automatically and notify the owner.
+
+**AI document check.** The AI only **reads** the licence photo. It returns the licence number, holder name, address, expiry date and whether the photo is readable. Our own code then **compares** those with the database:
+- the licence number must match exactly (after removing spaces and separators),
+- the name must match the owner's name or the turf name by word overlap (at least 60% of the words),
+- the address by word overlap (at least 50%),
+- the expiry date, if shown, must not have passed.
+
+A match gives the turf a **Documents checked** badge. A mismatch tells the owner which field to fix. The check never blocks a live turf, and each turf can be checked at most 3 times a day.
+
+**How owners' documents are protected:**
+- **Private bucket.** Licences go to a private storage bucket at `{owner_id}/{random uuid}.{ext}`. There are never public URLs.
+- **Folder-level rules.** Storage RLS lets an owner upload, read and delete only inside their own folder. Nobody else can list or read it.
+- **60-second links.** "View my licence" creates a signed link that stops working after 60 seconds.
+- **Masked numbers.** The licence number is shown masked everywhere (last 4 digits only). Players can't read the licence columns at all.
+- **The AI key never reaches the app.** It lives only as an Edge Function secret. The function checks your login and that you own the turf. It downloads the file itself, so Groq receives only the photo and the instruction, never a link or any of your details.
+- **Only the result is stored.** The database keeps the verdict and short reasons. The image, the extracted text and the AI's reply are never stored or logged.
+- **Delete anytime.** "Delete my documents" removes the file and the check result.
+
+**Players' privacy.** Public profiles show only the avatar, @username, bio, stats and turf photos. They **never** show gender, email, phone or full name. A private account shows only the avatar and username, and appears as "Private player" in game lists. Owners' phone numbers and emails are never shown to players.
+
+**Everywhere:**
+- RLS is on for every table, with least privilege: users read only their own bookings, entries, follows and notifications.
+- All writes go through `SECURITY DEFINER` functions, each with a fixed `search_path`. Server-only functions can't be called from the app at all.
+- Only the publishable key is in the app (from `.env`, which is never committed).
+
+## Database design
+
+| Table | What it holds |
+|---|---|
+| `profiles` | One row per account: role (player or owner), name, username, gender, phone (owners), avatar, bio, public/private. Each user reads only their own row. |
+| `turfs` | Listed turfs: sports, location, size, both prices, max players, hours, licence (private columns), photos, status, rating totals, document-check result |
+| `slots` | One row per turf per hour: mode (individual or group), players booked, capacity, who can join, open/locked, join price, closed, tournament |
+| `bookings` | Who paid, booking code, spots, amount, host or joiner, status, payment status, cancellation fee, arrived, no-show |
+| `spots` | One row per player place in a slot (spot number, booking, player who joined with the code). A unique index stops double-assigned spots. |
+| `turf_reports` | Player reports, one per player per turf |
+| `reviews` | Stars, comment and up to 3 photos, one per player per booking |
+| `tournaments` | Title, type, sport, time, team or solo, spots, entry fee, prize, rules, poster, status |
+| `tournament_entries` | Registrations: team name, players, amount, status, withdrawal fee |
+| `expenses` | Owners' costs per turf (electricity, staff, maintenance, rent, other) |
+| `notifications` | Each user's in-app inbox |
+| `player_follows`, `turf_follows` | Who follows which player or turf |
+| `turf_posts` | Owners' updates (text and up to 4 photos) |
+| `conversations`, `messages`, `message_hidden` | Chats (one per pair of people, request status, block, read and "Delete chat" markers), their messages (text, media, GIF, sticker, drawing, pass, tournament, huddle, snap; edited and deleted marks) and "Delete for me". Only the two people in a chat can read it. |
+| `huddles`, `huddle_votes` | Game plans sent into chats and who's IN or OUT. Only people it was sent to can see or vote. |
+| `doc_check_log` | One row per AI check, for the 3-a-day limit (server only) |
+
+Storage buckets: `licences` (private, per-owner folders), `chat-media` (private, per-chat folders; only the two people in a chat) and `media` (public read; users upload only into their own folder).
+
+## Run it locally
+
+1. **Clone and install**
+   ```bash
+   git clone https://github.com/YazdaniHussain/lfg.git
+   cd lfg
+   npm install
+   ```
+2. **Create a Supabase project.** Copy `.env.example` to `.env` and fill in:
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the publishable key only, never the secret key)
+   - `EXPO_PUBLIC_SITE_URL` (your web address, used in share links)
+3. **Set up the database.** In the Supabase SQL Editor, run every file in [`supabase/migrations/`](supabase/migrations) **in order**, from `001_core.sql` to `040_chat_huddle_snaps.sql`. `002_seed.sql` adds the fictional demo turfs and their slots, and `018` turns on pg_cron (it calls off underfilled games every 5 minutes, and `036` keeps every turf bookable 14 days ahead every night).
+4. **Start the app**
+   ```bash
+   npx expo start          # press w for the web, or scan the QR code with Expo Go
+   npx expo start --tunnel # if your phone isn't on the same network
+   ```
+5. **Optional: the AI document check (Edge Function)**
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase secrets set GROQ_API_KEY=<your Groq key> GROQ_MODEL=qwen/qwen3.8-27b
+   npx supabase functions deploy verify-licence --use-api   # --use-api: no Docker needed
+   npx supabase secrets set GIPHY_API_KEY=<your GIPHY key>   # GIF search in chats
+   npx supabase functions deploy gif-search --use-api
+   ```
+6. **Optional: the race test.** It creates test players `test1..test10@lfg.test`, so turn off "Confirm email" in Supabase Auth first.
+   ```bash
+   npx tsx scripts/race-test.ts            # with the lock
+   ```
+   Afterwards, run `scripts/cleanup-test.sql` in the SQL Editor.
+
+## What's next
+- **Real payments.** Payments are simulated today: "Pay ₹X" waits 1 second and saves the booking as paid. Next is a payment gateway (Razorpay test mode, UPI), with the order created and the signature verified in an Edge Function, and refunds through the gateway.
+- **Calls without sharing numbers:** in-app voice calls between players and owners (WebRTC, like WhatsApp calls, with no phone numbers involved), coming with the installable app. Masked phone calls through a telephony provider, like delivery apps use, could come later.
+- **Phone OTP** at sign-up. Today owners' numbers are only format-checked.
+- **Push notifications** on the phone. The in-app inbox already works.
+- **Automatic WhatsApp messages** through the WhatsApp Business Platform. Today the user taps send.
+- **Government licence verification**, alongside the AI document check.
+- **Store release:** an installable Android/iOS build. That's also where the chosen app icon will switch the home-screen icon.
+
+## License
+
+MIT © 2026 Yazdani Hussain. See [LICENSE](LICENSE).

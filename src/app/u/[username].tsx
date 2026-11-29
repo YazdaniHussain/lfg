@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
 import { FollowBar } from "@/components/follow-bar";
+import { MessageButton } from "@/components/chat/chat-buttons";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { RequirePlayer } from "@/components/require-player";
@@ -83,6 +84,8 @@ function ProfilePage({ username }: { username: string }) {
             isMe={profile.is_me}
             listsHidden={hidden}
           />
+          {/* Chat with them (a request if they don't follow you, like Instagram). */}
+          {!profile.is_me ? <MessageButton to={{ username: profile.username }} /> : null}
         </Appear>
       </View>
 

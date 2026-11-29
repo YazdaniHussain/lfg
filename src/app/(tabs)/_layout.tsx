@@ -6,6 +6,7 @@ import type { ColorValue } from "react-native";
 import { HeaderActions } from "@/components/header-actions";
 import { colors, fontSize } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { useChat } from "@/lib/chat";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -19,6 +20,14 @@ function tabIcon(name: IconName) {
 export default function TabsLayout() {
   const { profile } = useAuth();
   const isOwner = profile?.role === "owner"; // guests and players get player tabs
+  const { unreadChats, requests } = useChat();
+  const chatBadge = unreadChats + requests > 0 ? unreadChats + requests : undefined;
+  const chatsTab = {
+    title: "Chats",
+    tabBarIcon: tabIcon("message-text-outline"),
+    tabBarBadge: chatBadge,
+    tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.onAccent, fontWeight: "900" as const },
+  };
 
   return (
     <Tabs
@@ -49,6 +58,7 @@ export default function TabsLayout() {
           name="tournaments"
           options={{ title: "Tournaments", tabBarIcon: tabIcon("trophy-outline") }}
         />
+        <Tabs.Screen name="chats" options={chatsTab} />
         <Tabs.Screen
           name="my-games"
           options={{ title: "My games", tabBarIcon: tabIcon("calendar-check-outline") }}
@@ -65,6 +75,7 @@ export default function TabsLayout() {
           name="bookings"
           options={{ title: "Bookings", tabBarIcon: tabIcon("clipboard-list-outline") }}
         />
+        <Tabs.Screen name="owner-chats" options={chatsTab} />
         <Tabs.Screen
           name="insights"
           options={{ title: "Insights", tabBarIcon: tabIcon("chart-bar") }}

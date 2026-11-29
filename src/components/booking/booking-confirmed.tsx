@@ -5,6 +5,7 @@ import { Appear } from "@/components/appear";
 import { PrintReveal } from "@/components/booking/print-reveal";
 import { SuccessBurst } from "@/components/booking/success-burst";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { ShareInLfgButton } from "@/components/chat/chat-buttons";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { Booking, SlotForBooking } from "@/lib/booking";
@@ -51,6 +52,12 @@ export function BookingConfirmed({ booking, slot, summary, shareText }: Props) {
           <Row label="Paid" value={booking.amount === 0 ? "Free" : formatRupees(booking.amount)} />
         </View>
       </PrintReveal>
+
+      {booking.spots > 1 ? (
+        <Appear index={3}>
+          <ShareInLfgButton code={booking.code} label={`Share pass with your ${booking.spots - 1} ${booking.spots === 2 ? "friend" : "friends"} in LFG`} />
+        </Appear>
+      ) : null}
 
       {shareText ? (
         <Appear index={4}>

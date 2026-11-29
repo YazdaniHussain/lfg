@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { MessageButton } from "@/components/chat/chat-buttons";
 import { DateChips } from "@/components/date-chips";
 import { LiveDot } from "@/components/live-dot";
 import { TurfMap } from "@/components/map/turf-map";
@@ -39,7 +40,7 @@ export default function TurfScreen() {
   const [turfLoading, setTurfLoading] = useState(true);
   const [turfError, setTurfError] = useState<string | null>(null);
 
-  const [days] = useState(() => nextDays(7));
+  const [days] = useState(() => nextDays(14)); // the whole 14-day booking window (036)
   const [selectedDay, setSelectedDay] = useState<DayOption>(days[0]);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(true);
@@ -170,7 +171,13 @@ export default function TurfScreen() {
         {/* The licence photo matched the turf's details (AI document check). */}
         {turf.doc_check_status === "verified" ? <DocsCheckedBadge /> : null}
         {/* The owner's public page (demo turfs have no owner). */}
-        {turf.owner_id ? <OwnerLink ownerId={turf.owner_id} /> : null}
+        {turf.owner_id ? (
+          <View style={styles.ownerRow}>
+            <OwnerLink ownerId={turf.owner_id} />
+            {/* Chat with the owner in the app (no phone numbers shown either way). */}
+            {turf.owner_id !== userId ? <MessageButton to={{ turfId: turf.id }} compact /> : null}
+          </View>
+        ) : null}
         <View style={styles.tagRow}>
           {turf.sports.map((sport) => (
             <View key={sport} style={styles.tag}>
@@ -288,6 +295,12 @@ function Stat({ value, label, highlight }: { value: string; label: string; highl
 }
 
 const styles = StyleSheet.create({
+  ownerRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
