@@ -1,0 +1,224 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>LFG logo concepts</title>
+<style>
+  body{margin:0;background:#050505;font-family:"Segoe UI",Arial,sans-serif;color:#fff;padding:28px}
+  h1{margin:0 0 4px;font-size:26px;font-weight:900}
+  p.sub{margin:0 0 22px;color:#8a8a8a;font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:#111;border:1px solid #222;border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:14px}
+  .name{font-size:22px;font-weight:900;color:#C6FF00;letter-spacing:.5px}
+  .idea{font-size:13px;color:#9a9a9a;line-height:1.35;min-height:36px}
+  .row{display:flex;align-items:center;gap:16px}
+  .big{width:150px;height:150px}
+  .small{display:flex;flex-direction:column;gap:10px;align-items:center}
+  .tiny{width:48px;height:48px}
+  .lock{display:flex;align-items:center;gap:10px;background:#0B0B0B;border-radius:14px;padding:10px 14px}
+  .lock svg{width:40px;height:40px}
+  .word{font-weight:900;font-size:28px;color:#C6FF00;letter-spacing:2px;line-height:1}
+  .tag{font-size:9px;color:#bbb;letter-spacing:3px;font-weight:700}
+  .cap{font-size:10px;color:#666}
+</style></head><body>
+<h1>Round 1 · LFG logo concepts</h1>
+<p class="sub">Each shown as the app icon (big), at real home-screen size (48 px), and next to the name.</p>
+<div class="grid" id="grid"></div>
+<script>
+const BG='<rect x="2" y="2" width="96" height="96" rx="22" fill="#0B0B0B" stroke="#1f1f1f"/>';
+const L='#C6FF00', D='#0B0B0B';
+const logos = [
+ { name:'ARC', idea:'The bold LFG from the intro with the ball\'s flight arcing through it.',
+   svg:`${BG}<path d="M12 74 Q 46 6 86 24" fill="none" stroke="${L}" stroke-width="3.2" stroke-linecap="round" opacity=".95"/>
+        <circle cx="86" cy="24" r="5" fill="${L}"/>
+        <text x="50" y="66" text-anchor="middle" font-family="Arial Black,Segoe UI,Arial" font-weight="900" font-size="33" fill="${L}" stroke="${D}" stroke-width="4" paint-order="stroke" letter-spacing="1">LFG</text>` },
+ { name:'RISE', idea:'One ball climbing with a glowing trail, like the intro: game on, going up.',
+   svg:`${BG}<circle cx="26" cy="78" r="3" fill="${L}" opacity=".25"/><circle cx="36" cy="66" r="4" fill="${L}" opacity=".45"/>
+        <circle cx="47" cy="54" r="5.5" fill="${L}" opacity=".7"/>
+        <circle cx="65" cy="35" r="15" fill="${L}"/>
+        <path d="M54 30 Q 65 38 76 30" fill="none" stroke="${D}" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M54 41 Q 65 33 76 41" fill="none" stroke="${D}" stroke-width="2.4" stroke-linecap="round"/>` },
+ { name:'PIN PITCH', idea:'A map pin with a little turf inside: find a game near you.',
+   svg:`${BG}<path d="M50 90 C 47 85 22 60 22 41 A28 28 0 1 1 78 41 C78 60 53 85 50 90Z" fill="${L}"/>
+        <rect x="36" y="27" width="28" height="28" rx="3" fill="none" stroke="${D}" stroke-width="2.6"/>
+        <line x1="36" y1="41" x2="64" y2="41" stroke="${D}" stroke-width="2.6"/>
+        <circle cx="50" cy="41" r="5.5" fill="none" stroke="${D}" stroke-width="2.6"/>` },
+ { name:'SPLIT', idea:'A ball split into shares, one share still open: split the turf, grab your spot.',
+   svg:`${BG}<g transform="translate(50 50)">
+        <path d="M-2 -2 L-2 -32 A30 30 0 0 0 -32 -2 Z" fill="${L}"/>
+        <path d="M-2 2 L-32 2 A30 30 0 0 0 -2 32 Z" fill="${L}"/>
+        <path d="M2 2 L2 32 A30 30 0 0 0 32 2 Z" fill="${L}"/>
+        <path d="M3.5 -3.5 L3.5 -30 A28 28 0 0 1 30 -3.5 Z" fill="none" stroke="${L}" stroke-width="2.8" stroke-linejoin="round"/>
+        </g>` },
+ { name:'BLOCK', idea:'Classic bold app tile: lime square, black LFG. Loud and instantly readable.',
+   svg:`<rect x="2" y="2" width="96" height="96" rx="22" fill="${L}"/>
+        <text x="50" y="63" text-anchor="middle" font-family="Arial Black,Segoe UI,Arial" font-weight="900" font-size="34" fill="${D}" letter-spacing="1">LFG</text>
+        <rect x="30" y="72" width="40" height="4" rx="2" fill="${D}"/>` },
+ { name:'OPEN SPOT', idea:'A turf from above with players, and one glowing empty spot waiting for you.',
+   svg:`${BG}<rect x="14" y="24" width="72" height="52" rx="6" fill="none" stroke="${L}" stroke-width="3"/>
+        <line x1="50" y1="24" x2="50" y2="76" stroke="${L}" stroke-width="2.4"/>
+        <circle cx="50" cy="50" r="8" fill="none" stroke="${L}" stroke-width="2.4"/>
+        <circle cx="28" cy="37" r="4.2" fill="${L}"/><circle cx="28" cy="63" r="4.2" fill="${L}"/>
+        <circle cx="39" cy="50" r="4.2" fill="${L}"/><circle cx="62" cy="37" r="4.2" fill="${L}"/>
+        <circle cx="62" cy="63" r="4.2" fill="${L}"/>
+        <circle cx="73" cy="50" r="9" fill="${L}" opacity=".18"/>
+        <circle cx="73" cy="50" r="4.6" fill="${D}" stroke="${L}" stroke-width="2.4"/>` },
+];
+const g=document.getElementById('grid');
+for (const l of logos){
+  const s=`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${l.svg}</svg>`;
+  g.insertAdjacentHTML('beforeend',`<div class="card">
+    <div class="name">${l.name}</div><div class="idea">${l.idea}</div>
+    <div class="row"><div class="big">${s}</div>
+      <div class="small"><div class="tiny">${s}</div><div class="cap">48 px</div></div></div>
+    <div class="lock">${s}<div><div class="word">LFG</div><div class="tag">LOOKING FOR GAME</div></div></div>
+  </div>`);
+}
+</script>
+<h1 style="margin-top:34px">Round 2 · Gen Z styles</h1>
+<p class="sub">Y2K liquid chrome · acid grid · neo-brutalist sticker · soft aura · Swiss · pixel sort · 256 colours.</p>
+<div class="grid" id="grid2"></div>
+<script>
+(function(){
+const L='#C6FF00', D='#0B0B0B';
+const tile=(fill)=>`<rect x="2" y="2" width="96" height="96" rx="22" fill="${fill}"/>`;
+const clip='<clipPath id="tileClip"><rect x="2" y="2" width="96" height="96" rx="22"/></clipPath>';
+// seeded random (so the pixel sort is the same every time)
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647; return (seed-1)/2147483646;};
+
+// ---- 1. LIQUID CHROME (Y2K) ----
+const chrome = `<defs>${clip}
+  <linearGradient id="chr" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#a9b1bb"/>
+    <stop offset=".46" stop-color="#f7f8fa"/><stop offset=".54" stop-color="#2f343c"/>
+    <stop offset=".72" stop-color="#c8ced6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+  <filter id="melt"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/>
+    <feDisplacementMap in="SourceGraphic" scale="4"/></filter>
+  <filter id="glow"><feGaussianBlur stdDeviation="5"/></filter>
+  <radialGradient id="chrBall" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/>
+    <stop offset=".45" stop-color="#b9c0c9"/><stop offset=".7" stop-color="#3a3f47"/><stop offset="1" stop-color="#dfe3e8"/></radialGradient>
+</defs>
+${tile('#08090b')}
+<g clip-path="url(#tileClip)">
+  <ellipse cx="50" cy="58" rx="34" ry="16" fill="${L}" opacity=".35" filter="url(#glow)"/>
+  <circle cx="76" cy="26" r="9" fill="url(#chrBall)"/>
+  <g filter="url(#melt)">
+    <text x="48" y="68" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="36"
+      fill="url(#chr)" stroke="#1c1f24" stroke-width="1.4" letter-spacing="-1">LFG</text></g>
+  <path d="M20 22 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#fff"/>
+  <path d="M84 78 l1 2.6 2.6 1 -2.6 1 -1 2.6 -1 -2.6 -2.6 -1 2.6 -1z" fill="${L}"/>
+</g>`;
+
+// ---- 2. ACID GRID: wireframe ball over a warped grid ----
+let acid = `<defs>${clip}<filter id="ag"><feGaussianBlur stdDeviation="1.6"/></filter></defs>${tile('#000')}<g clip-path="url(#tileClip)">`;
+for (let i=0;i<=12;i++){ const y=56+Math.pow(i/12,1.8)*44; acid+=`<line x1="0" y1="${y}" x2="100" y2="${y}" stroke="${L}" stroke-width=".5" opacity=".55"/>`; }
+for (let i=-8;i<=8;i++){ acid+=`<line x1="50" y1="56" x2="${50+i*14}" y2="100" stroke="${L}" stroke-width=".5" opacity=".55"/>`; }
+acid += `<g transform="translate(50 42) rotate(-22)">`;
+let wire='';
+for (const rx of [30,22,12,3]) wire+=`<ellipse rx="${rx}" ry="30" fill="none" stroke="${L}" stroke-width="1.1"/>`;
+for (const y of [-21,-10,0,10,21]) { const w=Math.sqrt(900-y*y); wire+=`<ellipse cy="${y}" rx="${w}" ry="${w*0.18}" fill="none" stroke="${L}" stroke-width="1.1"/>`; }
+acid += `<g filter="url(#ag)" opacity=".7">${wire}</g>${wire}</g>
+<rect x="17" y="34" width="66" height="22" fill="#000" stroke="${L}" stroke-width="1.4" transform="rotate(-6 50 45)"/>
+<text transform="rotate(-6 50 45)" x="50" y="53" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="25" fill="#000" stroke="${L}" stroke-width="1.6" letter-spacing="2" paint-order="stroke">LFG</text></g>`;
+
+// ---- 3. NEO-BRUTALIST STICKER ----
+const brutal = `<defs>${clip}</defs>${tile(L)}<g clip-path="url(#tileClip)">
+  <g transform="rotate(-8 50 52)">
+    <rect x="17" y="34" width="70" height="36" rx="8" fill="#000"/>
+    <rect x="13" y="30" width="70" height="36" rx="8" fill="#FF5ACD" stroke="#000" stroke-width="3"/>
+    <text x="48" y="58" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="25" fill="#000" letter-spacing="1">LFG</text>
+  </g>
+  <g transform="translate(76 24) rotate(12)">
+    <path d="M0 -15 L4 -6 14 -9 9 0 14 9 4 6 0 15 -4 6 -14 9 -9 0 -14 -9 -4 -6Z" fill="#000" transform="translate(2 2)"/>
+    <path d="M0 -15 L4 -6 14 -9 9 0 14 9 4 6 0 15 -4 6 -14 9 -9 0 -14 -9 -4 -6Z" fill="#fff" stroke="#000" stroke-width="2.2"/>
+    <text y="3.4" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="8.5" fill="#000">GO!</text>
+  </g>
+  <g transform="translate(30 82) rotate(-8)">
+    <rect x="-14" y="-6.5" width="36" height="13" rx="6.5" fill="#000" transform="translate(1.6 1.6)"/>
+    <rect x="-14" y="-6.5" width="36" height="13" rx="6.5" fill="#fff" stroke="#000" stroke-width="2"/>
+    <circle cx="-7.5" cy="0" r="2.8" fill="${L}" stroke="#000" stroke-width="1.2"/>
+    <text x="7" y="2.4" text-anchor="middle" font-family="Arial Black,Arial" font-size="6.2" fill="#000">1 SPOT</text>
+  </g></g>`;
+
+// ---- 4. SOFT AURA ----
+const aura = `<defs>${clip}<filter id="au" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="11"/></filter>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .18 0"/></filter></defs>
+${tile('#0d0b12')}<g clip-path="url(#tileClip)">
+  <circle cx="32" cy="36" r="26" fill="${L}" filter="url(#au)" opacity=".85"/>
+  <circle cx="72" cy="40" r="24" fill="#B79CFF" filter="url(#au)" opacity=".9"/>
+  <circle cx="54" cy="78" r="24" fill="#FFB38A" filter="url(#au)" opacity=".8"/>
+  <rect x="0" y="0" width="100" height="100" filter="url(#grain)"/>
+  <text x="50" y="61" text-anchor="middle" font-family="Segoe UI,Arial" font-weight="600" font-size="30" fill="#fff" letter-spacing="-1">lfg</text>
+  <path d="M76 26 l1.4 3.6 3.6 1.4 -3.6 1.4 -1.4 3.6 -1.4 -3.6 -3.6 -1.4 3.6 -1.4z" fill="#fff"/></g>`;
+
+// ---- 5. SWISS ----
+let swiss = `<defs>${clip}</defs>${tile('#F2F1EC')}<g clip-path="url(#tileClip)">`;
+for (const x of [26,50,74]) swiss+=`<line x1="${x}" y1="0" x2="${x}" y2="100" stroke="#000" stroke-width=".35" opacity=".25"/>`;
+for (const y of [26,50,74]) swiss+=`<line x1="0" y1="${y}" x2="100" y2="${y}" stroke="#000" stroke-width=".35" opacity=".25"/>`;
+swiss += `<text x="10" y="47" font-family="Helvetica,Arial" font-weight="700" font-size="34" fill="#000" letter-spacing="-2.5">LFG</text>
+  <circle cx="74" cy="74" r="13" fill="${L}" stroke="#000" stroke-width="1.6"/>
+  <text x="10" y="64" font-family="Helvetica,Arial" font-weight="700" font-size="5.2" fill="#000">Looking</text>
+  <text x="10" y="70" font-family="Helvetica,Arial" font-weight="700" font-size="5.2" fill="#000">for</text>
+  <text x="10" y="76" font-family="Helvetica,Arial" font-weight="700" font-size="5.2" fill="#000">game.</text>
+  <text x="90" y="14" text-anchor="end" font-family="Helvetica,Arial" font-weight="700" font-size="6" fill="#000">01</text>
+  <rect x="10" y="86" width="40" height="2.2" fill="#000"/></g>`;
+
+// ---- 6. PIXEL SORT ----
+let sort = `<defs>${clip}<clipPath id="txt"><text x="50" y="64" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="38" letter-spacing="-1">LFG</text></clipPath></defs>${tile('#050505')}<g clip-path="url(#tileClip)">`;
+const pal=[L,'#E9FF8C','#8CFF3A','#ffffff','#FF4FD8','#7A5CFF'];
+sort += `<g clip-path="url(#txt)"><rect x="0" y="0" width="100" height="100" fill="${L}"/>`;
+for (let y=30;y<70;y+=1.2){ if(rnd()<.45) sort+=`<rect x="${10+rnd()*60}" y="${y}" width="${4+rnd()*14}" height="1.2" fill="${pal[Math.floor(rnd()*4)]}"/>`; }
+sort += `</g>`;
+for (let y=34;y<68;y+=1.3){ if(rnd()<.55){ const x=44+rnd()*30, w=8+rnd()*40, c=pal[Math.floor(rnd()*pal.length)];
+  sort+=`<rect x="${x}" y="${y}" width="${w}" height="1.3" fill="${c}" opacity="${.5+rnd()*.5}"/>`; } }
+sort += `<rect x="8" y="70" width="84" height=".8" fill="${L}" opacity=".5"/></g>`;
+
+// ---- 7. 256 COLOURS (pixel art) ----
+const N=20, C=5; let px=`<defs>${clip}</defs>${tile('#120a24')}<g clip-path="url(#tileClip)">`;
+const bandCols=['#120a24','#1c0f3a','#2a1352','#3d1a66'];
+for (let r=0;r<N;r++) for (let c=0;c<N;c++){ const b=Math.min(3,Math.floor(r/5)); const dither=((r+c)%2===0 && r%5===4)?Math.min(3,b+1):b;
+  px+=`<rect x="${c*C}" y="${r*C}" width="${C}" height="${C}" fill="${bandCols[dither]}"/>`; }
+const ballRows=['..####..','.######.','##o#####','#o######','########','######x#','.####xx.','..####..'];
+ballRows.forEach((row,r)=>[...row].forEach((ch,c)=>{ if(ch==='.')return; const col=ch==='o'?'#F4FFD0':ch==='x'?'#6E8F00':L;
+  px+=`<rect x="${(6+c)*C}" y="${(2+r)*C}" width="${C}" height="${C}" fill="${col}"/>`; }));
+const font={L:['1..','1..','1..','1..','111'],F:['111','1..','11.','1..','1..'],G:['111','1..','1.1','1.1','111']};
+['L','F','G'].forEach((ch,i)=>font[ch].forEach((row,r)=>[...row].forEach((v,c)=>{ if(v!=='1')return;
+  const x=(4+i*4+c)*C, y=(12+r)*C;
+  px+=`<rect x="${x+C*.5}" y="${y+C*.5}" width="${C}" height="${C}" fill="#FF4FD8"/><rect x="${x}" y="${y}" width="${C}" height="${C}" fill="${L}"/>`; })));
+px+=`</g>`;
+
+const logos=[
+ {name:'CHROME', style:'Y2K liquid chrome', idea:'Melted mirror-chrome LFG with a chrome ball, lime glow and sparkles.', svg:chrome},
+ {name:'ACID', style:'Acid grid', idea:'A wireframe sports ball spinning over a neon grid floor, LFG cut through it.', svg:acid},
+ {name:'STICKER', style:'Neo-brutalist sticker', idea:'A slapped-on pink sticker with hard black shadows, a GO! burst and a "1 SPOT" tag.', svg:brutal},
+ {name:'AURA', style:'Soft aura gradient', idea:'Lime, lilac and peach glow with film grain and a soft lowercase lfg.', svg:aura},
+ {name:'SWISS', style:'Swiss / International', idea:'Grid, tight Helvetica, a lime ball on the grid: calm, smart, very design studio.', svg:swiss},
+ {name:'SORT', style:'Pixel sort', idea:'LFG glitching sideways into sorted pixel streaks, like a frame from a music video.', svg:sort},
+ {name:'8-BIT', style:'256 colours', idea:'Pixel-art ball and LFG on a dithered sunset, straight out of an arcade cabinet.', svg:px},
+];
+const g=document.getElementById('grid2');
+for (const l of logos){
+  const s=`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" shape-rendering="${l.name==='8-BIT'?'crispEdges':'auto'}">${l.svg}</svg>`;
+  g.insertAdjacentHTML('beforeend',`<div class="card">
+    <div class="name">${l.name} <span style="font-size:12px;color:#777;font-weight:700;letter-spacing:1px">· ${l.style.toUpperCase()}</span></div>
+    <div class="idea">${l.idea}</div>
+    <div class="row"><div class="big">${s}</div>
+      <div class="small"><div class="tiny">${s}</div><div class="cap">48 px</div></div></div>
+    <div class="lock">${s}<div><div class="word">LFG</div><div class="tag">LOOKING FOR GAME</div></div></div>
+  </div>`);
+}
+})();
+
+</script>
+</body></html>
+<script>
+// ?render=k : show only logo k, full-bleed (no rounded corners), 1024 x 1024, for exporting icon files.
+(function(){
+  const p = new URLSearchParams(location.search);
+  if (!p.has('render')) return;
+  const all = [...document.querySelectorAll('.card .big svg')];
+  let svg = all[+p.get('render')].outerHTML
+    .replace(/x="2" y="2" width="96" height="96" rx="22"/g, 'x="0" y="0" width="100" height="100" rx="0"')
+    .replace(' stroke="#1f1f1f"', '');
+  document.body.style.margin = '0'; document.body.style.padding = '0';
+  document.body.innerHTML = '<div style="width:1024px;height:1024px">' + svg + '</div>';
+  const s = document.querySelector('svg'); s.setAttribute('width','1024'); s.setAttribute('height','1024');
+})();
+</script>

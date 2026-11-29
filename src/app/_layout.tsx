@@ -6,6 +6,7 @@ import Animated, { FadeOut } from "react-native-reanimated";
 
 import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
+import { AppIconProvider } from "@/lib/app-icon";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { NotificationsProvider } from "@/lib/notifications";
@@ -20,7 +21,10 @@ export default function RootLayout() {
       <NotificationsProvider>
         {/* Draws the "icon grows into the next screen" effect above every screen. */}
         <ZoomTransitionProvider>
-          <RootNavigator />
+          {/* The chosen app icon (☰ -> App icon): browser tab icon + Welcome screen. */}
+          <AppIconProvider>
+            <RootNavigator />
+          </AppIconProvider>
         </ZoomTransitionProvider>
       </NotificationsProvider>
     </AuthProvider>
@@ -88,6 +92,7 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="join/[slotId]" options={{ title: "Join" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
+      <Stack.Screen name="app-icon" options={{ title: "App icon", animation: "fade_from_bottom" }} />
       <Stack.Screen name="list-turf" options={{ title: "List a turf", animation: "fade_from_bottom" }} />
       <Stack.Screen name="owner-turf/[id]" options={{ title: "My turf" }} />
       <Stack.Screen name="edit-turf/[id]" options={{ title: "Edit prices & photos", animation: "fade_from_bottom" }} />

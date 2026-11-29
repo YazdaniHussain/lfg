@@ -286,6 +286,7 @@ export default function ProfileScreen() {
         onTogglePrivate={setPrivate}
         onSignOut={handleSignOut}
         onSwitchAccount={() => setSwitcherOpen(true)}
+        onAppIcon={() => router.push("/app-icon")}
       />
       <AccountSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </ScrollView>

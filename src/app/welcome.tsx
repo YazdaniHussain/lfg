@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -8,16 +9,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Appear } from "@/components/appear";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAppIcon } from "@/lib/app-icon";
 import { useAuth } from "@/lib/auth";
 
 export default function WelcomeScreen() {
   const { browseAsGuest } = useAuth();
+  const { icon } = useAppIcon(); // the logo chosen in ☰ -> App icon
 
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         {/* Each block fades up a moment after the previous one. */}
         <Appear index={0} style={styles.hero}>
+          <Image source={icon.image} style={styles.appIcon} contentFit="cover" transition={200} />
           <Text style={styles.logo}>LFG</Text>
           <Text style={styles.title}>Looking For Game</Text>
           <Text style={styles.tagline}>Find players. Split the turf.</Text>
@@ -78,6 +82,12 @@ function RoleCard({ icon, title, text, onPress }: RoleCardProps) {
 }
 
 const styles = StyleSheet.create({
+  appIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: 22,
+    marginBottom: spacing.sm,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
