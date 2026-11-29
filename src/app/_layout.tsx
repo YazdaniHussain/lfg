@@ -1,7 +1,10 @@
 import { Stack, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useCallback, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { FadeOut } from "react-native-reanimated";
 
+import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
@@ -27,18 +30,30 @@ export default function RootLayout() {
 function RootNavigator() {
   const { session, ready, isGuest } = useAuth();
 
-  // Only on app start: wait until we know if a login was saved, so we don't
-  // flash the welcome screen for someone who is already logged in.
-  if (!ready) {
-    return (
-      <View style={styles.splash}>
-        <ActivityIndicator size="large" color={colors.accent} />
-      </View>
-    );
-  }
+  // The intro (cricket -> football -> badminton -> LFG) plays on app start.
+  // It stays until BOTH the animation has ended AND we know if a login was
+  // saved (ready), so the welcome screen never flashes for a logged-in user.
+  // Then it fades away, showing the app that loaded underneath.
+  const [introEnded, setIntroEnded] = useState(false);
+  const onIntroEnded = useCallback(() => setIntroEnded(true), []);
+  const showIntro = !(introEnded && ready);
 
   const signedIn = session !== null;
 
+  return (
+    <View style={styles.root}>
+      {ready ? <AppStack signedIn={signedIn} isGuest={isGuest} /> : null}
+      {showIntro ? (
+        <Animated.View exiting={FadeOut.duration(450)} style={styles.overlay}>
+          <IntroSplash onFinished={onIntroEnded} />
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+// All the app's screens (the same Stack as before, now in its own function).
+function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }) {
   return (
     <Stack
       screenOptions={{
@@ -95,10 +110,15 @@ function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
-  splash: {
+  root: {
     flex: 1,
     backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
+  },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
 });
