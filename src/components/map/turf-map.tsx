@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 
 import { ZOOM, type MarkerHighlight, type TurfMapProps } from "@/components/map/types";
-import { colors } from "@/constants/theme";
+import { colors, isLightTheme } from "@/constants/theme";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -44,8 +44,8 @@ export function TurfMap({
         latitudeDelta: delta,
         longitudeDelta: delta,
       }}
-      userInterfaceStyle="dark" // iOS: dark Apple Maps
-      customMapStyle={DARK_MAP_STYLE} // Android: dark Google Maps
+      userInterfaceStyle={isLightTheme ? "light" : "dark"} // iOS: Apple Maps follows the app theme
+      customMapStyle={isLightTheme ? [] : DARK_MAP_STYLE} // Android: dark Google Maps on dark themes
       scrollEnabled={interactive}
       zoomEnabled={interactive}
       rotateEnabled={false}

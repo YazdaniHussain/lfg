@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
 
+import { colors } from "@/constants/theme";
+
 // The loading screen: one ball climbs the screen through three sports.
 //   Bottom left: the ball is bowled in, the batsman lofts it up ->
 //   right side: it turns into a football, a footballer volleys it higher ->
@@ -15,8 +17,9 @@ import Svg, { Circle, Line, Path, Polygon } from "react-native-svg";
 // during the animation, so it stays at the phone's full frame rate.
 
 const DURATION_MS = 3800;
-const LIME = "#C6FF00";
-const DARK = "#0B0B0B";
+// Drawn in the app's theme (the chosen app icon), from the very first frame.
+const LIME = colors.accent;
+const DARK = colors.background;
 
 // Moments on the timeline (0..1).
 const T_BOWL = 0.05; // ball enters from the right
@@ -579,7 +582,7 @@ const styles = StyleSheet.create({
   },
   racketHead: {
     borderColor: LIME,
-    backgroundColor: "rgba(198,255,0,0.12)", // the strings
+    backgroundColor: "transparent", // the strings
   },
   ring: {
     borderColor: LIME,
@@ -596,11 +599,11 @@ const styles = StyleSheet.create({
   letter: {
     color: LIME,
     fontWeight: "900",
-    textShadowColor: "rgba(198,255,0,0.55)",
+    textShadowColor: colors.accent,
     textShadowRadius: 18,
   },
   subtitle: {
-    color: "rgba(255,255,255,0.75)",
+    color: colors.textMuted,
     fontSize: 13,
     fontWeight: "700",
     letterSpacing: 4,

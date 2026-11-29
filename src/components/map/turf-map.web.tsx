@@ -8,7 +8,7 @@ import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-lea
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
 import { ZOOM, type LatLng, type MarkerHighlight, type TurfMapProps } from "@/components/map/types";
-import { colors } from "@/constants/theme";
+import { colors, isLightTheme } from "@/constants/theme";
 
 // Browser version. react-native-maps only works on phones, so on web Expo
 // loads THIS file instead (same name + ".web"). Leaflet draws the map using
@@ -132,7 +132,7 @@ export function TurfMap({
     >
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        className="lfg-dark-tiles"
+        className={isLightTheme ? undefined : "lfg-dark-tiles"}
         maxZoom={19}
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       />

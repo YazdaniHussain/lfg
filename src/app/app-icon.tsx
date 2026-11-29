@@ -1,23 +1,31 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, ZoomIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { PrimaryButton } from "@/components/form/primary-button";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { themeForIcon } from "@/constants/themes";
 import { APP_ICONS, useAppIcon } from "@/lib/app-icon";
 import { tapLight } from "@/lib/haptics";
 
-// ☰ -> App icon: pick one of 15 LFG logos. A live "home screen" preview at
-// the top shows how it looks next to other apps.
+// ☰ -> App icon: pick one of 15 LFG logos. Each logo brings a theme for the
+// whole app. Tap to preview (the icon on a home screen + a mini screen in
+// its theme), then Apply: the app restarts in the new theme.
 export default function AppIconScreen() {
-  const { icon, choose } = useAppIcon();
+  const { icon, apply } = useAppIcon();
+  const [pickedId, setPickedId] = useState(icon.id);
+  const picked = APP_ICONS.find((i) => i.id === pickedId) ?? icon;
+  const theme = themeForIcon(picked.id);
+  const changed = picked.id !== icon.id;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {/* Preview: the chosen icon on a pretend home screen. */}
       <Appear index={0} style={styles.preview}>
+        {/* The icon on a pretend home screen. */}
         <View style={styles.homeRow}>
           {["#3B82F6", "#F97316", "#A855F7"].map((c) => (
             <View key={c} style={styles.slot}>
@@ -26,49 +34,73 @@ export default function AppIconScreen() {
             </View>
           ))}
           <View style={styles.slot}>
-            {/* key: a new choice pops in (calm, timed zoom). */}
-            <Animated.View key={icon.id} entering={ZoomIn.duration(260).easing(Easing.out(Easing.cubic))}>
-              <Image source={icon.image} style={styles.homeIcon} contentFit="cover" />
+            <Animated.View key={picked.id} entering={ZoomIn.duration(260).easing(Easing.out(Easing.cubic))}>
+              <Image source={picked.image} style={styles.homeIcon} contentFit="cover" />
             </Animated.View>
             <Text style={styles.homeLabel}>LFG</Text>
           </View>
         </View>
-        <Animated.Text key={`name-${icon.id}`} entering={FadeIn.duration(200)} style={styles.previewName}>
-          {icon.name}
-          <Text style={styles.previewStyle}> · {icon.style}</Text>
-        </Animated.Text>
+
+        {/* A mini app screen drawn in the theme this icon brings. */}
+        <Animated.View
+          key={`theme-${theme.id}`}
+          entering={FadeIn.duration(250)}
+          style={[styles.mini, { backgroundColor: theme.colors.background, borderColor: theme.colors.border, borderRadius: theme.radius.lg }]}
+        >
+          <Text style={[styles.miniTitle, { color: theme.colors.accent }]}>LFG</Text>
+          <View style={[styles.miniCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border, borderRadius: theme.radius.md }]}>
+            <Text style={[styles.miniText, { color: theme.colors.text }]}>Red Soil Sports Park</Text>
+            <Text style={[styles.miniMuted, { color: theme.colors.textMuted }]}>Tonight · 7 PM · 3 spots left</Text>
+          </View>
+          <View style={[styles.miniButton, { backgroundColor: theme.colors.accent, borderRadius: theme.radius.pill }]}>
+            <Text style={[styles.miniButtonText, { color: theme.colors.onAccent }]}>Join game</Text>
+          </View>
+        </Animated.View>
+
+        <Text style={styles.previewName}>
+          {picked.name}
+          <Text style={styles.previewStyle}> · {theme.name} theme</Text>
+        </Text>
       </Appear>
 
-      <Text style={styles.note}>
-        {Platform.OS === "web"
-          ? "Your browser tab shows it straight away. Saved on this device."
-          : "Used on the Welcome screen and saved on this phone. The home-screen icon switches in the installable LFG app (Expo Go always shows its own icon)."}
-      </Text>
+      {changed ? (
+        <Animated.View entering={FadeIn.duration(200)}>
+          <PrimaryButton title={`Apply ${picked.name}`} onPress={() => apply(picked.id)} />
+          <Text style={styles.note}>The app restarts in the {theme.name} theme, starting with the intro.</Text>
+        </Animated.View>
+      ) : (
+        <Text style={styles.note}>
+          {Platform.OS === "web"
+            ? "In use. It's also your browser tab icon. Saved on this device."
+            : "In use. Saved on this phone. The home-screen icon switches in the installable LFG app (Expo Go always shows its own icon)."}
+        </Text>
+      )}
 
       <View style={styles.grid}>
         {APP_ICONS.map((item, index) => {
-          const selected = item.id === icon.id;
+          const selected = item.id === picked.id;
+          const inUse = item.id === icon.id;
           return (
             <Appear key={item.id} index={Math.min(index, 8)} style={styles.cell}>
               <PressableScale
                 onPress={() => {
                   tapLight();
-                  choose(item.id);
+                  setPickedId(item.id);
                 }}
                 style={[styles.tile, selected && styles.tileSelected]}
-                accessibilityLabel={`Use the ${item.name} icon`}
+                accessibilityLabel={`Preview the ${item.name} icon`}
               >
                 <Image source={item.image} style={styles.tileImage} contentFit="cover" transition={150} />
-                {selected ? (
-                  <Animated.View entering={ZoomIn.duration(200)} style={styles.check}>
+                {inUse ? (
+                  <View style={styles.inUse}>
                     <MaterialCommunityIcons name="check" size={14} color={colors.onAccent} />
-                  </Animated.View>
+                  </View>
                 ) : null}
                 <Text style={[styles.tileName, selected && styles.tileNameSelected]} numberOfLines={1}>
                   {item.name}
                 </Text>
                 <Text style={styles.tileStyle} numberOfLines={1}>
-                  {item.style}
+                  {themeForIcon(item.id).name} theme
                 </Text>
               </PressableScale>
             </Appear>
@@ -128,23 +160,55 @@ const styles = StyleSheet.create({
     borderRadius: ICON * 0.24,
   },
   homeLabel: {
-    color: colors.text,
+    color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "600",
   },
+  mini: {
+    alignSelf: "stretch",
+    borderWidth: 1.5,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  miniTitle: {
+    fontSize: fontSize.xl,
+    fontWeight: "900",
+  },
+  miniCard: {
+    borderWidth: 1,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  miniText: {
+    fontSize: fontSize.md,
+    fontWeight: "800",
+  },
+  miniMuted: {
+    fontSize: fontSize.sm,
+  },
+  miniButton: {
+    alignSelf: "flex-start",
+    paddingVertical: 6,
+    paddingHorizontal: spacing.lg,
+  },
+  miniButtonText: {
+    fontSize: fontSize.sm,
+    fontWeight: "900",
+  },
   previewName: {
-    color: colors.accent,
+    color: "#FFFFFF",
     fontSize: fontSize.lg,
     fontWeight: "900",
   },
   previewStyle: {
-    color: colors.textMuted,
+    color: "#B9B2CC",
     fontSize: fontSize.sm,
     fontWeight: "600",
   },
   note: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+    marginTop: spacing.xs,
   },
   grid: {
     flexDirection: "row",
@@ -171,7 +235,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: radius.md,
   },
-  check: {
+  inUse: {
     position: "absolute",
     top: spacing.sm + 4,
     right: spacing.sm + 4,

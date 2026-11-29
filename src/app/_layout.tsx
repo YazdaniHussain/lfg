@@ -7,7 +7,7 @@ import Animated, { FadeOut } from "react-native-reanimated";
 import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { AppIconProvider } from "@/lib/app-icon";
-import { colors } from "@/constants/theme";
+import { colors, isLightTheme } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { NotificationsProvider } from "@/lib/notifications";
 import { useWebTitle } from "@/lib/use-web-title";
@@ -16,7 +16,7 @@ export default function RootLayout() {
   useWebTitle(); // browser tab says "LFG"
   return (
     <AuthProvider>
-      <StatusBar style="light" />
+      <StatusBar style={isLightTheme ? "dark" : "light"} />
       {/* Live unread count + the banner that slides in when one arrives. */}
       <NotificationsProvider>
         {/* Draws the "icon grows into the next screen" effect above every screen. */}

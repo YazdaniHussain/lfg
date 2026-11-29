@@ -161,12 +161,13 @@ function ProfitBar({ index, profit, scale, upH, downH, current, picked, onPress 
   const room = profit >= 0 ? upH : downH;
   const barStyle = useAnimatedStyle(() => ({ height: profit === 0 ? 2 : Math.max(3, grow.get() * room) }));
 
-  const colour = profit < 0 ? colors.danger : current ? colors.accent : "#7FA300"; // older profit bars a darker lime
+  const colour = profit < 0 ? colors.danger : colors.accent;
+  const faded = profit >= 0 && !current ? { opacity: 0.55 } : null; // older profit bars: a softer accent
 
   return (
     <Pressable onPress={onPress} style={styles.column} hitSlop={4}>
       <View style={[styles.half, { height: upH, justifyContent: "flex-end" }]}>
-        {profit >= 0 ? <Animated.View style={[styles.bar, styles.barUp, { backgroundColor: colour }, picked && styles.barPicked, barStyle]} /> : null}
+        {profit >= 0 ? <Animated.View style={[styles.bar, styles.barUp, { backgroundColor: colour }, faded, picked && styles.barPicked, barStyle]} /> : null}
       </View>
       <View style={[styles.half, { height: downH, justifyContent: "flex-start" }]}>
         {profit < 0 ? <Animated.View style={[styles.bar, styles.barDown, { backgroundColor: colour }, picked && styles.barPicked, barStyle]} /> : null}

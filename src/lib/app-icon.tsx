@@ -1,16 +1,20 @@
-// "App icon": 15 LFG logos to choose from (☰ -> App icon).
+// "App icon": 15 LFG logos to choose from (☰ -> App icon). The icon also
+// picks the app's THEME (constants/themes.ts): the 9 Gen Z icons have their
+// own, the rest use Classic.
 //
 // The choice is a device preference (like dark mode), saved on this phone /
-// browser with AsyncStorage. It is used:
-//   - on the web: as the browser tab icon (favicon), switched straight away
-//   - in the app: on the Welcome screen and in the picker
-// Changing the real home-screen icon needs the installable app (an EAS
-// build with alternate icons); Expo Go always shows its own icon.
+// browser in a store that can be read instantly at startup (theme-store.ts),
+// because the colours must be known before any screen is drawn. Applying a
+// new icon saves it and restarts the app, so everything (even the loading
+// intro) comes back in the new theme. It is also used as the web tab icon
+// and on the Welcome screen. The real home-screen icon needs the installable
+// app (alternate icons); Expo Go always shows its own icon.
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { DevSettings, Platform } from "react-native";
+
+import { readIconIdSync, writeIconIdSync } from "@/lib/theme-store";
 
 export type AppIcon = {
   id: string;
@@ -39,25 +43,23 @@ export const APP_ICONS: AppIcon[] = [
 ];
 
 const DEFAULT_ID = "chrome-grid";
-const KEY = "lfg.app-icon";
 
 const byId = (id: string | null) => APP_ICONS.find((i) => i.id === id) ?? APP_ICONS[0];
 
-type AppIconContextValue = { icon: AppIcon; choose: (id: string) => void };
-const AppIconContext = createContext<AppIconContextValue>({ icon: byId(DEFAULT_ID), choose: () => {} });
+type AppIconContextValue = { icon: AppIcon; apply: (id: string) => void };
+const AppIconContext = createContext<AppIconContextValue>({ icon: byId(DEFAULT_ID), apply: () => {} });
+
+// Restart the app so every screen is drawn again in the new theme.
+function restartApp() {
+  if (Platform.OS === "web") {
+    window.location.reload();
+  } else {
+    DevSettings.reload(); // Expo Go / development; the installable app will use expo-updates
+  }
+}
 
 export function AppIconProvider({ children }: { children: ReactNode }) {
-  const [id, setId] = useState<string>(DEFAULT_ID);
-
-  // Read the saved choice once.
-  useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((saved) => {
-        if (saved) setId(saved);
-      })
-      .catch(() => {}); // storage blocked: keep the default
-  }, []);
-
+  const [id] = useState<string>(() => readIconIdSync() ?? DEFAULT_ID);
   const icon = byId(id);
 
   // Web: the browser tab icon follows the choice.
@@ -74,12 +76,13 @@ export function AppIconProvider({ children }: { children: ReactNode }) {
     link.href = uri;
   }, [icon]);
 
-  function choose(next: string) {
-    setId(next);
-    AsyncStorage.setItem(KEY, next).catch(() => {});
+  // Save the new icon (+ its theme) and restart in it.
+  function apply(next: string) {
+    writeIconIdSync(next);
+    restartApp();
   }
 
-  return <AppIconContext.Provider value={{ icon, choose }}>{children}</AppIconContext.Provider>;
+  return <AppIconContext.Provider value={{ icon, apply }}>{children}</AppIconContext.Provider>;
 }
 
 export function useAppIcon() {

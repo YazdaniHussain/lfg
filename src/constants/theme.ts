@@ -2,18 +2,15 @@
 
 import { Platform, type TextStyle } from "react-native";
 
-export const colors = {
-  background: "#0B0B0B", // near-black page background
-  card: "#161616", // cards sit slightly lighter than the page
-  border: "#262626",
-  accent: "#C6FF00", // the one bright lime accent
-  onAccent: "#0B0B0B", // text placed on top of lime
-  text: "#FFFFFF",
-  textMuted: "#8A8A8A",
-  danger: "#FF5C5C",
-  dangerSurface: "#2A1212", // background of error boxes
-  accentSurface: "#1A1F0D", // card colour with a hint of lime (focused inputs)
-};
+import { themeForIcon } from "@/constants/themes";
+import { readIconIdSync } from "@/lib/theme-store";
+
+// The theme comes from the chosen app icon (☰ -> App icon), read at startup
+// before any screen is drawn. Changing the icon restarts the app in the new
+// theme (see lib/app-icon.tsx). The themes live in constants/themes.ts.
+export const theme = themeForIcon(readIconIdSync());
+export const colors = theme.colors;
+export const isLightTheme = theme.light;
 
 export const spacing = {
   xs: 4,
@@ -24,12 +21,7 @@ export const spacing = {
   xxl: 32,
 };
 
-export const radius = {
-  sm: 8,
-  md: 14,
-  lg: 20,
-  pill: 999, // fully rounded ends
-};
+export const radius = theme.radius; // sm / md / lg / pill (fully rounded ends in most themes)
 
 export const fontSize = {
   sm: 12,
