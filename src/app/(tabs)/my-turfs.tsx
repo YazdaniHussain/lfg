@@ -2,13 +2,16 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { limeRefresh } from "@/components/lime-refresh";
 import { DocCheckPill } from "@/components/owner/docs-badge";
 import { StatusPill } from "@/components/owner/status-pill";
 import { PressableScale } from "@/components/pressable-scale";
+import { SkeletonList } from "@/components/skeleton";
 import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchMyTurfs, type MyTurf } from "@/lib/owner";
@@ -19,21 +22,29 @@ export default function MyTurfsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [refreshing, setRefreshing] = useState(false); // pull to refresh
+
   // Reload whenever this tab comes into view (e.g. after listing a turf).
-  useFocusEffect(
-    useCallback(() => {
-      fetchMyTurfs()
-        .then((rows) => {
-          setTurfs(rows);
-          setError(null);
-        })
-        .catch((e: Error) => setError(e.message))
-        .finally(() => setLoading(false));
-    }, [])
-  );
+  const load = useCallback(() => {
+    fetchMyTurfs()
+      .then((rows) => {
+        setTurfs(rows);
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
+  }, []);
+  useFocusEffect(load);
 
   if (loading) {
-    return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
+    return (
+      <View style={styles.screen}>
+        <SkeletonList count={3} />
+      </View>
+    );
   }
 
   return (
@@ -42,6 +53,10 @@ export default function MyTurfsScreen() {
       contentContainerStyle={styles.content}
       data={turfs}
       keyExtractor={(t) => t.id}
+      refreshControl={limeRefresh(refreshing, () => {
+        setRefreshing(true);
+        load();
+      })}
       ListHeaderComponent={
         <View style={styles.header}>
           <PrimaryButton title="+ List a new turf" onPress={() => router.push("/list-turf")} />
@@ -49,11 +64,11 @@ export default function MyTurfsScreen() {
         </View>
       }
       ListEmptyComponent={
-        <Appear index={1} style={styles.empty}>
-          <MaterialCommunityIcons name="soccer-field" size={56} color={colors.accent} />
-          <Text style={styles.emptyTitle}>No turfs yet</Text>
-          <Text style={styles.muted}>List your first turf. It goes live as soon as it passes the checks.</Text>
-        </Appear>
+        <EmptyState
+          icon="soccer-field"
+          title="No turfs yet"
+          text="List your first turf. It goes live as soon as it passes the checks."
+        />
       }
       renderItem={({ item, index }) => (
         <Appear index={index}>
@@ -105,10 +120,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  centre: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   header: {
     gap: spacing.sm,
     marginBottom: spacing.sm,
@@ -149,16 +160,6 @@ const styles = StyleSheet.create({
   muted: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
   },
   error: {
     color: colors.danger,

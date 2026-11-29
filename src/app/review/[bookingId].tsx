@@ -216,10 +216,6 @@ function Review({ bookingId }: { bookingId: string }) {
 const PHOTO = 92;
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     padding: spacing.xl,
     gap: spacing.xl,

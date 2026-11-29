@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { tapLight } from "@/lib/haptics";
 import { formatRupees } from "@/lib/pricing";
 
 export const FAKE_PAYMENT_MS = 1000;
@@ -23,6 +24,7 @@ export function PaymentProgress({ amount }: { amount: number }) {
   const pulse = useSharedValue(1);
 
   useEffect(() => {
+    tapLight(); // phones: a small tap as payment starts
     fill.set(withTiming(1, { duration: FAKE_PAYMENT_MS, easing: Easing.inOut(Easing.quad) }));
     pulse.set(withRepeat(withSequence(withTiming(1.12, { duration: 350 }), withTiming(1, { duration: 350 })), -1));
   }, [fill, pulse]);

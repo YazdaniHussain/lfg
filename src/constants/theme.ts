@@ -1,5 +1,7 @@
 // One place for the app's look. Change a value here and every screen follows.
 
+import { Platform, type TextStyle } from "react-native";
+
 export const colors = {
   background: "#0B0B0B", // near-black page background
   card: "#161616", // cards sit slightly lighter than the page
@@ -37,3 +39,8 @@ export const fontSize = {
   xxl: 28,
   hero: 96,
 };
+
+// Web only: hide the browser's own focus rectangle on text inputs (our inputs
+// show focus with their lime border). Chromium draws its "auto" ring even at
+// width 0, so the outline style itself has to be "none". Phones ignore it.
+export const noFocusRing = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as unknown as TextStyle;

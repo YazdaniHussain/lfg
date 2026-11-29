@@ -8,6 +8,7 @@ import { PrimaryButton } from "@/components/form/primary-button";
 import { PlayerDots } from "@/components/games/player-dots";
 import { RequirePlayer } from "@/components/require-player";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { buzzSuccess } from "@/lib/haptics";
 import { claimSpotByCode, fetchBookingPreview, type BookingPreview } from "@/lib/games";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
@@ -56,6 +57,7 @@ function Claim({ code }: { code: string }) {
     try {
       const bookingId = await claimSpotByCode(code);
       setClaimedBookingId(bookingId);
+      buzzSuccess();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't join this booking.");
     } finally {

@@ -7,7 +7,7 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 import { Avatar } from "@/components/avatar";
 import { PressableScale } from "@/components/pressable-scale";
 import { RequirePlayer } from "@/components/require-player";
-import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { searchPlayers, type PlayerSearchResult } from "@/lib/profiles";
 
 export default function SearchScreen() {
@@ -70,7 +70,7 @@ function Search() {
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
-          style={styles.input}
+          style={[styles.input, noFocusRing]}
         />
         {searching ? <ActivityIndicator size="small" color={colors.accent} /> : null}
       </View>

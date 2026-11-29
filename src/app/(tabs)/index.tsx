@@ -1,14 +1,17 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
+import { EmptyState } from "@/components/empty-state";
 import { FindBar } from "@/components/find-bar";
 import { SegmentedControl } from "@/components/form/segmented-control";
+import { limeRefresh } from "@/components/lime-refresh";
 import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
+import { SkeletonGrid } from "@/components/skeleton";
 import { TournamentStrip } from "@/components/tournaments/tournament-strip";
 import { TurfCard } from "@/components/turf-card";
 import { SPORT_ICONS } from "@/constants/sports";
@@ -33,6 +36,7 @@ export default function Home() {
 
   // Bumping this number re-runs the loading effect below ("Try again" button).
   const [reloadCount, setReloadCount] = useState(0);
+  const [refreshing, setRefreshing] = useState(false); // pull to refresh
   const { session, profile } = useAuth();
   const isPlayer = session !== null && profile?.role === "player";
   const [plans, setPlans] = useState<Map<string, MapPlan>>(new Map()); // turfs you're going to
@@ -102,8 +106,18 @@ export default function Home() {
         setError(null);
       })
       .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   }, [reloadCount]);
+
+  // Pull down on the grid: re-read turfs (and your plans) without the skeleton.
+  function refresh() {
+    setRefreshing(true);
+    setReloadCount((n) => n + 1);
+    if (isPlayer) fetchMyMapPlans().then(setPlans).catch(() => {});
+  }
 
   function retry() {
     setLoading(true);
@@ -147,7 +161,7 @@ export default function Home() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />
+        <SkeletonGrid />
       ) : error ? (
         <View style={styles.centre}>
           <Text style={styles.errorText}>{`Couldn't load turfs: ${error}`}</Text>
@@ -218,7 +232,10 @@ export default function Home() {
           contentContainerStyle={styles.list}
           // The highlighted tournaments strip sits above the turf grid (hidden when there are none).
           ListHeaderComponent={<TournamentStrip />}
-          ListEmptyComponent={<Text style={styles.note}>No turfs yet.</Text>}
+          refreshControl={limeRefresh(refreshing, refresh)}
+          ListEmptyComponent={
+            <EmptyState icon="soccer-field" title="No turfs yet" text="Turfs near you will show up here. Pull down to refresh." />
+          }
         />
       )}
     </View>

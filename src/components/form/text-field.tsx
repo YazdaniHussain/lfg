@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
-import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 
 type Props = TextInputProps & {
   label: string;
@@ -42,7 +42,7 @@ export function TextField({
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
           placeholderTextColor={colors.textMuted}
-          style={[styles.input, style]}
+          style={[styles.input, noFocusRing, style]}
           secureTextEntry={secureTextEntry && hidden}
           onFocus={(event) => {
             setFocused(true);

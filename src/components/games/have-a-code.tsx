@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
-import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 
 // "Have a code?" -> type a friend's booking code -> open its claim page.
 export function HaveACode() {
@@ -43,7 +43,7 @@ export function HaveACode() {
         autoFocus
         maxLength={12}
         onSubmitEditing={go}
-        style={styles.input}
+        style={[styles.input, noFocusRing]}
       />
       <PressableScale style={[styles.go, !valid && styles.goOff]} onPress={go} disabled={!valid}>
         <MaterialCommunityIcons name="arrow-right" size={22} color={colors.onAccent} />

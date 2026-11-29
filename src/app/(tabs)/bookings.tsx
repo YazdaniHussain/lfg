@@ -1,13 +1,13 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
 import { DateChips } from "@/components/date-chips";
-import { PrimaryButton } from "@/components/form/primary-button";
+import { EmptyState } from "@/components/empty-state";
 import { SlotBookingsCard } from "@/components/owner/slot-bookings-card";
 import { PressableScale } from "@/components/pressable-scale";
+import { SkeletonList } from "@/components/skeleton";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchTurfBookings, type SlotBookings, type TurfBookingRow } from "@/lib/games";
 import { fetchMyTurfs, type MyTurf } from "@/lib/owner";
@@ -87,17 +87,21 @@ export default function OwnerBookingsScreen() {
   const shownTotal = useCountUp(dayTotal);
 
   if (loadingTurfs) {
-    return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
+    return (
+      <View style={styles.screen}>
+        <SkeletonList count={4} thumb={false} />
+      </View>
+    );
   }
   if (turfs.length === 0) {
     return (
-      <View style={styles.centre}>
-        <MaterialCommunityIcons name="clipboard-text-outline" size={56} color={colors.textMuted} />
-        <Text style={styles.emptyTitle}>No turfs yet</Text>
-        <Text style={styles.muted}>List a turf and its bookings will show up here.</Text>
-        <View style={styles.cta}>
-          <PrimaryButton title="+ List a turf" onPress={() => router.push("/list-turf")} />
-        </View>
+      <View style={styles.screen}>
+        <EmptyState
+          icon="clipboard-text-outline"
+          title="No turfs yet"
+          text="List a turf and its bookings will show up here."
+          action={{ label: "+ List a turf", onPress: () => router.push("/list-turf") }}
+        />
       </View>
     );
   }
@@ -190,18 +194,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
-  centre: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.sm,
-  },
-  cta: {
-    alignSelf: "stretch",
-    marginTop: spacing.lg,
-  },
   turfRow: {
     gap: spacing.sm,
   },
@@ -265,16 +257,6 @@ const styles = StyleSheet.create({
   },
   spinner: {
     marginTop: spacing.xl,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
-  },
-  muted: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    textAlign: "center",
   },
   mutedCentre: {
     color: colors.textMuted,

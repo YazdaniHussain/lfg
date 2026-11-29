@@ -1,14 +1,17 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
-import { HaveACode } from "@/components/games/have-a-code";
 import { GameCard } from "@/components/games/game-card";
+import { HaveACode } from "@/components/games/have-a-code";
 import { TournamentGameCard } from "@/components/games/tournament-game-card";
+import { limeRefresh } from "@/components/lime-refresh";
+import { SkeletonList } from "@/components/skeleton";
 import { colors, fontSize, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchMyGames, groupOf, isPayer, type GameGroup, type MyGame } from "@/lib/games";
@@ -36,22 +39,27 @@ export default function MyGamesScreen() {
   const [tab, setTab] = useState<GameGroup>("upcoming");
   const [loadedAt, setLoadedAt] = useState(0); // when the list was fetched: decides past vs upcoming
 
-  // Reload every time the tab comes into view (after booking, cancelling...).
-  useFocusEffect(
-    useCallback(() => {
-      if (!session) return;
-      Promise.all([fetchMyGames(), fetchMyReviews(), fetchMyTournamentEntries()])
-        .then(([rows, mine, myEntries]) => {
-          setGames(rows);
-          setReviews(mine);
-          setEntries(myEntries);
-          setLoadedAt(Date.now());
-          setError(null);
-        })
-        .catch((e: Error) => setError(e.message))
-        .finally(() => setLoading(false));
-    }, [session])
-  );
+  const [refreshing, setRefreshing] = useState(false); // pull to refresh
+
+  // Reload every time the tab comes into view (after booking, cancelling...)
+  // and when you pull the list down.
+  const load = useCallback(() => {
+    if (!session) return;
+    Promise.all([fetchMyGames(), fetchMyReviews(), fetchMyTournamentEntries()])
+      .then(([rows, mine, myEntries]) => {
+        setGames(rows);
+        setReviews(mine);
+        setEntries(myEntries);
+        setLoadedAt(Date.now());
+        setError(null);
+      })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
+  }, [session]);
+  useFocusEffect(load);
 
   if (!session) {
     return (
@@ -98,7 +106,7 @@ export default function MyGamesScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={styles.spinner} size="large" color={colors.accent} />
+        <SkeletonList />
       ) : (
         <FlatList
           // key: switching tabs re-mounts the list so the cards stagger in again.
@@ -107,14 +115,11 @@ export default function MyGamesScreen() {
           keyExtractor={(g) => g.id}
           contentContainerStyle={styles.list}
           ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
-          ListEmptyComponent={
-            <Appear index={0} style={styles.empty}>
-              <MaterialCommunityIcons name="calendar-blank-outline" size={48} color={colors.textMuted} />
-              <Text style={styles.muted}>
-                {tab === "upcoming" ? "No upcoming games. Find a slot on Home!" : `No ${tab} games.`}
-              </Text>
-            </Appear>
-          }
+          refreshControl={limeRefresh(refreshing, () => {
+            setRefreshing(true);
+            load();
+          })}
+          ListEmptyComponent={<EmptyGames tab={tab} />}
           renderItem={({ item, index }) => (
             <Appear index={index}>
               {item.kind === "tournament" ? (
@@ -135,6 +140,24 @@ export default function MyGamesScreen() {
   );
 }
 
+// What each tab says when it's empty.
+function EmptyGames({ tab }: { tab: GameGroup }) {
+  if (tab === "upcoming") {
+    return (
+      <EmptyState
+        icon="calendar-blank-outline"
+        title="No upcoming games"
+        text="Book a slot or join an open game, and your pass shows up here."
+        action={{ label: "Find a game", onPress: () => router.push("/find") }}
+      />
+    );
+  }
+  if (tab === "past") {
+    return <EmptyState icon="history" title="No past games yet" text="Games you've played count towards your stats and streak." />;
+  }
+  return <EmptyState icon="calendar-remove-outline" title="Nothing cancelled" text="Cancelled bookings and refunds show up here." />;
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -144,9 +167,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingBottom: spacing.sm,
     gap: spacing.md,
-  },
-  spinner: {
-    marginTop: spacing.xxl,
   },
   list: {
     padding: spacing.lg,
@@ -164,11 +184,6 @@ const styles = StyleSheet.create({
   loginButton: {
     alignSelf: "stretch",
     marginTop: spacing.lg,
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
   },
   emptyTitle: {
     color: colors.text,

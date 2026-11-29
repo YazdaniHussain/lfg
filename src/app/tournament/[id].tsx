@@ -392,10 +392,6 @@ function Stat({ value, label, highlight }: { value: string; label: string; highl
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   content: {
     padding: spacing.lg,
     gap: spacing.lg,

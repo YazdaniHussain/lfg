@@ -23,11 +23,15 @@ pause between check and write), to show what happens without it.
 | | With lock (`join_slot`) | Without lock (`join_slot_unsafe`) |
 |---|---|---|
 | Join attempts (9 at once × 20 rounds) | 180 | 180 |
-| Successful joins (should be 60) | **60** | **172** |
+| Successful joins (should be 60) | **60** | **164** |
 | Rounds with exactly 3 winners | **20 of 20** | **0 of 20** |
 | Overbooked slots | **0 of 20** | **20 of 20** (26-28 players in 22-player slots) |
 
 Same requests, same timing. The only difference is one line: `FOR UPDATE`.
+
+Last run: 29 Nov 2026 (Step 19 final check), same result as the first run in Step 6.
+Afterwards `join_slot_unsafe` was dropped from the live database (033_final_security.sql);
+to repeat the demo, create it again from `scripts/race-unsafe.sql` and drop it when done.
 
 (The unsafe version keeps only a counter, so its "spot rows" don't match
 `booked_count`; the real `join_slot` also has a unique index on active spot
@@ -36,7 +40,7 @@ numbers as a second safety net.)
 <!-- safe:start -->
 ## With the lock: join_slot (SELECT ... FOR UPDATE)
 
-Run on 2026-11-27 08:31 UTC against Red Soil Sports Park (22 players per slot).
+Run on 2026-11-29 07:45 UTC against Red Soil Sports Park (22 players per slot).
 
 | Measure | Result |
 |---|---|
@@ -47,7 +51,7 @@ Run on 2026-11-27 08:31 UTC against Red Soil Sports Park (22 players per slot).
 | Rejected | 120 |
 | Rounds with exactly 3 winners | 20 of 20 |
 | **Overbooked slots** | **0** |
-| Total time | 13.4 s |
+| Total time | 13.9 s |
 
 Rejection reasons:
   - "Sorry, this game is full.": 120
@@ -56,41 +60,41 @@ Rejection reasons:
 <!-- unsafe:start -->
 ## Without the lock: join_slot_unsafe
 
-Run on 2026-11-27 08:34 UTC against Red Soil Sports Park (22 players per slot).
+Run on 2026-11-29 07:46 UTC against Red Soil Sports Park (22 players per slot).
 
 | Measure | Result |
 |---|---|
 | Rounds (one fresh slot each) | 20 |
 | Players joining at the same moment per round | 9 (for 3 spots) |
 | Join attempts | 180 |
-| Successful joins | 172 (expected 60) |
-| Rejected | 8 |
+| Successful joins | 164 (expected 60) |
+| Rejected | 16 |
 | Rounds with exactly 3 winners | 0 of 20 |
 | **Overbooked slots** | **20** |
-| Total time | 14.0 s |
+| Total time | 13.2 s |
 
 Rejection reasons:
-  - "Sorry, this game is full.": 8
+  - "Sorry, this game is full.": 16
 
 Problems found:
-- slot 06c127a2: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 12a4c575: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 1a7cdfd3: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 21374ee4: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 2ae9143b: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 4be12d3e: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 4bfa500d: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 529a74e1: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot 566b958e: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot 5b465c3e: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 6cd197c3: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot 77cf22f8: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 79562db3: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot 7fa106c8: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot 940d1e2f: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot b1b0d0b7: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot d307e825: booked 26 > capacity 22; booked_count 26 but 19 spot rows
-- slot e3197659: booked 28 > capacity 22; booked_count 28 but 19 spot rows
-- slot eb80a673: booked 27 > capacity 22; booked_count 27 but 19 spot rows
-- slot fac3c269: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot 0ef79e89: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 16c008be: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 1f59fdde: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 244b6b0a: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 3052ec1f: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot 3211976d: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot 327e574d: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 338c4e13: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 57e21323: booked 26 > capacity 22; booked_count 26 but 19 spot rows
+- slot 653759f4: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 8c40d35f: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot 8f0c7f42: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot b78d58d5: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot c70a66ed: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot d217880e: booked 26 > capacity 22; booked_count 26 but 19 spot rows
+- slot de6f16e7: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot e1eda944: booked 26 > capacity 22; booked_count 26 but 19 spot rows
+- slot f1dc7691: booked 28 > capacity 22; booked_count 28 but 19 spot rows
+- slot f79b3776: booked 27 > capacity 22; booked_count 27 but 19 spot rows
+- slot fd1fe5a0: booked 28 > capacity 22; booked_count 28 but 19 spot rows
 <!-- unsafe:end -->

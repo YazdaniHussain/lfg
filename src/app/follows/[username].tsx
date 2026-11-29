@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-nativ
 
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
+import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { PressableScale } from "@/components/pressable-scale";
@@ -88,10 +89,11 @@ function Follows({ username, initialKind }: { username: string | null; initialKi
           keyExtractor={(r) => `${r.kind}-${r.ref}`}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <Appear index={0} style={styles.empty}>
-              <MaterialCommunityIcons name="account-group-outline" size={44} color={colors.textMuted} />
-              <Text style={styles.muted}>{kind === "followers" ? "No followers yet." : "Not following anyone yet."}</Text>
-            </Appear>
+            <EmptyState
+              icon="account-group-outline"
+              title={kind === "followers" ? "No followers yet" : "Not following anyone yet"}
+              text={kind === "followers" ? "Play games and share your stickers to get noticed." : "Follow players and turfs to hear about their games."}
+            />
           }
           renderItem={({ item, index }) => (
             <Appear index={index}>
@@ -181,11 +183,6 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontSize: fontSize.sm,
     fontWeight: "700",
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
   },
   muted: {
     color: colors.textMuted,

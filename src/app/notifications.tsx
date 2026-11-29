@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Stack, type Href } from "expo-router";
-import { useEffect, useState, type ComponentProps } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState, type ComponentProps } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown, LinearTransition } from "react-native-reanimated";
 
-import { Appear } from "@/components/appear";
+import { EmptyState } from "@/components/empty-state";
+import { limeRefresh } from "@/components/lime-refresh";
 import { PressableScale } from "@/components/pressable-scale";
+import { SkeletonList } from "@/components/skeleton";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { NOTIFICATION_ICONS, timeAgo, type AppNotification } from "@/lib/notification-types";
 import { fetchNotifications, useNotifications } from "@/lib/notifications";
@@ -18,12 +20,18 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [refreshing, setRefreshing] = useState(false); // pull to refresh
+
+  const load = useCallback(() => {
     fetchNotifications()
       .then(setItems)
       .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   }, []);
+  useEffect(load, [load]);
 
   // A notification that arrives while the inbox is open slides in at the top.
   const shown = latest && !items.some((n) => n.id === latest.id) ? [latest, ...items] : items;
@@ -59,7 +67,7 @@ export default function NotificationsScreen() {
         }}
       />
       {loading ? (
-        <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />
+        <SkeletonList thumb={false} />
       ) : (
         <FlatList
           style={styles.screen}
@@ -67,12 +75,12 @@ export default function NotificationsScreen() {
           data={shown}
           keyExtractor={(n) => n.id}
           ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
+          refreshControl={limeRefresh(refreshing, () => {
+            setRefreshing(true);
+            load();
+          })}
           ListEmptyComponent={
-            <Appear index={0} style={styles.empty}>
-              <MaterialCommunityIcons name="bell-sleep-outline" size={56} color={colors.textMuted} />
-              <Text style={styles.emptyTitle}>All quiet</Text>
-              <Text style={styles.muted}>Joins, bookings and turf updates will show up here.</Text>
-            </Appear>
+            <EmptyState icon="bell-sleep-outline" title="All quiet" text="Joins, bookings and turf updates will show up here." />
           }
           renderItem={({ item, index }) => (
             // layout: when a new one arrives, the rest glide down smoothly.
@@ -120,10 +128,6 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     gap: spacing.sm,
-  },
-  centre: {
-    flex: 1,
-    backgroundColor: colors.background,
   },
   headerButton: {
     paddingHorizontal: spacing.lg,
@@ -191,21 +195,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.accent,
     marginTop: 6,
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
-  },
-  muted: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    textAlign: "center",
   },
   error: {
     color: colors.danger,

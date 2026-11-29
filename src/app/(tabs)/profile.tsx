@@ -10,6 +10,7 @@ import { AccountSwitcher } from "@/components/account-switcher";
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
 import { HeaderActions } from "@/components/header-actions";
+import { limeRefresh } from "@/components/lime-refresh";
 import { PressableScale } from "@/components/pressable-scale";
 import { ProfileMenu } from "@/components/profile-menu";
 import { ProfilePhotos } from "@/components/reviews/profile-photos";
@@ -58,27 +59,39 @@ export default function ProfileScreen() {
       .catch(() => setFollow(null));
   }, []);
 
-  // Fresh numbers every time the tab comes into view.
-  useFocusEffect(
-    useCallback(() => {
-      if (!session) return;
-      loadCounts();
-      if (isOwner) {
-        fetchMyTurfs()
-          .then(setMyTurfs)
-          .catch(() => setMyTurfs([]));
-        return;
-      }
+  // Fresh numbers every time the tab comes into view (and on pull to refresh).
+  const loadAll = useCallback(async () => {
+    if (!session) return;
+    loadCounts();
+    if (isOwner) {
+      await fetchMyTurfs()
+        .then(setMyTurfs)
+        .catch(() => setMyTurfs([]));
+      return;
+    }
+    await Promise.all([
       fetchMyStats()
         .then(setStats)
-        .catch(() => setStats(null));
-      if (username) {
-        fetchPublicProfile(username)
-          .then((p) => setPhotos(p?.photos ?? []))
-          .catch(() => setPhotos([]));
-      }
-    }, [session, isOwner, username, loadCounts])
+        .catch(() => setStats(null)),
+      username
+        ? fetchPublicProfile(username)
+            .then((p) => setPhotos(p?.photos ?? []))
+            .catch(() => setPhotos([]))
+        : null,
+    ]);
+  }, [session, isOwner, username, loadCounts]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAll();
+    }, [loadAll])
   );
+
+  const [refreshing, setRefreshing] = useState(false);
+  function refresh() {
+    setRefreshing(true);
+    loadAll().finally(() => setRefreshing(false));
+  }
 
   // Live: someone follows you (or your turf) -> you get a notification ->
   // refresh the counts right then, while you're looking at the tab.
@@ -162,7 +175,11 @@ export default function ProfileScreen() {
     router.push({ pathname: "/follows/[username]", params: { username: username ?? "me", kind } });
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={session ? limeRefresh(refreshing, refresh) : undefined}
+    >
       {/* One row: photo (tap to change), then games / followers / following. */}
       <Appear index={0} style={styles.top}>
         <PressableScale onPress={changeAvatar} disabled={uploading} accessibilityLabel="Change profile photo">

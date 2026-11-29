@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { colors, radius } from "@/constants/theme";
+import { buzzSuccess } from "@/lib/haptics";
 
 const DOTS = 12;
 const BURST_DISTANCE = 90;
@@ -23,6 +24,7 @@ export function SuccessBurst() {
   const tickScale = useSharedValue(0);
 
   useEffect(() => {
+    buzzSuccess(); // phones: a "done!" buzz with the tick
     tickScale.set(withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) }));
     progress.set(withDelay(80, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) })));
   }, [progress, tickScale]);

@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
-import { PrimaryButton } from "@/components/form/primary-button";
+import { EmptyState } from "@/components/empty-state";
 import { BusiestDays } from "@/components/insights/busiest-days";
 import { EarningsBars } from "@/components/insights/earnings-bars";
 import { ExpensesSection } from "@/components/insights/expenses-section";
@@ -14,6 +14,7 @@ import { PeriodCards } from "@/components/insights/period-cards";
 import { ProfitSection } from "@/components/insights/profit-section";
 import { SectionCard } from "@/components/insights/section-card";
 import { PressableScale } from "@/components/pressable-scale";
+import { SkeletonList } from "@/components/skeleton";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchInsights, type Insights } from "@/lib/insights";
 import { fetchMyTurfs, type MyTurf } from "@/lib/owner";
@@ -80,17 +81,21 @@ export default function InsightsScreen() {
   }
 
   if (!turfs || (!data && !error)) {
-    return <ActivityIndicator style={styles.centre} size="large" color={colors.accent} />;
+    return (
+      <View style={styles.screen}>
+        <SkeletonList count={4} thumb={false} />
+      </View>
+    );
   }
   if (turfs.length === 0) {
     return (
-      <View style={styles.centre}>
-        <MaterialCommunityIcons name="chart-bar" size={56} color={colors.textMuted} />
-        <Text style={styles.emptyTitle}>No turfs yet</Text>
-        <Text style={styles.muted}>List a turf and your earnings, busy hours and profit will show up here.</Text>
-        <View style={styles.cta}>
-          <PrimaryButton title="+ List a turf" onPress={() => router.push("/list-turf")} />
-        </View>
+      <View style={styles.screen}>
+        <EmptyState
+          icon="chart-bar"
+          title="No turfs yet"
+          text="List a turf and your earnings, busy hours and profit will show up here."
+          action={{ label: "+ List a turf", onPress: () => router.push("/list-turf") }}
+        />
       </View>
     );
   }
@@ -212,18 +217,6 @@ const styles = StyleSheet.create({
   dimmed: {
     opacity: 0.5,
   },
-  centre: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.sm,
-  },
-  cta: {
-    alignSelf: "stretch",
-    marginTop: spacing.lg,
-  },
   flex1: {
     flex: 1,
   },
@@ -282,16 +275,6 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
     fontSize: fontSize.xl,
     fontWeight: "900",
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
-  },
-  muted: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    textAlign: "center",
   },
   footnote: {
     color: colors.textMuted,

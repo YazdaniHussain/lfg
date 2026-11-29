@@ -1,9 +1,11 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
+import { EmptyState } from "@/components/empty-state";
+import { limeRefresh } from "@/components/lime-refresh";
+import { SkeletonList } from "@/components/skeleton";
 import { SportChips } from "@/components/sport-chips";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { SPORT_LABELS, SPORTS } from "@/constants/sports";
@@ -42,8 +44,8 @@ export default function TournamentsScreen() {
 
   if (!items) {
     return (
-      <View style={styles.centre}>
-        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator size="large" color={colors.accent} />}
+      <View style={styles.screen}>
+        {error ? <Text style={styles.error}>{error}</Text> : <SkeletonList count={3} />}
       </View>
     );
   }
@@ -66,25 +68,16 @@ export default function TournamentsScreen() {
         data={shown}
         keyExtractor={(t) => t.id}
         contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={colors.accent}
-            colors={[colors.accent]}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
-          />
-        }
+        refreshControl={limeRefresh(refreshing, () => {
+          setRefreshing(true);
+          load();
+        })}
         ListEmptyComponent={
-          <Appear index={0} style={styles.empty}>
-            <MaterialCommunityIcons name="trophy-outline" size={52} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>
-              {filter === "all" ? "No tournaments yet" : `No ${SPORT_LABELS[filter].toLowerCase()} tournaments right now`}
-            </Text>
-            <Text style={styles.muted}>When a turf near you announces one, it shows up here.</Text>
-          </Appear>
+          <EmptyState
+            icon="trophy-outline"
+            title={filter === "all" ? "No tournaments yet" : `No ${SPORT_LABELS[filter].toLowerCase()} tournaments right now`}
+            text="When a turf near you announces one, it shows up here. Follow a turf to hear first."
+          />
         }
         renderItem={({ item, index }) => (
           <Appear index={index}>
@@ -109,27 +102,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     paddingTop: spacing.sm,
     gap: spacing.lg,
-  },
-  centre: {
-    flex: 1,
-    backgroundColor: colors.background,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  empty: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xxl,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontWeight: "800",
-  },
-  muted: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    textAlign: "center",
   },
   error: {
     color: colors.danger,
