@@ -20,13 +20,16 @@ import { SegmentedControl } from "@/components/form/segmented-control";
 import { PressableScale } from "@/components/pressable-scale";
 import { RequirePlayer } from "@/components/require-player";
 import { StickerOverlaySvg } from "@/components/stickers/sticker-overlay-svg";
-import { TournamentArt, type TournamentDesign } from "@/components/stickers/tournament/tournament-art";
+import type { TournamentDesign } from "@/components/stickers/tournament/tournament-art";
 import { StickerSvg } from "@/components/stickers/sticker-svg";
+import { StyleBar } from "@/components/stickers/styled/style-bar";
+import { StyledOverlaySvg, StyledStorySvg } from "@/components/stickers/styled/styled-sticker";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { generateArt, OVERLAY_H, OVERLAY_W, STICKER_H, STICKER_W } from "@/lib/sticker-art";
 import { loadStickerData, type StickerData, type StickerKind } from "@/lib/sticker-content";
 import { copySticker, shareSticker } from "@/lib/sticker-share";
+import { styleById, type StickerStyleId } from "@/lib/sticker-styles";
 
 type Mode = "story" | "overlay";
 
@@ -54,6 +57,14 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
   const [mode, setMode] = useState<Mode>("story");
   const [remix, setRemix] = useState(0); // 0 = the original for this game; more = variations
   const [design, setDesign] = useState<TournamentDesign>("kit"); // tournament stickers only
+  // Tournament + stats stickers come in Gen Z styles. Game stickers (full
+  // story and overlay): "Original" (the generative art / the plain sky + pitch
+  // overlay) or a Gen Z style.
+  const isGame = kind === "playing" || kind === "played";
+  const [look, setLook] = useState<StickerStyleId>("chrome");
+  const [gameLook, setGameLook] = useState<StickerStyleId | "original">("original");
+  const styled = isGame ? gameLook !== "original" : true;
+  const activeLook: StickerStyleId = isGame ? (gameLook === "original" ? "chrome" : gameLook) : look;
   const [busy, setBusy] = useState<"share" | "copy" | null>(null);
   const stickerRef = useRef<HostInstance>(null);
 
@@ -75,7 +86,7 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
     setError(null);
     setNotice(null);
     try {
-      const name = `${data.fileName}${mode === "overlay" ? "-overlay" : ""}${remix ? `-v${remix + 1}` : ""}`;
+      const name = `${data.fileName}${styled ? `-${activeLook}` : ""}${mode === "overlay" ? "-overlay" : ""}${!styled && remix ? `-v${remix + 1}` : ""}`;
       if (action === "share") {
         await shareSticker(stickerRef, name, size);
       } else {
@@ -124,6 +135,11 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
             onChange={setDesign}
           />
         ) : null}
+        {isGame ? (
+          <StyleBar value={gameLook} onChange={setGameLook} withOriginal />
+        ) : (
+          <StyleBar value={look} onChange={setLook} />
+        )}
       </View>
 
       <Appear index={0} style={styles.frame}>
@@ -138,20 +154,21 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
           >
             {/* key: each remix / mode change cross-fades from the old art to the new. */}
             <Animated.View
-              key={`${mode}-${remix}-${design}`}
+              key={`${mode}-${remix}-${design}-${styled ? activeLook : ""}`}
               entering={FadeIn.duration(450).easing(Easing.out(Easing.cubic))}
               exiting={FadeOut.duration(250)}
               style={StyleSheet.absoluteFill}
             >
-              {mode === "story" ? (
-                <StickerSvg art={art} content={data.content} width={previewWidth}>
-                  {/* Tournament stickers: your kit / the bracket / your lineup over the generated art. */}
-                  {data.tournament ? (
-                    <TournamentArt design={design} data={data.tournament} box={{ x: 90, y: 230, width: 900, height: 670 }} />
-                  ) : null}
-                </StickerSvg>
+              {styled ? (
+                mode === "story" ? (
+                  <StyledStorySvg style={activeLook} seed={data.seed} content={data.content} overlay={data.overlay} design={design} width={previewWidth} />
+                ) : (
+                  <StyledOverlaySvg style={activeLook} seed={data.seed} content={data.content} overlay={data.overlay} design={design} width={previewWidth} />
+                )
+              ) : mode === "story" ? (
+                <StickerSvg art={art} content={data.content} width={previewWidth} />
               ) : (
-                <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} design={design} />
+                <StickerOverlaySvg overlay={data.overlay} content={data.content} width={previewWidth} />
               )}
             </Animated.View>
           </View>
@@ -160,26 +177,32 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
 
       <Appear index={1}>
         <Text style={styles.caption}>
-          {mode === "story" ? (
+          {styled ? (
             <>
               {kind === "tournament"
-                ? `${design === "kit" ? "Your team's kit with your real entry number" : design === "bracket" ? "The real draw, your road to the trophy" : "Your team lined up on the real turf"}, over one-of-a-kind art. Style: `
-                : `One of a kind, drawn from this ${kind === "stats" ? "moment in your stats" : "game"}. Style: `}
-              <Text style={styles.captionStrong}>{art.style}</Text>
+                ? design === "kit"
+                  ? "Your team's kit with your real entry number"
+                  : design === "bracket"
+                    ? "The real draw, your road to the trophy"
+                    : "Your team lined up on the real turf"
+                : kind === "stats"
+                  ? "Your trail across the city's turfs and your last 12 weeks"
+                  : "The real sky at the hour you play, above the real turf"}
+              {mode === "overlay" ? ", see-through for your own photo" : ""}. Style: <Text style={styles.captionStrong}>{styleById(activeLook).label}</Text>
+            </>
+          ) : mode === "story" ? (
+            <>
+              One of a kind, drawn from this game. Style: <Text style={styles.captionStrong}>{art.style}</Text>
             </>
           ) : (
-            kind === "tournament"
-              ? "See-through, from real data: put it on your team photo."
-              : kind === "stats"
-              ? "See-through: your trail across the city's turfs and your last 12 weeks. Put it on your photo or video."
-              : "See-through: the real turf with every player, under the sky at the hour you played."
+            "See-through: the real turf with every player, under the sky at the hour you played."
           )}
         </Text>
       </Appear>
 
       <Appear index={2} style={styles.buttons}>
         {/* Remix only for the generative story art; the overlay is all real data. */}
-        {mode === "story" ? (
+        {mode === "story" && !styled ? (
           <PressableScale style={styles.remix} onPress={() => setRemix((n) => n + 1)}>
             <MaterialCommunityIcons name="shuffle-variant" size={20} color={colors.accent} />
             <Text style={styles.remixText}>Remix</Text>

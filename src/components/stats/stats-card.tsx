@@ -49,6 +49,14 @@ export function StatsCard({ stats, aboutSomeoneElse = false }: { stats: MyStats;
           </Text>
           <Text style={styles.muted}>{stats.favourite_turf_games}×</Text>
         </Appear>
+      ) : !aboutSomeoneElse && stats.games_played > 0 ? (
+        // Favourite = the turf you keep going back to (2+ games there; recent games count more).
+        <Appear index={3} style={styles.favourite}>
+          <MaterialCommunityIcons name="heart-outline" size={20} color={colors.textMuted} />
+          <Text style={[styles.favouriteText, styles.muted]} numberOfLines={2}>
+            Keep coming back to a turf and it becomes your favourite.
+          </Text>
+        </Appear>
       ) : null}
 
       <Appear index={4} style={styles.chartCard}>
