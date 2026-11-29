@@ -8,7 +8,8 @@
     "scheme": "lfg",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.yazdanihussain.lfg"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,8 +21,12 @@
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
-      ]
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT"
+      ],
+      "package": "com.yazdanihussain.lfg"
     },
     "web": {
       "output": "single",
@@ -63,6 +68,13 @@
         {
           "cameraPermission": "LFG uses the camera for Pitch Report snaps, photo stickers and photos you send in chats.",
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "LFG uses the camera for video calls in chats.",
+          "microphonePermission": "LFG uses the microphone for voice and video calls in chats."
         }
       ]
     ],

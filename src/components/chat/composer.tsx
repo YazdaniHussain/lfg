@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
@@ -13,7 +14,7 @@ import { StickerPanel } from "@/components/chat/sticker-panel";
 import { InAppCamera, type Shot } from "@/components/chat/in-app-camera";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
-import { uploadChatMedia, type ChatMessage, type OutgoingMessage } from "@/lib/chat";
+import { CHAT_FILE_TYPES, uploadChatMedia, type ChatMessage, type OutgoingMessage, type SnapStamp } from "@/lib/chat";
 import { pitchReportStamp, shrinkPhoto } from "@/lib/chat-media-prep";
 import { clearPendingCapture, savePendingCapture, type CaptureKind } from "@/lib/pending-capture";
 import { fetchMyGames, groupOf, type MyGame } from "@/lib/games";
@@ -41,12 +42,12 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
   const [drawing, setDrawing] = useState(false);
   const [camera, setCamera] = useState<null | "photo" | "snap">(null);
   const [makingSticker, setMakingSticker] = useState(false);
-  const [stampText, setStampText] = useState<string | undefined>(undefined);
+  const [stamp, setStamp] = useState<SnapStamp | undefined>(undefined);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Shrink (photos) -> upload to this chat's private folder -> send.
-  const handleAsset = useCallback(async (kind: CaptureKind, asset: Shot & { mimeType?: string | null }) => {
+  const handleAsset = useCallback(async (kind: CaptureKind, asset: Shot & { mimeType?: string | null }, filter?: string) => {
     setUploading(kind === "video" ? "Uploading video..." : kind === "snap" ? "Sending Pitch Report..." : "Uploading photo...");
     try {
       if (kind === "video") {
@@ -58,7 +59,7 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
         const path = await uploadChatMedia(conversationId, me, photo.uri, "image/jpeg");
         if (kind === "snap") {
           const { stamp, expiresAt } = await pitchReportStamp();
-          await onSend({ kind: "snap", media_path: path, width: photo.width, height: photo.height, stamp, expires_at: expiresAt });
+          await onSend({ kind: "snap", media_path: path, width: photo.width, height: photo.height, stamp: { ...stamp, filter }, expires_at: expiresAt });
         } else {
           await onSend({ kind: "photo", media_path: path, width: photo.width, height: photo.height });
         }
@@ -122,14 +123,42 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
     await handleAsset(kind, result.assets[0]);
   }
 
+  // Documents: PDF, Word, Excel, PowerPoint, text. Same private chat folder
+  // as photos; the file keeps its real name only inside the message.
+  async function sendFile() {
+    setPanel(null);
+    setError(null);
+    const result = await DocumentPicker.getDocumentAsync({ type: DOC_TYPES, copyToCacheDirectory: true, multiple: false });
+    if (result.canceled || !result.assets?.[0]) return;
+    const file = result.assets[0];
+    const type = file.mimeType && CHAT_FILE_TYPES[file.mimeType] ? file.mimeType : typeFromName(file.name);
+    if (!type || type.startsWith("image/") || type.startsWith("video/")) {
+      setError("Send PDFs, Word, Excel, PowerPoint or text files here (photos and videos have their own buttons).");
+      return;
+    }
+    if (file.size && file.size > 25 * 1024 * 1024) {
+      setError("That file is bigger than 25 MB.");
+      return;
+    }
+    setUploading("Uploading file...");
+    try {
+      const path = await uploadChatMedia(conversationId, me, file.uri, type);
+      await onSend({ kind: "file", media_path: path, stamp: { name: file.name.slice(0, 120), size: file.size ?? null, type } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setUploading(null);
+    }
+  }
+
   // The in-app camera (stays inside LFG, so Android never closes the app).
   function openCamera(mode: "photo" | "snap") {
     setPanel(null);
     setError(null);
-    setStampText(undefined);
+    setStamp(undefined);
     setCamera(mode);
     if (mode === "snap") {
-      pitchReportStamp().then(({ stamp }) => setStampText([stamp.turf, stamp.time, stamp.sky].filter(Boolean).join(" · ")));
+      pitchReportStamp().then((r) => setStamp(r.stamp));
     }
   }
 
@@ -147,6 +176,7 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
     { icon: "image-outline", label: "Photo", onPress: () => sendMedia("photo") },
     { icon: "camera-outline", label: "Camera", onPress: () => openCamera("photo") },
     { icon: "video-outline", label: "Video", onPress: () => sendMedia("video") },
+    { icon: "file-document-outline", label: "File", onPress: sendFile },
     { icon: "file-gif-box", label: "GIF", onPress: () => setPanel("gif") },
     { icon: "sticker-emoji", label: "Sticker", onPress: () => setPanel("sticker") },
     { icon: "draw", label: "Draw", onPress: () => { setPanel(null); setDrawing(true); } },
@@ -257,12 +287,12 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
       <InAppCamera
         open={camera !== null}
         mode={camera ?? "photo"}
-        stampPreview={stampText}
+        stamp={stamp}
         onClose={() => setCamera(null)}
-        onUse={(shot) => {
+        onUse={(shot, filter) => {
           const kind = camera === "snap" ? "snap" : "photo";
           setCamera(null);
-          handleAsset(kind, shot);
+          handleAsset(kind, shot, kind === "snap" ? filter : undefined);
         }}
       />
 
@@ -276,6 +306,16 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
       />
     </View>
   );
+}
+
+// Documents the File button offers (the bucket allows exactly these too).
+const DOC_TYPES = Object.keys(CHAT_FILE_TYPES).filter((t) => !t.startsWith("image/") && !t.startsWith("video/"));
+
+// Some phones don't say what type a file is: go by its ending instead.
+function typeFromName(name: string): string | null {
+  const ext = name.split(".").pop()?.toLowerCase();
+  const hit = Object.entries(CHAT_FILE_TYPES).find(([, e]) => e === ext);
+  return hit ? hit[0] : null;
 }
 
 // Your upcoming bookings, to share one into this chat.

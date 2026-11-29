@@ -1,28 +1,34 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInUp, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
+import { ChatBackground } from "@/components/chat/chat-backgrounds";
 import { Composer } from "@/components/chat/composer";
+import { useMediaUrl } from "@/components/chat/media";
 import { MessageActions } from "@/components/chat/message-actions";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { MoreMenu } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
-import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { useCalls, type CallKind } from "@/lib/calls";
 import {
+  chatSearchRequests,
   clearChatForMe,
   editChatMessage,
   fetchChatHeader,
   fetchChatMessages,
+  fetchChatMessagesSince,
   fetchPlayedTogether,
   hideChatMessage,
   markChatRead,
   respondChatRequest,
+  searchChatMessages,
   sendChatMessage,
   setChatBlocked,
   unsendChatMessage,
@@ -33,9 +39,10 @@ import {
   type ChatMessage,
   type OutgoingMessage,
 } from "@/lib/chat";
-import { formatDay, formatShortStart } from "@/lib/time";
+import { formatClock, formatDay, formatShortStart } from "@/lib/time";
 
 type Row = { kind: "day"; key: string; label: string } | { kind: "msg"; key: string; msg: ChatMessage; mine: boolean; seen: boolean };
+type Hit = { id: string; sender_id: string; body: string; created_at: string };
 type Together = { games: number; last_turf: string | null; next_at: string | null; next_turf: string | null };
 
 const IST = 5.5 * 3600 * 1000;
@@ -72,6 +79,22 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date().getTime());
   const tempId = useRef(0);
+  const list = useRef<FlatList<Row>>(null);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<Hit[] | null>(null); // null = not searched yet
+  const [highlight, setHighlight] = useState<string | null>(null); // the message we jumped to
+  const bgPhoto = useMediaUrl(header?.bg_path ?? null);
+  const { startCall } = useCalls();
+
+  async function call(kind: CallKind) {
+    setError(null);
+    try {
+      await startCall(id, kind);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't start the call.");
+    }
+  }
 
   // A clock for Pitch Report countdowns (and when they disappear).
   useEffect(() => {
@@ -110,7 +133,33 @@ export default function ChatScreen() {
     },
     (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list)
   );
-  useLiveConversation(id, loadHeader); // they read it ("Seen"), accepted, blocked...
+  useLiveConversation(id, loadHeader); // they read it ("Seen"), accepted, blocked, new background...
+
+  // Back from the details page: refresh, and open search if "Search" was tapped there.
+  useFocusEffect(
+    useCallback(() => {
+      loadHeader();
+      if (chatSearchRequests.delete(id)) setSearching(true);
+    }, [id, loadHeader])
+  );
+
+  // Search as you type (a short pause first, so we don't ask on every letter).
+  useEffect(() => {
+    const q = query.trim();
+    if (!searching || q.length < 2) return;
+    const timer = setTimeout(() => {
+      searchChatMessages(id, q)
+        .then(setHits)
+        .catch(() => setHits([]));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [id, query, searching]);
+
+  function closeSearch() {
+    setSearching(false);
+    setQuery("");
+    setHits(null);
+  }
 
   async function send(out: OutgoingMessage) {
     setError(null);
@@ -133,6 +182,8 @@ export default function ChatScreen() {
             stamp: null,
             width: null,
             height: null,
+            saved_by: null,
+            saved_at: null,
             edited_at: null,
             deleted_at: null,
             created_at: new Date().toISOString(),
@@ -182,14 +233,45 @@ export default function ChatScreen() {
     return out.reverse();
   }, [messages, me, now, otherReadAt]);
 
+  // Jump to a search result: load older messages if needed, scroll there,
+  // and light it up for a moment.
+  async function jumpTo(hit: Hit) {
+    closeSearch();
+    Keyboard.dismiss();
+    if (!messages?.some((m) => m.id === hit.id)) {
+      const older = await fetchChatMessagesSince(id, hit.created_at).catch(() => []);
+      setMessages((cur) => {
+        const known = new Set((cur ?? []).map((m) => m.id));
+        return [...older.filter((m) => !known.has(m.id)), ...(cur ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      });
+    }
+    setHighlight(hit.id);
+    setTimeout(() => setHighlight((h) => (h === hit.id ? null : h)), 2600);
+  }
+
+  // Scroll once the highlighted message is in the list.
+  const highlightIndex = highlight ? rows.findIndex((r) => r.key === highlight) : -1;
+  useEffect(() => {
+    if (highlightIndex < 0) return;
+    const t = setTimeout(() => list.current?.scrollToIndex({ index: highlightIndex, viewPosition: 0.5, animated: true }), 120);
+    return () => clearTimeout(t);
+  }, [highlightIndex]);
+
   const blocked = header?.blocked_by_me || header?.blocked_me;
   const waiting = header?.status === "request" && header.i_started;
 
-  const openProfile = () => {
-    if (!header) return;
-    if (header.other_kind === "player") router.push({ pathname: "/u/[username]", params: { username: header.title.replace(/^@/, "") } });
-    else router.push({ pathname: "/owner/[id]", params: { id: header.other_id } });
-  };
+  // Tap the name: the chat's details page (View profile, nickname, background...).
+  const openDetails = () => router.push({ pathname: "/chat-info/[id]", params: { id } });
+  // Under the name: @username (players) or what kind of chat it is.
+  const headerSub = header
+    ? header.other_username && header.title !== `@${header.other_username}`
+      ? `@${header.other_username}`
+      : header.turf_name
+        ? `Turf chat · ${header.turf_name}`
+        : header.other_kind === "owner"
+          ? "Turf owner"
+          : "Player"
+    : "";
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
@@ -197,14 +279,14 @@ export default function ChatScreen() {
         options={{
           headerTitle: () =>
             header ? (
-              <Pressable onPress={openProfile} style={styles.headerTitle}>
+              <Pressable onPress={openDetails} style={styles.headerTitle} accessibilityLabel="Chat details">
                 <Avatar path={header.avatar_path} name={header.title.replace(/^@/, "")} size={32} />
                 <View>
                   <Text style={styles.headerName} numberOfLines={1}>
                     {header.title}
                   </Text>
                   <Text style={styles.headerSub} numberOfLines={1}>
-                    {header.turf_name ? `Turf chat · ${header.turf_name}` : header.other_kind === "owner" ? "Turf owner" : "Player"}
+                    {headerSub}
                   </Text>
                 </View>
               </Pressable>
@@ -214,6 +296,19 @@ export default function ChatScreen() {
           headerRight: () =>
             header ? (
               <View style={styles.menu}>
+                {header.status === "active" && !header.blocked_by_me && !header.blocked_me ? (
+                  <>
+                    <Pressable onPress={() => call("voice")} hitSlop={8} accessibilityLabel="Voice call">
+                      <MaterialCommunityIcons name="phone-outline" size={23} color={colors.text} />
+                    </Pressable>
+                    <Pressable onPress={() => call("video")} hitSlop={8} accessibilityLabel="Video call">
+                      <MaterialCommunityIcons name="video-outline" size={26} color={colors.text} />
+                    </Pressable>
+                  </>
+                ) : null}
+                <Pressable onPress={() => (searching ? closeSearch() : setSearching(true))} hitSlop={10} accessibilityLabel="Search in chat">
+                  <MaterialCommunityIcons name={searching ? "close" : "magnify"} size={24} color={colors.text} />
+                </Pressable>
                 <MoreMenu
                   color={colors.text}
                   items={[
@@ -255,6 +350,45 @@ export default function ChatScreen() {
         }}
       />
 
+      {/* the shared background, behind everything */}
+      {header ? <ChatBackground bgKey={header.bg_key} photoUrl={bgPhoto} /> : null}
+
+      {searching ? (
+        <Animated.View entering={FadeInUp.duration(200)} style={styles.searchBar}>
+          <MaterialCommunityIcons name="magnify" size={18} color={colors.textMuted} />
+          <TextInput
+            value={query}
+            onChangeText={(t) => {
+              setQuery(t);
+              if (t.trim().length < 2) setHits(null);
+            }}
+            placeholder="Search messages in this chat"
+            placeholderTextColor={colors.textMuted}
+            autoFocus
+            style={[styles.searchInput, noFocusRing]}
+          />
+          {hits ? <Text style={styles.searchCount}>{hits.length === 50 ? "50+" : hits.length}</Text> : null}
+        </Animated.View>
+      ) : null}
+      {searching && hits ? (
+        <Animated.View entering={FadeIn.duration(150)} style={styles.results}>
+          <FlatList
+            data={hits}
+            keyExtractor={(h) => h.id}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={<Text style={styles.noHits}>No messages with &quot;{query.trim()}&quot;</Text>}
+            renderItem={({ item }) => (
+              <Pressable style={styles.hit} onPress={() => jumpTo(item)}>
+                <Text style={styles.hitWho}>
+                  {item.sender_id === me ? "You" : (header?.title ?? "Them")} · {formatDay(item.created_at)} {formatClock(item.created_at)}
+                </Text>
+                <Highlighted text={item.body} query={query.trim()} />
+              </Pressable>
+            )}
+          />
+        </Animated.View>
+      ) : null}
+
       {together && (together.games > 0 || together.next_at) ? (
         <Animated.View entering={FadeIn.duration(300)} style={styles.together}>
           <MaterialCommunityIcons name="handshake-outline" size={16} color={colors.accent} />
@@ -276,8 +410,14 @@ export default function ChatScreen() {
         </View>
       ) : (
         <FlatList
+          ref={list}
           inverted
           data={rows}
+          onScrollToIndexFailed={(info) => {
+            // rows have different heights: get close first, then aim again
+            list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+            setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 150);
+          }}
           keyExtractor={(r) => r.key}
           contentContainerStyle={styles.list}
           ListFooterComponent={
@@ -291,14 +431,28 @@ export default function ChatScreen() {
             item.kind === "day" ? (
               <Text style={styles.day}>{item.label}</Text>
             ) : (
-              <Animated.View entering={FadeInUp.duration(220).easing(Easing.out(Easing.cubic))} layout={LinearTransition.duration(200)}>
-                <MessageBubble m={item.msg} mine={item.mine} now={now} onLongPress={setSelected} />
+              <Animated.View
+                entering={FadeInUp.duration(220).easing(Easing.out(Easing.cubic))}
+                layout={LinearTransition.duration(200)}
+                style={item.key === highlight && styles.highlight}
+              >
+                <MessageBubble m={item.msg} mine={item.mine} me={me} otherName={header?.title ?? "them"} now={now} onLongPress={setSelected} />
                 {item.seen ? <Text style={styles.seen}>Seen</Text> : null}
               </Animated.View>
             )
           }
         />
       )}
+
+      {error && messages ? (
+        <Animated.View entering={FadeInUp.duration(220)} style={styles.callError}>
+          <MaterialCommunityIcons name="phone-alert-outline" size={22} color={colors.danger} />
+          <Text style={styles.callErrorText}>{error}</Text>
+          <Pressable onPress={() => setError(null)} hitSlop={10} accessibilityLabel="Close">
+            <MaterialCommunityIcons name="close" size={20} color={colors.textMuted} />
+          </Pressable>
+        </Animated.View>
+      ) : null}
 
       {/* A request sent to me: accept, delete or block before replying. */}
       {header?.is_request ? (
@@ -359,7 +513,109 @@ export default function ChatScreen() {
   );
 }
 
+// A search result with the searched words in the accent colour.
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const at = text.toLowerCase().indexOf(query.toLowerCase());
+  if (!query || at < 0) {
+    return (
+      <Text style={styles.hitText} numberOfLines={2}>
+        {text}
+      </Text>
+    );
+  }
+  // show a little before the match so it's visible in two lines
+  const start = Math.max(0, at - 30);
+  return (
+    <Text style={styles.hitText} numberOfLines={2}>
+      {start > 0 ? "…" : ""}
+      {text.slice(start, at)}
+      <Text style={styles.hitMatch}>{text.slice(at, at + query.length)}</Text>
+      {text.slice(at + query.length)}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
+  callError: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    margin: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.dangerSurface,
+    borderColor: colors.danger,
+    borderWidth: 1,
+  },
+  callErrorText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: fontSize.md,
+    fontWeight: "700",
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    margin: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderColor: colors.accent,
+    borderWidth: 1.5,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.text,
+    fontSize: fontSize.md,
+    paddingVertical: spacing.sm,
+  },
+  searchCount: {
+    color: colors.accent,
+    fontWeight: "900",
+    fontSize: fontSize.sm,
+  },
+  results: {
+    maxHeight: 300,
+    marginHorizontal: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  hit: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+    gap: 2,
+  },
+  hitWho: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  hitText: {
+    color: colors.text,
+    fontSize: fontSize.sm,
+  },
+  hitMatch: {
+    color: colors.accent,
+    fontWeight: "900",
+  },
+  noHits: {
+    color: colors.textMuted,
+    padding: spacing.md,
+    textAlign: "center",
+  },
+  highlight: {
+    borderRadius: radius.lg,
+    backgroundColor: colors.accentSurface,
+    borderColor: colors.accent,
+    borderWidth: 1.5,
+    padding: 4,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -385,6 +641,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   menu: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
     paddingRight: spacing.md,
   },
   together: {

@@ -6,7 +6,9 @@ import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "rea
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SnapFilterBar, SnapOverlaySwitch, type SnapFilterId } from "@/components/chat/snap-filters";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import type { SnapStamp } from "@/lib/chat";
 import { tapLight } from "@/lib/haptics";
 
 export type Shot = { uri: string; width: number; height: number };
@@ -14,21 +16,22 @@ export type Shot = { uri: string; width: number; height: number };
 type Props = {
   open: boolean;
   mode: "photo" | "snap"; // snap = Pitch Report (shows the stamp)
-  stampPreview?: string; // e.g. "Red Soil · 6:45 PM · Night"
+  stamp?: SnapStamp; // the Pitch Report stamp (turf, time, sky) to preview
   onClose: () => void;
-  onUse: (shot: Shot) => void;
+  onUse: (shot: Shot, filter: SnapFilterId) => void;
 };
 
 // A camera INSIDE LFG (like Snapchat), instead of opening the phone's camera
 // app. The app never goes to the background, so Android has nothing to
 // close: no restart, no lost photo. Shoot -> preview -> Send or Retake.
-export function InAppCamera({ open, mode, stampPreview, onClose, onUse }: Props) {
+export function InAppCamera({ open, mode, stamp, onClose, onUse }: Props) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const [facing, setFacing] = useState<"back" | "front">("back");
   const [shot, setShot] = useState<Shot | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<SnapFilterId>("normal"); // Pitch Report filter
 
   async function snap() {
     if (!camera.current || busy) return;
@@ -67,7 +70,7 @@ export function InAppCamera({ open, mode, stampPreview, onClose, onUse }: Props)
           // Preview: Send or Retake
           <Animated.View entering={FadeIn.duration(200)} style={StyleSheet.absoluteFill}>
             <Image source={{ uri: shot.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            {mode === "snap" ? <StampPreview text={stampPreview} /> : null}
+            {mode === "snap" ? <SnapLayer filter={filter} stamp={stamp} bottomSpace={insets.bottom} onChange={setFilter} /> : null}
             <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.xl }]}>
               <Pressable style={styles.secondary} onPress={() => setShot(null)}>
                 <MaterialCommunityIcons name="camera-retake-outline" size={22} color="#FFFFFF" />
@@ -78,7 +81,7 @@ export function InAppCamera({ open, mode, stampPreview, onClose, onUse }: Props)
                 onPress={() => {
                   const s = shot;
                   setShot(null);
-                  onUse(s);
+                  onUse(s, filter);
                 }}
               >
                 <Text style={styles.sendText}>Send</Text>
@@ -89,7 +92,7 @@ export function InAppCamera({ open, mode, stampPreview, onClose, onUse }: Props)
         ) : (
           <>
             <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} />
-            {mode === "snap" ? <StampPreview text={stampPreview} /> : null}
+            {mode === "snap" ? <SnapLayer filter={filter} stamp={stamp} bottomSpace={insets.bottom} onChange={setFilter} /> : null}
             <View style={[styles.top, { paddingTop: insets.top + spacing.md }]}>
               <Pressable onPress={close} hitSlop={12}>
                 <MaterialCommunityIcons name="close" size={28} color="#FFFFFF" />
@@ -113,13 +116,21 @@ export function InAppCamera({ open, mode, stampPreview, onClose, onUse }: Props)
   );
 }
 
-function StampPreview({ text }: { text?: string }) {
+// Pitch Report: the filter drawn over the camera / photo (it fades in when
+// you switch) + the filter bar just above the buttons.
+function SnapLayer(props: { filter: SnapFilterId; stamp?: SnapStamp; bottomSpace: number; onChange: (f: SnapFilterId) => void }) {
+  const text = {
+    turf: props.stamp?.turf ?? null,
+    line: props.stamp ? `${props.stamp.time} · ${props.stamp.sky}` : "Stamped with turf, time and sky",
+    timer: "⏳ disappears after the game (or 3 h)",
+  };
   return (
-    <View style={styles.stamp} pointerEvents="none">
-      <Text style={styles.stampKicker}>PITCH REPORT</Text>
-      <Text style={styles.stampText}>{text ?? "Stamped with turf, time and sky"}</Text>
-      <Text style={styles.stampTimer}>⏳ disappears after the game</Text>
-    </View>
+    <>
+      <SnapOverlaySwitch filter={props.filter} text={text} big stampBottom={props.bottomSpace + 170} />
+      <View style={[styles.filters, { bottom: props.bottomSpace + 120 }]}>
+        <SnapFilterBar value={props.filter} onChange={props.onChange} />
+      </View>
+    </>
   );
 }
 
@@ -226,32 +237,9 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     fontSize: fontSize.md,
   },
-  stamp: {
+  filters: {
     position: "absolute",
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: 150,
-    backgroundColor: "rgba(11,11,11,0.72)",
-    borderColor: "#C6FF00",
-    borderWidth: 1.5,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
-  },
-  stampKicker: {
-    color: "#C6FF00",
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  stampText: {
-    color: "#FFFFFF",
-    fontSize: fontSize.md,
-    fontWeight: "900",
-  },
-  stampTimer: {
-    color: "#C6FF00",
-    fontSize: 11,
-    fontWeight: "800",
+    left: 0,
+    right: 0,
   },
 });

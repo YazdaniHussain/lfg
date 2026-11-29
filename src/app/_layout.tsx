@@ -7,6 +7,7 @@ import Animated, { FadeOut } from "react-native-reanimated";
 import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { AppIconProvider } from "@/lib/app-icon";
+import { CallProvider } from "@/lib/calls";
 import { ChatProvider } from "@/lib/chat";
 import { readPendingCapture } from "@/lib/pending-capture";
 import { colors, isLightTheme } from "@/constants/theme";
@@ -27,7 +28,9 @@ export default function RootLayout() {
           <AppIconProvider>
             {/* Live count of unread chats + requests (the badge on the Chats tab). */}
             <ChatProvider>
-              <RootNavigator />
+              <CallProvider>
+                <RootNavigator />
+              </CallProvider>
             </ChatProvider>
           </AppIconProvider>
         </ZoomTransitionProvider>
@@ -108,6 +111,8 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="join/[slotId]" options={{ title: "Join" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
       <Stack.Screen name="chat/[id]" options={{ title: "Chat" }} />
+      <Stack.Screen name="chat-info/[id]" options={{ title: "Chat details", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="hidden-chats" options={{ title: "Hidden chats" }} />
       <Stack.Screen name="new-chat" options={{ title: "New message", animation: "fade_from_bottom" }} />
       <Stack.Screen name="huddle/new" options={{ title: "Start a Huddle", animation: "fade_from_bottom" }} />
       <Stack.Screen name="share" options={{ title: "Share in LFG", animation: "fade_from_bottom" }} />

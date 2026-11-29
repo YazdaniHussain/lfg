@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
-import { MessageButton } from "@/components/chat/chat-buttons";
+import { CallOwnerButton, MessageButton } from "@/components/chat/chat-buttons";
 import { DateChips } from "@/components/date-chips";
 import { LiveDot } from "@/components/live-dot";
 import { TurfMap } from "@/components/map/turf-map";
@@ -174,8 +174,13 @@ export default function TurfScreen() {
         {turf.owner_id ? (
           <View style={styles.ownerRow}>
             <OwnerLink ownerId={turf.owner_id} />
-            {/* Chat with the owner in the app (no phone numbers shown either way). */}
-            {turf.owner_id !== userId ? <MessageButton to={{ turfId: turf.id }} compact /> : null}
+            {/* Chat with or call the owner in the app (no phone numbers shown either way). */}
+            {turf.owner_id !== userId ? (
+              <>
+                <MessageButton to={{ turfId: turf.id }} compact />
+                <CallOwnerButton turfId={turf.id} />
+              </>
+            ) : null}
           </View>
         ) : null}
         <View style={styles.tagRow}>

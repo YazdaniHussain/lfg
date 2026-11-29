@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, Text } from "react-native";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { useCalls } from "@/lib/calls";
 import { openChatWithOwner, openChatWithPlayer, openTurfChat } from "@/lib/chat";
 
 type Target = { username: string } | { ownerId: string } | { turfId: string };
@@ -40,6 +41,41 @@ export function MessageButton({ to, compact }: { to: Target; compact?: boolean }
       <PressableScale style={[styles.button, compact && styles.compact]} onPress={open} disabled={busy} accessibilityLabel="Message">
         {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.accent} />}
         <Text style={styles.text}>Message</Text>
+      </PressableScale>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </>
+  );
+}
+
+// "Call owner" on a turf page: an in-app voice call through the turf chat.
+// Neither side ever sees the other's phone number.
+export function CallOwnerButton({ turfId }: { turfId: string }) {
+  const { session } = useAuth();
+  const { callTurfOwner } = useCalls();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function call() {
+    if (!session) {
+      router.push("/login");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await callTurfOwner(turfId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't start the call.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PressableScale style={[styles.button, styles.compact]} onPress={call} disabled={busy} accessibilityLabel="Call the owner">
+        {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <MaterialCommunityIcons name="phone-outline" size={18} color={colors.accent} />}
+        <Text style={styles.text}>Call</Text>
       </PressableScale>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </>

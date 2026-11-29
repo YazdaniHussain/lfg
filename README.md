@@ -48,7 +48,10 @@ Create a free player or turf-owner account to try it. Payments are simulated, so
 - **App icon = app theme:** 15 logos. Choosing one also changes the colours of the whole app, from the loading intro onwards. There are 9 Gen Z themes, 3 of them light.
 - **Chats, like Instagram DMs:** chat with anyone on LFG from the Chats tab. Official turf chats go straight to the owner; personal chats from people you don't follow land in Requests. You can send text, photos, videos, GIFs, LFG stickers and drawings, and edit, unsend or delete messages and chats. Share your **booking pass** with up to (players − 1) friends, who tap Join with code. No phone numbers or emails are ever shown.
 - **Huddle:** plan a real game inside chats. Pick a free hour and send it to friends; everyone taps IN/OUT on the same live card; lock it and each player pays only their own spot.
-- **Played together and Pitch Report:** the top of a chat shows how many games you've really played together and your next one. Pitch Report is a photo stamped with the turf, the time and the sky, and it disappears after the game.
+- **Played together and Pitch Report:** the top of a chat shows how many games you've really played together and your next one. Pitch Report is a photo stamped with the turf, the time and the sky, and it disappears after the game unless someone taps "Save in chat". Pick one of 9 filters (Normal plus 8 Gen Z styles) before you send it.
+- **Files:** send PDFs and Word, Excel, PowerPoint or text files (up to 25 MB). They stay private to the two people in the chat.
+- **Calls:** in-app voice and video calls in any accepted chat, and a Call button on turf pages to ring the owner. Like Instagram, no phone numbers are shared (WebRTC; signalling through Supabase Realtime).
+- **Chat details:** tap the name in a chat for View profile, search in the chat, nicknames, 50 theme backgrounds or your own blurred photo, everything shared, and hidden chats.
 - **Happening now:** a live slideshow on Home of open games with spots left and tournaments open for registration.
 - **Notifications:** an in-app inbox with a live unread count. You're notified when someone joins your game, when games are cancelled or called off, about new tournaments, when people follow you, and about turf updates.
 

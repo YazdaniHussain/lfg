@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { BookingCard, HuddleCard, TournamentCardMessage } from "@/components/chat/cards";
 import { DrawingView } from "@/components/chat/drawing";
-import { PhotoMessage, SnapMessage, useMediaUrl, VideoMessage } from "@/components/chat/media";
+import { FileMessage, PhotoMessage, SnapMessage, useMediaUrl, VideoMessage } from "@/components/chat/media";
 import { PhotoStickerFace } from "@/components/chat/photo-sticker";
 import { StickerView } from "@/components/chat/sticker-pack";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -13,13 +13,15 @@ import { formatClock } from "@/lib/time";
 type Props = {
   m: ChatMessage;
   mine: boolean;
+  me: string; // my user id (who saved a Pitch Report)
+  otherName: string; // the other person, e.g. "@riya"
   now: number; // for Pitch Report countdowns
   onLongPress: (m: ChatMessage) => void; // Edit / Delete / Copy
 };
 
 // One message, drawn by its kind. Text gets a coloured bubble; photos, cards
 // and stickers stand on their own, with the time under them.
-export function MessageBubble({ m, mine, now, onLongPress }: Props) {
+export function MessageBubble({ m, mine, me, otherName, now, onLongPress }: Props) {
   const time = m.pending ? "Sending..." : `${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
 
   if (m.deleted_at) {
@@ -28,6 +30,17 @@ export function MessageBubble({ m, mine, now, onLongPress }: Props) {
         <View style={[styles.bubble, styles.deleted]}>
           <Text style={styles.deletedText}>🚫 Message deleted</Text>
         </View>
+      </View>
+    );
+  }
+
+  // "@riya set the chat background ...": a small line in the middle.
+  if (m.kind === "event") {
+    return (
+      <View style={styles.event}>
+        <Text style={styles.eventText}>
+          {m.body} · {formatClock(m.created_at)}
+        </Text>
       </View>
     );
   }
@@ -60,9 +73,11 @@ export function MessageBubble({ m, mine, now, onLongPress }: Props) {
       case "huddle":
         return m.huddle_id ? <HuddleCard id={m.huddle_id} /> : null;
       case "snap":
-        return <SnapMessage m={m} now={now} />;
+        return <SnapMessage m={m} now={now} me={me} otherName={otherName} />;
       case "photo_sticker":
         return <PhotoSticker m={m} />;
+      case "file":
+        return <FileMessage m={m} mine={mine} />;
       default:
         return null;
     }
@@ -103,6 +118,21 @@ function gifSize(m: ChatMessage) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
+  },
+  event: {
+    alignItems: "center",
+    paddingVertical: 2,
+  },
+  eventText: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingVertical: 3,
+    paddingHorizontal: spacing.md,
+    overflow: "hidden",
   },
   right: {
     justifyContent: "flex-end",

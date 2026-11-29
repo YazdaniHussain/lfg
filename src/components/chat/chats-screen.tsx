@@ -21,7 +21,7 @@ type Filter = "all" | "turfs" | "people" | "requests";
 // with friends, and message requests, like Instagram.
 export function ChatsScreen() {
   const { session } = useAuth();
-  const { unreadChats, requests } = useChat();
+  const { requests, hiddenUnread, version } = useChat();
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
@@ -38,7 +38,7 @@ export function ChatsScreen() {
       .finally(() => setRefreshing(false));
   }, [session]);
   useFocusEffect(load);
-  useEffect(load, [unreadChats, requests, load]); // something new arrived
+  useEffect(load, [version, load]); // a message arrived or a chat changed
 
   if (!session) {
     return (
@@ -112,37 +112,20 @@ export function ChatsScreen() {
               </View>
             )
           }
+          ListHeaderComponent={
+            // Hidden chats with new messages: a quiet row, no names or previews.
+            hiddenUnread > 0 && filter !== "requests" ? (
+              <PressableScale style={styles.hiddenRow} onPress={() => router.push("/hidden-chats")}>
+                <MaterialCommunityIcons name="lock-outline" size={18} color={colors.accent} />
+                <Text style={styles.hiddenText}>Hidden chats</Text>
+                <Text style={styles.hiddenNew}>{hiddenUnread} new</Text>
+                <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
+              </PressableScale>
+            ) : undefined
+          }
           renderItem={({ item, index }) => (
             <Appear index={Math.min(index, 8)}>
-              <PressableScale style={[styles.row, item.unread > 0 && styles.rowUnread]} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}>
-                <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
-                <View style={styles.flex1}>
-                  <View style={styles.topLine}>
-                    <Text style={[styles.title, item.unread > 0 && styles.titleUnread]} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    {item.last_message_at ? <Text style={styles.time}>{timeAgo(item.last_message_at)}</Text> : null}
-                  </View>
-                  {item.turf_name ? (
-                    <View style={styles.official}>
-                      <MaterialCommunityIcons name="check-decagram" size={12} color={colors.accent} />
-                      <Text style={styles.officialText} numberOfLines={1}>
-                        Turf chat · {item.turf_name}
-                      </Text>
-                    </View>
-                  ) : null}
-                  <Text style={[styles.preview, item.unread > 0 && styles.previewUnread]} numberOfLines={1}>
-                    {item.blocked_by_me ? "Blocked · " : ""}
-                    {item.last_from_me ? "You: " : ""}
-                    {item.last_message}
-                  </Text>
-                </View>
-                {item.unread > 0 ? (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{item.unread > 9 ? "9+" : item.unread}</Text>
-                  </View>
-                ) : null}
-              </PressableScale>
+              <ChatRow item={item} />
             </Appear>
           )}
         />
@@ -151,7 +134,65 @@ export function ChatsScreen() {
   );
 }
 
+// One chat in a list (also used by Hidden chats).
+export function ChatRow({ item }: { item: ChatSummary }) {
+  return (
+    <PressableScale style={[styles.row, item.unread > 0 && styles.rowUnread]} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}>
+      <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
+      <View style={styles.flex1}>
+        <View style={styles.topLine}>
+          <Text style={[styles.title, item.unread > 0 && styles.titleUnread]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          {item.last_message_at ? <Text style={styles.time}>{timeAgo(item.last_message_at)}</Text> : null}
+        </View>
+        {item.turf_name ? (
+          <View style={styles.official}>
+            <MaterialCommunityIcons name="check-decagram" size={12} color={colors.accent} />
+            <Text style={styles.officialText} numberOfLines={1}>
+              Turf chat · {item.turf_name}
+            </Text>
+          </View>
+        ) : null}
+        <Text style={[styles.preview, item.unread > 0 && styles.previewUnread]} numberOfLines={1}>
+          {item.blocked_by_me ? "Blocked · " : ""}
+          {item.last_from_me ? "You: " : ""}
+          {item.last_message}
+        </Text>
+      </View>
+      {item.unread > 0 ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{item.unread > 9 ? "9+" : item.unread}</Text>
+        </View>
+      ) : null}
+    </PressableScale>
+  );
+}
+
 const styles = StyleSheet.create({
+  hiddenRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    borderRadius: radius.pill,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderStyle: "dashed",
+  },
+  hiddenText: {
+    flex: 1,
+    color: colors.text,
+    fontWeight: "800",
+    fontSize: fontSize.sm,
+  },
+  hiddenNew: {
+    color: colors.accent,
+    fontWeight: "900",
+    fontSize: fontSize.sm,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

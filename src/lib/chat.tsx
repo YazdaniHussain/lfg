@@ -22,10 +22,15 @@ export type MessageKind =
   | "tournament"
   | "huddle"
   | "snap"
-  | "photo_sticker";
+  | "photo_sticker"
+  | "file"
+  | "event"; // a small centred line: "@riya set the chat background"
 
 export type Stroke = { color: string; width: number; points: number[] }; // points: x,y,x,y... in 0..1000
-export type SnapStamp = { turf: string | null; time: string; sky: string };
+// filter = the Pitch Report filter it was taken with ("chrome", "acid", ...), redrawn by the app.
+export type SnapStamp = { turf: string | null; time: string; sky: string; filter?: string };
+// A shared document (042): its name, size in bytes and type.
+export type FileInfo = { name: string; size: number | null; type: string };
 // A sticker made from a photo (041): the look is redrawn by the app.
 export type PhotoStickerStyle = { shape: "circle" | "rounded" | "diecut"; top?: string; bottom?: string };
 
@@ -43,7 +48,9 @@ export type ChatMessage = {
   tournament_id: string | null;
   huddle_id: string | null;
   expires_at: string | null;
-  stamp: SnapStamp | PhotoStickerStyle | null; // snap stamp, or a photo sticker's look
+  stamp: SnapStamp | PhotoStickerStyle | FileInfo | null; // snap stamp, a photo sticker's look, or a file's name
+  saved_by: string | null; // a Pitch Report someone saved (then it never disappears)
+  saved_at: string | null;
   width: number | null;
   height: number | null;
   edited_at: string | null;
@@ -71,7 +78,11 @@ export type ChatSummary = {
 export type ChatHeader = {
   other_id: string;
   other_kind: "player" | "owner";
-  title: string;
+  title: string; // nickname, else name, else @username
+  other_name: string | null; // real name: accepted chats with public accounts, and owners
+  other_username: string | null; // players only
+  other_nickname: string | null; // the nickname given to them (both people see it)
+  my_nickname: string | null; // the nickname given to me
   avatar_path: string | null;
   turf_name: string | null;
   status: "active" | "request" | "declined";
@@ -80,6 +91,9 @@ export type ChatHeader = {
   blocked_by_me: boolean;
   blocked_me: boolean;
   other_read_at: string | null; // "Seen" (only once the chat is accepted)
+  bg_key: string | null; // shared background, e.g. "aura:orbit"
+  bg_path: string | null; // or a shared background photo (chat-media)
+  hidden: boolean; // I hid this chat
 };
 
 const rpc = async <T,>(name: string, args?: Record<string, unknown>): Promise<T> => {
@@ -95,6 +109,7 @@ export const openTurfChat = (turfId: string) => rpc<string>("open_turf_chat", { 
 
 // ---------- reading ----------
 export const fetchChats = () => rpc<ChatSummary[]>("get_my_chats").then((r) => r ?? []);
+export const fetchHiddenChats = () => rpc<ChatSummary[]>("get_hidden_chats").then((r) => r ?? []);
 export const fetchChatHeader = (id: string) =>
   rpc<ChatHeader[]>("get_chat_header", { p_conversation_id: id }).then((r) => r?.[0] ?? null);
 export const fetchChatMessages = (id: string) =>
@@ -104,6 +119,17 @@ export const fetchPlayedTogether = (id: string) =>
     "get_played_together",
     { p_conversation_id: id }
   );
+// Search text messages in one chat (both people), newest first.
+export const searchChatMessages = (id: string, query: string) =>
+  rpc<{ id: string; sender_id: string; body: string; created_at: string }[]>("search_chat_messages", {
+    p_conversation_id: id,
+    p_query: query,
+  }).then((r) => r ?? []);
+// Everything from a moment onwards (to jump to an older search result).
+export const fetchChatMessagesSince = (id: string, since: string) =>
+  rpc<ChatMessage[]>("get_chat_messages_since", { p_conversation_id: id, p_since: since }).then((r) => r ?? []);
+// Photos, videos, files and saved Pitch Reports, newest first.
+export const fetchChatMedia = (id: string) => rpc<ChatMessage[]>("get_chat_media", { p_conversation_id: id }).then((r) => r ?? []);
 export const bookingShareLeft = (code: string) =>
   rpc<{ players: number; shared_with: number; left_to_share: number }[]>("booking_share_left", { p_code: code }).then(
     (r) => r?.[0] ?? null
@@ -121,7 +147,7 @@ export type OutgoingMessage = {
   tournament_id?: string;
   huddle_id?: string;
   expires_at?: string;
-  stamp?: SnapStamp | PhotoStickerStyle;
+  stamp?: SnapStamp | PhotoStickerStyle | FileInfo;
   width?: number;
   height?: number;
 };
@@ -151,6 +177,18 @@ export const clearChatForMe = (id: string) => rpc<void>("clear_chat_for_me", { p
 export const markChatRead = (id: string) => rpc<void>("mark_chat_read", { p_conversation_id: id });
 export const respondChatRequest = (id: string, accept: boolean) =>
   rpc<void>("respond_chat_request", { p_conversation_id: id, p_accept: accept });
+// Save a Pitch Report in the chat so it doesn't disappear (both see who saved it).
+export const saveSnap = (id: string) => rpc<void>("save_snap", { p_message_id: id });
+export const setChatNickname = (id: string, forMe: boolean, nickname: string) =>
+  rpc<void>("set_chat_nickname", { p_conversation_id: id, p_for_me: forMe, p_nickname: nickname });
+export const setChatBackground = (id: string, bg: { key: string; label: string } | { path: string } | null) =>
+  rpc<void>("set_chat_background", {
+    p_conversation_id: id,
+    p_key: bg && "key" in bg ? bg.key : null,
+    p_label: bg && "key" in bg ? bg.label : null,
+    p_path: bg && "path" in bg ? bg.path : null,
+  });
+export const setChatHidden = (id: string, hidden: boolean) => rpc<void>("set_chat_hidden", { p_conversation_id: id, p_hidden: hidden });
 export const setChatBlocked = (id: string, block: boolean) => rpc<void>("set_chat_blocked", { p_conversation_id: id, p_block: block });
 
 // Delete for everyone: the database wipes the message and hands back the
@@ -160,11 +198,32 @@ export async function unsendChatMessage(id: string): Promise<void> {
   if (path) await supabase.storage.from("chat-media").remove([path]);
 }
 
-// ---------- photos / videos ----------
+// ---------- photos / videos / files ----------
+// The file types chat accepts (the bucket refuses anything else too) and the
+// file ending each one is saved with.
+export const CHAT_FILE_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "application/pdf": "pdf",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "text/plain": "txt",
+  "text/csv": "csv",
+};
+
 // Upload into {chat}/{me}/{random}.{ext}; storage rules only allow the two
-// people in that chat, and only into their own subfolder.
+// people in that chat, and only into their own subfolder. The random name
+// means the real file name is never part of the link.
 export async function uploadChatMedia(conversationId: string, me: string, uri: string, contentType: string): Promise<string> {
-  const ext = contentType === "video/mp4" ? "mp4" : contentType === "video/quicktime" ? "mov" : contentType === "image/png" ? "png" : "jpg";
+  const ext = CHAT_FILE_TYPES[contentType];
+  if (!ext) throw new Error("That kind of file can't be sent here.");
   const path = `${conversationId}/${me}/${randomUUID()}.${ext}`;
   const bytes = await readFileBytes(uri);
   if (bytes.byteLength > 25 * 1024 * 1024) throw new Error("That file is bigger than 25 MB.");
@@ -181,6 +240,14 @@ export async function chatMediaUrl(path: string): Promise<string | null> {
   const { data, error } = await supabase.storage.from("chat-media").createSignedUrl(path, 3600);
   if (error || !data) return null; // e.g. an expired Pitch Report: storage refuses it
   signed.set(path, { url: data.signedUrl, until: Date.now() + 55 * 60 * 1000 });
+  return data.signedUrl;
+}
+
+// A shared document: a fresh 60-second private link that downloads it under
+// its real name (never cached, never public).
+export async function chatFileLink(path: string, name: string): Promise<string> {
+  const { data, error } = await supabase.storage.from("chat-media").createSignedUrl(path, 60, { download: name });
+  if (error || !data) throw new Error("Couldn't open that file.");
   return data.signedUrl;
 }
 
@@ -235,19 +302,23 @@ export function useLiveConversation(conversationId: string | undefined, onChange
 }
 
 // ---------- the badge on the Chats tab ----------
-type ChatContextValue = { unreadChats: number; requests: number; refreshBadge: () => void };
-const ChatContext = createContext<ChatContextValue>({ unreadChats: 0, requests: 0, refreshBadge: () => {} });
+// hiddenUnread: hidden chats with new messages (shown only as "Hidden chats · N new", never on the tab badge)
+// version: goes up on every live chat change, so open chat lists reload their previews
+type ChatContextValue = { unreadChats: number; requests: number; hiddenUnread: number; version: number; refreshBadge: () => void };
+const ChatContext = createContext<ChatContextValue>({ unreadChats: 0, requests: 0, hiddenUnread: 0, version: 0, refreshBadge: () => {} });
 
 export function ChatProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  const [badge, setBadge] = useState({ unreadChats: 0, requests: 0 });
+  const [badge, setBadge] = useState({ unreadChats: 0, requests: 0, hiddenUnread: 0 });
+  const [version, setVersion] = useState(0);
 
   const refreshBadge = useCallback(() => {
     if (!userId) return;
     supabase.rpc("get_chat_badge").then(({ data }) => {
-      const row = (data as { unread_chats: number; requests: number }[] | null)?.[0];
-      setBadge({ unreadChats: row?.unread_chats ?? 0, requests: row?.requests ?? 0 });
+      setVersion((v) => v + 1);
+      const row = (data as { unread_chats: number; requests: number; hidden_unread?: number }[] | null)?.[0];
+      setBadge({ unreadChats: row?.unread_chats ?? 0, requests: row?.requests ?? 0, hiddenUnread: row?.hidden_unread ?? 0 });
     });
   }, [userId]);
 
@@ -265,10 +336,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, refreshBadge]);
 
-  const value = userId ? { ...badge, refreshBadge } : { unreadChats: 0, requests: 0, refreshBadge };
+  const value = userId ? { ...badge, version, refreshBadge } : { unreadChats: 0, requests: 0, hiddenUnread: 0, version, refreshBadge };
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
 export function useChat() {
   return useContext(ChatContext);
 }
+
+// "Search in chat" on the details page: remember which chat asked, go back,
+// and that chat screen opens its search bar when it comes into view.
+export const chatSearchRequests = new Set<string>();
