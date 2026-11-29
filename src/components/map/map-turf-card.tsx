@@ -31,11 +31,7 @@ export function MapTurfCard({
     <View style={styles.card}>
       <PressableScale style={styles.row} onPress={openTurf}>
         <View ref={iconRef} collapsable={false} style={styles.icon}>
-          <MaterialCommunityIcons
-            name={SPORT_ICONS[turf.sports[0]]}
-            size={26}
-            color={colors.onAccent}
-          />
+          <MaterialCommunityIcons name={SPORT_ICONS[turf.sports[0]]} size={26} color={colors.onAccent} />
         </View>
         <View style={styles.textBox}>
           <Text style={styles.name} numberOfLines={1}>
@@ -46,40 +42,22 @@ export function MapTurfCard({
             /person
           </Text>
         </View>
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={26}
-          color={colors.accent}
-        />
+        <MaterialCommunityIcons name="chevron-right" size={26} color={colors.accent} />
       </PressableScale>
       {plan ? (
         <Pressable
           onPress={() => router.push(plan.link as Href)}
-          style={({ pressed }) => [
-            styles.plan,
-            tournament && styles.planTournament,
-            pressed && styles.planPressed,
-          ]}
+          style={({ pressed }) => [styles.plan, tournament && styles.planTournament, pressed && styles.planPressed]}
         >
           <MaterialCommunityIcons
             name={tournament ? "trophy" : "ticket-confirmation"}
             size={18}
             color={tournament ? colors.accent : colors.onAccent}
           />
-          <Text
-            style={[styles.planText, tournament && styles.planTextTournament]}
-            numberOfLines={1}
-          >
-            {tournament
-              ? `Your tournament: ${plan.title}`
-              : "You're booked here"}{" "}
-            · {formatShortStart(plan.startsAt)}
+          <Text style={[styles.planText, tournament && styles.planTextTournament]} numberOfLines={1}>
+            {tournament ? `Your tournament: ${plan.title}` : "You're booked here"} · {formatShortStart(plan.startsAt)}
           </Text>
-          <Text
-            style={[styles.planGo, tournament && styles.planTextTournament]}
-          >
-            {tournament ? "View" : "Pass"}
-          </Text>
+          <Text style={[styles.planGo, tournament && styles.planTextTournament]}>{tournament ? "View" : "Pass"}</Text>
         </Pressable>
       ) : null}
     </View>

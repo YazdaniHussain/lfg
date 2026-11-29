@@ -6,6 +6,8 @@ import Animated, { FadeIn } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { DocCheckCard } from "@/components/owner/doc-check-card";
+import { DocsCheckedBadge } from "@/components/owner/docs-badge";
 import { StatusPill } from "@/components/owner/status-pill";
 import { TurfUpdates } from "@/components/posts/turf-updates";
 import { PressableScale } from "@/components/pressable-scale";
@@ -23,6 +25,7 @@ import {
   type MyTurf,
   type TurfEditable,
 } from "@/lib/owner";
+import { useAuth } from "@/lib/auth";
 import { formatRupees, playersNeeded } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
 import { fetchTournaments, type Tournament } from "@/lib/tournaments";
@@ -39,6 +42,7 @@ export default function OwnerTurfScreen() {
   const [reloadCount, setReloadCount] = useState(0);
 
   const [prices, setPrices] = useState<TurfEditable | null>(null);
+  const { session } = useAuth();
 
   useEffect(() => {
     fetchMyTurfs()
@@ -138,7 +142,10 @@ export default function OwnerTurfScreen() {
 
       <Appear index={1} style={styles.section}>
         <Text style={styles.name}>{turf.name}</Text>
-        <StatusPill status={turf.status} />
+        <View style={styles.pillRow}>
+          <StatusPill status={turf.status} />
+          {turf.doc_check_status === "verified" ? <DocsCheckedBadge small /> : null}
+        </View>
         {turf.status === "hidden" ? (
           <Text style={styles.reason}>{turf.hidden_reason ?? "Hidden"}</Text>
         ) : (
@@ -291,6 +298,11 @@ export default function OwnerTurfScreen() {
             />
           </View>
         ) : null}
+
+        {/* AI document check: result, what to fix, Re-check, upload a new licence. */}
+        {session ? (
+          <DocCheckCard turf={turf} ownerId={session.user.id} onChanged={() => setReloadCount((n) => n + 1)} />
+        ) : null}
       </Appear>
 
       {message ? (
@@ -303,6 +315,11 @@ export default function OwnerTurfScreen() {
 }
 
 const styles = StyleSheet.create({
+  pillRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

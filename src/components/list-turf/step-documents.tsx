@@ -9,6 +9,7 @@ import Animated, { FadeIn, ZoomOut } from "react-native-reanimated";
 import { TextField } from "@/components/form/text-field";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { isPhotoLicence, PDF_HINT } from "@/lib/doc-check";
 import { uploadLicence, uploadTurfPhoto } from "@/lib/owner";
 import { supabase } from "@/lib/supabase";
 import type { FormState } from "@/lib/turf-form";
@@ -133,6 +134,12 @@ export function StepDocuments({ form, update, ownerId }: Props) {
             </Text>
           </View>
         </PressableScale>
+        {/* Photos are read by the document check; PDFs are stored but not checked. */}
+        <Text style={[styles.hint, form.licencePath && !isPhotoLicence(form.licencePath) && styles.hintWarn]}>
+          {form.licencePath && !isPhotoLicence(form.licencePath)
+            ? PDF_HINT
+            : "A clear photo (JPG/PNG) is checked automatically for the Documents checked badge."}
+        </Text>
       </View>
 
       <View style={styles.section}>
@@ -207,6 +214,14 @@ const styles = StyleSheet.create({
   uploadSub: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
+  },
+  hint: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
+  hintWarn: {
+    color: colors.accent,
+    fontWeight: "700",
   },
   photoRow: {
     flexDirection: "row",

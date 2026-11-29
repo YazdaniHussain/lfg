@@ -1,6 +1,7 @@
 import { randomUUID } from "expo-crypto";
 import { Linking, Platform } from "react-native";
 
+import { prepareLicencePhoto } from "@/lib/doc-check";
 import { readFileBytes } from "@/lib/read-file";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
@@ -20,7 +21,9 @@ export type MyTurf = {
   hidden_reason: string | null;
   licence_masked: string; // e.g. "••••1234": the full number never leaves the database
   licence_path: string | null; // null after "Delete my documents"
-  doc_check_status: "verified" | "mismatch" | null;
+  doc_check_status: "verified" | "mismatch" | "unreadable" | null; // null = not checked yet
+  doc_check_notes: string | null; // what to fix (owner only)
+  doc_checked_at: string | null;
   photo_paths: string[];
   created_at: string;
 };
@@ -66,11 +69,35 @@ async function upload(bucket: "licences" | "media", path: string, file: PickedFi
 
 // Licence -> PRIVATE bucket, at {your user id}/{random uuid}.{ext}.
 // The random name means nobody can guess the path of anyone's licence.
+// Photos are first shrunk to max 1600 px wide JPEGs (readable but small) for
+// the AI document check. PDFs are stored as they are (not checked).
 export async function uploadLicence(ownerId: string, file: PickedFile): Promise<string> {
   const { ext, contentType } = extensionFor(file);
   if (ext === "webp") throw new Error("Licence must be a JPG, PNG or PDF.");
-  const path = `${ownerId}/${randomUUID()}.${ext}`;
-  await upload("licences", path, file, contentType);
+  if (ext === "pdf") {
+    const path = `${ownerId}/${randomUUID()}.pdf`;
+    await upload("licences", path, file, contentType);
+    return path;
+  }
+  const photo = await prepareLicencePhoto(file.uri);
+  const path = `${ownerId}/${randomUUID()}.jpg`;
+  await upload("licences", path, { ...photo, size: null }, photo.mimeType);
+  return path;
+}
+
+// Upload a new licence for a live turf (e.g. after "Delete my documents", or
+// a sharper photo). The old file is deleted and the old check result cleared.
+export async function replaceLicence(ownerId: string, turfId: string, file: PickedFile): Promise<string> {
+  const path = await uploadLicence(ownerId, file);
+  const { data: oldPath, error } = await supabase.rpc("replace_my_licence", {
+    p_turf_id: turfId,
+    p_licence_path: path,
+  });
+  if (error) {
+    await supabase.storage.from("licences").remove([path]); // don't leave an orphan file
+    throw new Error(error.message);
+  }
+  if (oldPath) await supabase.storage.from("licences").remove([oldPath as string]);
   return path;
 }
 

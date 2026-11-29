@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-nativ
 
 import { Appear } from "@/components/appear";
 import { PrimaryButton } from "@/components/form/primary-button";
+import { DocCheckPill } from "@/components/owner/docs-badge";
 import { StatusPill } from "@/components/owner/status-pill";
 import { PressableScale } from "@/components/pressable-scale";
 import { SPORT_ICONS } from "@/constants/sports";
@@ -71,7 +72,10 @@ export default function MyTurfsScreen() {
               <Text style={styles.name} numberOfLines={1}>
                 {item.name}
               </Text>
-              <StatusPill status={item.status} />
+              <View style={styles.pills}>
+                <StatusPill status={item.status} />
+                {item.licence_path ? <DocCheckPill status={item.doc_check_status} /> : null}
+              </View>
               {item.status === "hidden" && item.hidden_reason ? (
                 <Text style={styles.reason}>{item.hidden_reason}</Text>
               ) : null}
@@ -88,6 +92,11 @@ export default function MyTurfsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

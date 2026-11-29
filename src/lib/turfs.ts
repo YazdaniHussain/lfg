@@ -68,7 +68,7 @@ export async function fetchNearbyTurfs(): Promise<{
 
 const TURF_DETAIL_COLUMNS =
   "id, name, address, sports, is_outdoor, lat, lng, length_m, width_m, area_sqm, max_players, " +
-  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count, owner_id";
+  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count, owner_id, doc_check_status";
 
 export type TurfDetails = {
   id: string;
@@ -88,6 +88,7 @@ export type TurfDetails = {
   rating_sum: number;
   rating_count: number;
   owner_id: string | null; // null = a demo turf (no owner page)
+  doc_check_status: "verified" | "mismatch" | "unreadable" | null; // only "verified" is shown (badge)
 };
 
 // Returns null if the turf doesn't exist or isn't visible (e.g. hidden).

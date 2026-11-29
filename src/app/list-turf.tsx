@@ -14,7 +14,16 @@ import { StepLocation } from "@/components/list-turf/step-location";
 import { StepPricing } from "@/components/list-turf/step-pricing";
 import { StepReview } from "@/components/list-turf/step-review";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { DocCheckPill } from "@/components/owner/docs-badge";
 import { useAuth } from "@/lib/auth";
+import {
+  docCheckMessage,
+  isPhotoLicence,
+  PDF_HINT,
+  PENDING_HINT,
+  runDocCheck,
+  type DocCheckResult,
+} from "@/lib/doc-check";
 import { submitTurf, SubmitTurfError } from "@/lib/owner";
 import { STEP_CHECKS, type FormState } from "@/lib/turf-form";
 
@@ -42,6 +51,25 @@ const EMPTY_FORM: FormState = {
 
 const SLIDE_MS = 280;
 
+// The document check on the "Your turf is live!" screen:
+// null = PDF (not checked), "checking", a result, or an error message.
+type DocCheckState = DocCheckResult | "checking" | { error: string } | null;
+
+function pillFor(state: DocCheckState) {
+  if (state === "checking") return "checking";
+  if (state && "status" in state && state.status !== "needs_photo") return state.status;
+  return null;
+}
+
+function textFor(state: DocCheckState, licencePath: string | null): string {
+  if (state === null) return PDF_HINT;
+  if (state === "checking") return "Checking your licence photo against your details...";
+  if ("error" in state) return state.error;
+  if (state.status === "pending") return PENDING_HINT;
+  if (state.status === "needs_photo") return PDF_HINT;
+  return docCheckMessage(state.status, state.notes, licencePath);
+}
+
 export default function ListTurfScreen() {
   const { session, profile } = useAuth();
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -50,6 +78,8 @@ export default function ListTurfScreen() {
   const [stepError, setStepError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  // The document check runs right after the turf goes live (it never blocks it).
+  const [docCheck, setDocCheck] = useState<DocCheckState>(null);
 
   if (!session || profile?.role !== "owner") {
     return (
@@ -92,7 +122,7 @@ export default function ListTurfScreen() {
     }
     setSubmitting(true);
     try {
-      await submitTurf({
+      const turfId = await submitTurf({
         name: form.name.trim(),
         sports: form.sports,
         isOutdoor: form.isOutdoor === true,
@@ -111,6 +141,12 @@ export default function ListTurfScreen() {
         photoPaths: form.photoPaths,
       });
       setDone(true);
+      if (isPhotoLicence(form.licencePath)) {
+        setDocCheck("checking");
+        runDocCheck(turfId)
+          .then(setDocCheck)
+          .catch((e: Error) => setDocCheck({ error: e.message }));
+      }
     } catch (e) {
       // Show the database's message on the step that needs fixing.
       if (e instanceof SubmitTurfError && e.step) {
@@ -136,7 +172,11 @@ export default function ListTurfScreen() {
             {form.name.trim()} passed every check. Players can see it and book slots for the next 14 days.
           </Text>
         </Appear>
-        <Appear index={4}>
+        <Appear index={4} style={styles.docBox}>
+          <DocCheckPill status={pillFor(docCheck)} />
+          <Text style={styles.doneText}>{textFor(docCheck, form.licencePath)}</Text>
+        </Appear>
+        <Appear index={5}>
           <PrimaryButton title="See my turfs" onPress={() => router.back()} />
         </Appear>
       </ScrollView>
@@ -177,12 +217,7 @@ export default function ListTurfScreen() {
           {step < STEPS.length - 1 ? (
             <PrimaryButton title="Next" onPress={handleNext} />
           ) : (
-            <PrimaryButton
-              title="Submit"
-              onPress={handleSubmit}
-              loading={submitting}
-              disabled={!form.confirmed}
-            />
+            <PrimaryButton title="Submit" onPress={handleSubmit} loading={submitting} disabled={!form.confirmed} />
           )}
         </View>
       </View>
@@ -240,6 +275,15 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     textAlign: "center",
     marginTop: -spacing.xl,
+  },
+  docBox: {
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
   },
   doneText: {
     color: colors.textMuted,

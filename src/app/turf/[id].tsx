@@ -13,6 +13,7 @@ import { TurfReviews } from "@/components/reviews/turf-reviews";
 import { TurfUpdates } from "@/components/posts/turf-updates";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { OwnerLink } from "@/components/owner-link";
+import { DocsCheckedBadge } from "@/components/owner/docs-badge";
 import { TurfFollowButton } from "@/components/turf-follow-button";
 import { SlotRow } from "@/components/slot-row";
 import { TurfPhotos } from "@/components/turf-photos";
@@ -166,6 +167,8 @@ export default function TurfScreen() {
           <MaterialCommunityIcons name="map-marker" size={16} color={colors.textMuted} />
           <Text style={styles.address}>{turf.address}</Text>
         </View>
+        {/* The licence photo matched the turf's details (AI document check). */}
+        {turf.doc_check_status === "verified" ? <DocsCheckedBadge /> : null}
         {/* The owner's public page (demo turfs have no owner). */}
         {turf.owner_id ? <OwnerLink ownerId={turf.owner_id} /> : null}
         <View style={styles.tagRow}>
@@ -269,8 +272,6 @@ export default function TurfScreen() {
           ))}
         </Appear>
       ) : null}
-
-      {/* Coming later: "Documents checked" badge (Step 18). */}
 
       <ReportTurf turfId={turf.id} />
     </ScrollView>
