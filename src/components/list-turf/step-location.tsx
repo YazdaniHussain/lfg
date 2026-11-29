@@ -26,7 +26,7 @@ export function StepLocation({ form, update }: Props) {
   async function useMyLocation() {
     setLocating(true);
     setNote(null);
-    const here = await getUserLocation();
+    const here = await getUserLocation({ precise: true });
     setLocating(false);
     if (here.isFallback) {
       setNote("Couldn't get your location. Drag the pin onto your turf instead.");

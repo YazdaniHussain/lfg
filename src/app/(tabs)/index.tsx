@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 
@@ -9,7 +11,13 @@ import { MapTurfCard } from "@/components/map/map-turf-card";
 import { TurfMap } from "@/components/map/turf-map";
 import { TournamentStrip } from "@/components/tournaments/tournament-strip";
 import { TurfCard } from "@/components/turf-card";
+import { SPORT_ICONS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAuth } from "@/lib/auth";
+import { distanceKm } from "@/lib/distance";
+import { watchUserLocation } from "@/lib/location";
+import { fetchMyMapPlans, type MapPlan } from "@/lib/map-plans";
+import { formatShortStart } from "@/lib/time";
 import { fetchNearbyTurfs, type TurfWithDistance } from "@/lib/turfs";
 
 export default function Home() {
@@ -21,15 +29,76 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const meRef = useRef<{ lat: number; lng: number } | null>(null); // latest live position
+
   // Bumping this number re-runs the loading effect below ("Try again" button).
   const [reloadCount, setReloadCount] = useState(0);
+  const { session, profile } = useAuth();
+  const isPlayer = session !== null && profile?.role === "player";
+  const [plans, setPlans] = useState<Map<string, MapPlan>>(new Map()); // turfs you're going to
+
+  // Your upcoming bookings + tournaments, re-read every time Home comes into
+  // view (so a new booking shows on the map as soon as you come back).
+  useFocusEffect(
+    useCallback(() => {
+      if (!isPlayer) return;
+      fetchMyMapPlans()
+        .then(setPlans)
+        .catch(() => setPlans(new Map())); // the map still works without them
+    }, [isPlayer])
+  );
+
+  // Live location: keeps the blue dot moving. And if the first try failed
+  // (e.g. indoors at home, GPS slow), the first real position fixes it:
+  // distances are re-measured from you and the note disappears.
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null); // the blue dot
+  const fallbackRef = useRef(false);
+  useEffect(() => {
+    fallbackRef.current = usingFallback;
+  }, [usingFallback]);
+
+  // Starts after the first load, which is when the permission was asked.
+  useEffect(() => {
+    if (loading) return;
+    let stop = () => {};
+    let cancelled = false;
+    watchUserLocation((lat, lng) => {
+      setMe({ lat, lng });
+      meRef.current = { lat, lng };
+      if (!fallbackRef.current) return; // the map keeps its centre while you move
+      fallbackRef.current = false;
+      setOrigin({ lat, lng });
+      setUsingFallback(false);
+      setTurfs((list) =>
+        list
+          .map((item) => ({ ...item, km: distanceKm(lat, lng, item.turf.lat, item.turf.lng) }))
+          .sort((a, b) => a.km - b.km)
+      );
+    }).then((s) => (cancelled ? s() : (stop = s)));
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [loading]);
 
   useEffect(() => {
     fetchNearbyTurfs()
       .then(({ items, usingFallback, origin }) => {
-        setTurfs(items);
-        setUsingFallback(usingFallback);
-        setOrigin(origin);
+        // The live watch may already have found you: use that instead.
+        const here = usingFallback ? meRef.current : null;
+        if (here) {
+          setTurfs(
+            items
+              .map((item) => ({ ...item, km: distanceKm(here.lat, here.lng, item.turf.lat, item.turf.lng) }))
+              .sort((a, b) => a.km - b.km)
+          );
+          setUsingFallback(false);
+          setOrigin(here);
+        } else {
+          setTurfs(items);
+          setUsingFallback(usingFallback);
+          setOrigin(origin);
+        }
         setError(null);
       })
       .catch((e: Error) => setError(e.message))
@@ -43,6 +112,7 @@ export default function Home() {
   }
 
   const selected = turfs.find((t) => t.turf.id === selectedId) ?? null;
+  const myDot = me ?? (usingFallback ? null : origin);
 
   return (
     <View style={styles.screen}>
@@ -66,7 +136,13 @@ export default function Home() {
           </View>
         </View>
         {usingFallback && !loading && (
-          <Text style={styles.note}>Showing distances from Anantapur</Text>
+          // Tap to ask for the location again (e.g. after turning Location on).
+          <Pressable onPress={retry} style={styles.noteRow}>
+            <MaterialCommunityIcons name="crosshairs-question" size={16} color={colors.textMuted} />
+            <Text style={styles.note}>
+              Couldn&apos;t find you, showing distances from Anantapur. <Text style={styles.noteLink}>Retry</Text>
+            </Text>
+          </Pressable>
         )}
       </View>
 
@@ -84,9 +160,20 @@ export default function Home() {
         <Animated.View key="map" entering={FadeIn.duration(250)} style={styles.mapBox}>
           <TurfMap
             center={origin}
-            markers={turfs.map(({ turf }) => ({ id: turf.id, lat: turf.lat, lng: turf.lng, title: turf.name }))}
+            markers={turfs.map(({ turf }) => {
+              const plan = plans.get(turf.id);
+              return {
+                id: turf.id,
+                lat: turf.lat,
+                lng: turf.lng,
+                title: turf.name,
+                highlight: plan
+                  ? { kind: plan.kind, icon: SPORT_ICONS[plan.sport], label: formatShortStart(plan.startsAt) }
+                  : null,
+              };
+            })}
             selectedId={selectedId}
-            userLocation={usingFallback ? null : origin}
+            userLocation={myDot}
             onMarkerPress={setSelectedId}
             onMapPress={() => setSelectedId(null)}
           />
@@ -98,13 +185,24 @@ export default function Home() {
               exiting={FadeOut.duration(150)}
               style={styles.mapCard}
             >
-              <MapTurfCard turf={selected.turf} distanceKm={selected.km} />
+              <MapTurfCard turf={selected.turf} distanceKm={selected.km} plan={plans.get(selected.turf.id)} />
             </Animated.View>
           ) : (
             <Animated.View entering={FadeIn.duration(200)} style={styles.mapHint} pointerEvents="none">
               <Text style={styles.mapHintText}>Tap a pin to see the turf</Text>
             </Animated.View>
           )}
+          {/* What the pins mean */}
+          <Animated.View entering={FadeIn.delay(150).duration(250)} style={styles.legend} pointerEvents="none">
+            <LegendItem icon="circle" label="Turf" />
+            {myDot ? <LegendItem icon="circle" label="You" color="#3B82F6" /> : null}
+            {plans.size > 0 ? (
+              <>
+                <LegendItem icon="ticket-confirmation" label="Booked" />
+                <LegendItem icon="trophy" label="Tournament" />
+              </>
+            ) : null}
+          </Animated.View>
         </Animated.View>
       ) : (
         <FlatList
@@ -123,6 +221,15 @@ export default function Home() {
           ListEmptyComponent={<Text style={styles.note}>No turfs yet.</Text>}
         />
       )}
+    </View>
+  );
+}
+
+function LegendItem({ icon, label, color = colors.accent }: { icon: "circle" | "ticket-confirmation" | "trophy"; label: string; color?: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <MaterialCommunityIcons name={icon} size={icon === "circle" ? 10 : 14} color={color} />
+      <Text style={styles.legendText}>{label}</Text>
     </View>
   );
 }
@@ -171,6 +278,39 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
+  legend: {
+    position: "absolute",
+    top: spacing.sm,
+    left: spacing.sm,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    backgroundColor: "rgba(11,11,11,0.85)",
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  legendText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  noteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  noteLink: {
+    color: colors.accent,
+    fontWeight: "800",
+  },
   mapHintText: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
@@ -182,6 +322,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   note: {
+    flexShrink: 1,
     color: colors.textMuted,
     fontSize: fontSize.md,
   },

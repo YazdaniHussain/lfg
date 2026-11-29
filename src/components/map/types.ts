@@ -3,9 +3,18 @@
 
 export type LatLng = { lat: number; lng: number };
 
+// A turf you're going to: drawn as a big highlighted pin with the sport's icon.
+// booking = filled lime pin + ticket badge; tournament = outlined pin + trophy badge.
+export type MarkerHighlight = {
+  kind: "booking" | "tournament";
+  icon: string; // MaterialCommunityIcons name of the sport
+  label: string; // "Sat 6 PM"
+};
+
 export type MapMarker = LatLng & {
   id: string;
   title: string;
+  highlight?: MarkerHighlight | null;
 };
 
 export type TurfMapProps = {

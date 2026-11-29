@@ -24,7 +24,8 @@ LFG helps players of cricket, football, badminton, tennis, pickleball, basketbal
 - Owner sign-up: full name, email, password, mobile (10 digits starting 6-9, stored as +91XXXXXXXXXX). No OTP (needs a paid SMS service); format checks only.
 
 ## Player features
-1. Home: a highlighted tournaments strip. Nearby active turfs as a 2-column grid of compact tiles (sport icon, distance, name, indoor/outdoor, price) with a List / Map toggle, sorted by distance (expo-location; if denied or failing, use Anantapur centre and say so). Tiles show rating stars.
+1. Home: a highlighted tournaments strip. Nearby active turfs as a 2-column grid of compact tiles (sport icon, distance, name, indoor/outdoor, price) with a List / Map toggle, sorted by distance (expo-location: last known position first (instant indoors), else a fresh fix; Android asks to turn Location on; a live watch keeps the blue dot moving and fixes a failed first try; if denied or failing, use Anantapur centre and say so, tap to retry). Tiles show rating stars.
+   - Map pins: small lime dot = turf; turfs you're going to are big highlighted pins with the sport's icon and when ("Sat 6 PM"): filled lime + ticket badge = your upcoming booking (the turf's first sport), outlined + trophy badge = your tournament (its sport); legend on the map; the card's extra row opens the pass / tournament (src/lib/map-plans.ts, refreshed when Home comes into view).
    - Home starts with a "Find a game" search bar + quick sport chips -> Find screen (/find): sport, day (7 days), time (any or one hour), how many of you; live results across all turfs for that sport and time: Available (per person / whole turf), Game on or Group game with spots left, or Full/Private/Closed/Tournament greyed; "Fits N" badge; sort Nearest / Cheapest per person / Cheapest whole turf / Top rated / Most spots. Tapping opens Book or Join with the group size filled in. A 1 / 2 / 3 hours choice: 2-3 hours shows turfs with that many back-to-back free hours, booked as the whole turf on /book-hours via book_slots (028: all hours or none in one transaction, locked in time order; one booking code + pass per hour).
 2. Turf page: photos, sports, size (L x W m and area), indoor/outdoor, both prices (per person + per hour), max players, rating + reviews, tournaments, "Documents checked" badge if any, small map + "Navigate" (Google Maps on Android/web, Apple Maps on iOS), "Report this turf". Date chips (next 7 days) and hourly slots.
 3. Pricing: every turf has TWO prices, both set by the owner:
@@ -91,7 +92,7 @@ Someone joined your slot (host); host cancelled (everyone in the slot); tourname
 ## Tech
 - Expo (latest SDK), TypeScript, Expo Router.
 - Supabase: Auth, Postgres, Realtime, Storage, Edge Functions, RLS. lib/supabase.ts reads EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
-- Maps: react-native-maps on Android/iOS (works in Expo Go); react-leaflet + OpenStreetMap on web (.web.tsx). Navigation hands off to Google Maps / Apple Maps through a URL.
+- Maps: react-native-maps on Android/iOS (works in Expo Go); react-leaflet + OpenStreetMap on web (.web.tsx; OSM tiles darkened with a CSS filter, no key; CARTO tiles now need a key). Navigation hands off to Google Maps / Apple Maps through a URL.
 - Files: expo-image-picker, expo-document-picker -> Storage. Buckets: "licences" (private, see security rules) and "media" (public read; users upload into their own folder: avatars, turf photos, posts, posters).
 - Sharing: WhatsApp via https://wa.me/?text=... (the user taps send). Stickers: react-native-svg + react-native-view-shot + expo-sharing.
 - Weather: Open-Meteo hourly precipitation probability (free, no key).
