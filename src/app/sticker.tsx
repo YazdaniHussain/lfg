@@ -1,16 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type HostInstance,
-} from "react-native";
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut } from "react-native-reanimated";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
@@ -28,7 +19,8 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { generateArt, OVERLAY_H, OVERLAY_W, STICKER_H, STICKER_W } from "@/lib/sticker-art";
 import { loadStickerData, type StickerData, type StickerKind } from "@/lib/sticker-content";
-import { copySticker, shareSticker } from "@/lib/sticker-share";
+import { copySticker, shareSticker, stickerToFile } from "@/lib/sticker-share";
+import { handOverSticker } from "@/lib/story-handoff";
 import { styleById, type StickerStyleId } from "@/lib/sticker-styles";
 
 type Mode = "story" | "overlay";
@@ -65,7 +57,7 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
   const [gameLook, setGameLook] = useState<StickerStyleId | "original">("original");
   const styled = isGame ? gameLook !== "original" : true;
   const activeLook: StickerStyleId = isGame ? (gameLook === "original" ? "chrome" : gameLook) : look;
-  const [busy, setBusy] = useState<"share" | "copy" | null>(null);
+  const [busy, setBusy] = useState<"share" | "copy" | "lfg" | null>(null);
   const stickerRef = useRef<HostInstance>(null);
 
   useEffect(() => {
@@ -79,6 +71,22 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
 
   const size = mode === "story" ? { width: STICKER_W, height: STICKER_H } : { width: OVERLAY_W, height: OVERLAY_H };
   const previewHeight = mode === "story" ? (previewWidth * STICKER_H) / STICKER_W : (previewWidth * OVERLAY_H) / OVERLAY_W;
+
+  // Share to LFG story: full story = the whole page; overlay = goes on a photo
+  // or video you pick next. Opens the story editor with it.
+  async function toLfgStory() {
+    setBusy("lfg");
+    setError(null);
+    try {
+      const uri = await stickerToFile(stickerRef, size);
+      handOverSticker({ uri, mode, aspect: size.width / size.height });
+      router.push("/story/new");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't make the sticker.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function run(action: "share" | "copy") {
     if (!data) return;
@@ -135,11 +143,7 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
             onChange={setDesign}
           />
         ) : null}
-        {isGame ? (
-          <StyleBar value={gameLook} onChange={setGameLook} withOriginal />
-        ) : (
-          <StyleBar value={look} onChange={setLook} />
-        )}
+        {isGame ? <StyleBar value={gameLook} onChange={setGameLook} withOriginal /> : <StyleBar value={look} onChange={setLook} />}
       </View>
 
       <Appear index={0} style={styles.frame}>
@@ -147,11 +151,7 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
         <View style={[styles.previewBox, { width: previewWidth, height: previewHeight }]}>
           {mode === "overlay" ? <Checkerboard width={previewWidth} height={previewHeight} /> : null}
           {/* collapsable={false}: Android must keep this View so view-shot can capture it. */}
-          <View
-            ref={stickerRef}
-            collapsable={false}
-            style={{ width: previewWidth, height: previewHeight, backgroundColor: "transparent" }}
-          >
+          <View ref={stickerRef} collapsable={false} style={{ width: previewWidth, height: previewHeight, backgroundColor: "transparent" }}>
             {/* key: each remix / mode change cross-fades from the old art to the new. */}
             <Animated.View
               key={`${mode}-${remix}-${design}-${styled ? activeLook : ""}`}
@@ -161,9 +161,23 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
             >
               {styled ? (
                 mode === "story" ? (
-                  <StyledStorySvg style={activeLook} seed={data.seed} content={data.content} overlay={data.overlay} design={design} width={previewWidth} />
+                  <StyledStorySvg
+                    style={activeLook}
+                    seed={data.seed}
+                    content={data.content}
+                    overlay={data.overlay}
+                    design={design}
+                    width={previewWidth}
+                  />
                 ) : (
-                  <StyledOverlaySvg style={activeLook} seed={data.seed} content={data.content} overlay={data.overlay} design={design} width={previewWidth} />
+                  <StyledOverlaySvg
+                    style={activeLook}
+                    seed={data.seed}
+                    content={data.content}
+                    overlay={data.overlay}
+                    design={design}
+                    width={previewWidth}
+                  />
                 )
               ) : mode === "story" ? (
                 <StickerSvg art={art} content={data.content} width={previewWidth} />
@@ -188,7 +202,8 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
                 : kind === "stats"
                   ? "Your trail across the city's turfs and your last 12 weeks"
                   : "The real sky at the hour you play, above the real turf"}
-              {mode === "overlay" ? ", see-through for your own photo" : ""}. Style: <Text style={styles.captionStrong}>{styleById(activeLook).label}</Text>
+              {mode === "overlay" ? ", see-through for your own photo" : ""}. Style:{" "}
+              <Text style={styles.captionStrong}>{styleById(activeLook).label}</Text>
             </>
           ) : mode === "story" ? (
             <>
@@ -231,6 +246,10 @@ function Sticker({ kind, id }: { kind: StickerKind; id?: string }) {
           />
         </Appear>
       ) : null}
+
+      <Appear index={4} style={styles.fullWidth}>
+        <PrimaryButton title="Share to LFG story" variant="outline" onPress={toLfgStory} loading={busy === "lfg"} />
+      </Appear>
 
       {notice ? (
         <Animated.Text entering={FadeIn.duration(250)} style={styles.notice}>

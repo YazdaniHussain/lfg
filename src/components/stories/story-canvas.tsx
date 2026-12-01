@@ -17,8 +17,12 @@ import {
   type MediaItem,
   type Stroke,
   type TextItem,
+  mainMedia,
 } from "@/lib/story-layout";
 import { useStoryUrl } from "@/lib/stories";
+import type { StickerStyleId } from "@/lib/sticker-styles";
+import { StyleWash } from "@/components/chat/snap-filters";
+import { StyleBackdrop, StyleDecor, StyledText } from "@/components/stories/story-style";
 
 type Props = {
   layout: Layout;
@@ -35,26 +39,45 @@ type Props = {
 // dragged, pinched to zoom and twisted to turn.
 export function StoryCanvas(p: Props) {
   const H = p.width * CANVAS_RATIO;
-  const guides = useSharedValue(0); // bit 1 = centred across, bit 2 = centred up-down, bit 4 = straight
+  // Guide lines ONLY show; they never move anything.
+  // bit 1 = centred across, 2 = centred up-down, 4 = level (0 / 180), 8 = upright (90 / 270)
+  const guides = useSharedValue(0);
+  const pieceX = useSharedValue(0); // the moving piece's centre, for its own level line
+  const pieceY = useSharedValue(0);
   const vLine = useAnimatedStyle(() => ({ opacity: guides.get() & 1 ? 1 : 0 }));
   const hLine = useAnimatedStyle(() => ({ opacity: guides.get() & 2 ? 1 : 0 }));
+  const levelLine = useAnimatedStyle(() => ({ opacity: guides.get() & 4 ? 1 : 0, top: pieceY.get() - 0.75 }));
+  const uprightLine = useAnimatedStyle(() => ({ opacity: guides.get() & 8 ? 1 : 0, left: pieceX.get() - 0.75 }));
   return (
     <View style={[styles.canvas, { width: p.width, height: H }]}>
-      <BackgroundView bg={p.layout.bg} />
+      {p.layout.style ? <StyleBackdrop style={p.layout.style} seed={p.layout.seed ?? "lfg"} /> : <BackgroundView bg={p.layout.bg} />}
       {/* tap empty space: nothing selected */}
       {p.editable ? <Pressable style={StyleSheet.absoluteFill} onPress={() => p.onSelect?.(null)} /> : null}
       {p.layout.items.map((item) =>
         p.editable ? (
-          <EditablePiece key={item.id} item={item} W={p.width} H={H} selected={p.selectedId === item.id} guides={guides} {...p} />
+          <EditablePiece
+            key={item.id}
+            item={item}
+            W={p.width}
+            H={H}
+            selected={p.selectedId === item.id}
+            guides={guides}
+            pieceX={pieceX}
+            pieceY={pieceY}
+            {...p}
+          />
         ) : (
-          <StaticPiece key={item.id} item={item} W={p.width} H={H} paused={p.paused} />
-        ),
+          <StaticPiece key={item.id} item={item} W={p.width} H={H} paused={p.paused} look={p.layout.style ?? null} />
+        )
       )}
+      {p.layout.style ? <StyleDecor style={p.layout.style} seed={p.layout.seed ?? "lfg"} around={decorBox(p.layout, p.width, H)} /> : null}
       <Drawing strokes={p.layout.drawing} />
       {p.editable ? (
         <>
           <Animated.View pointerEvents="none" style={[styles.vGuide, { left: p.width / 2 - 0.75 }, vLine]} />
           <Animated.View pointerEvents="none" style={[styles.hGuide, { top: H / 2 - 0.75 }, hLine]} />
+          <Animated.View pointerEvents="none" style={[styles.hGuide, styles.level, levelLine]} />
+          <Animated.View pointerEvents="none" style={[styles.vGuide, styles.level, uprightLine]} />
         </>
       ) : null}
     </View>
@@ -103,7 +126,7 @@ function box(item: Item, W: number, H: number) {
   return { left: item.x * W - maxW / 2, top: item.y * H - 60, width: maxW, height: 120 };
 }
 
-function StaticPiece({ item, W, H, paused }: { item: Item; W: number; H: number; paused?: boolean }) {
+function StaticPiece({ item, W, H, paused, look }: { item: Item; W: number; H: number; paused?: boolean; look: StickerStyleId | null }) {
   const b = box(item, W, H);
   const textScale = item.type === "text" ? item.scale : 1;
   return (
@@ -111,7 +134,7 @@ function StaticPiece({ item, W, H, paused }: { item: Item; W: number; H: number;
       pointerEvents="none"
       style={[styles.piece, b, { transform: [{ rotate: `${item.rot}deg` }, { scale: textScale }] }, item.type === "text" && styles.textBox]}
     >
-      <PieceContent item={item} W={W} paused={paused} />
+      <PieceContent item={item} W={W} paused={paused} look={look} />
     </View>
   );
 }
@@ -119,6 +142,7 @@ function StaticPiece({ item, W, H, paused }: { item: Item; W: number; H: number;
 // Drag (one finger), pinch to zoom and twist to turn (two fingers). The
 // live movement runs in shared values; when you let go it's saved.
 function EditablePiece({
+  layout,
   item,
   W,
   H,
@@ -128,7 +152,17 @@ function EditablePiece({
   onEditText,
   paused,
   guides,
-}: Props & { item: Item; W: number; H: number; selected: boolean; guides: SharedValue<number> }) {
+  pieceX,
+  pieceY,
+}: Props & {
+  item: Item;
+  W: number;
+  H: number;
+  selected: boolean;
+  guides: SharedValue<number>;
+  pieceX: SharedValue<number>;
+  pieceY: SharedValue<number>;
+}) {
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const ds = useSharedValue(1);
@@ -142,27 +176,20 @@ function EditablePiece({
     dr.set(0);
   }, [item, dx, dy, ds, dr]);
 
-  const SNAP_PX = 8;
-  const SNAP_DEG = 4;
-  // Snap to the centre lines and to straight angles, and light the guides.
-  const snap = () => {
+  // Light the guide lines when the piece is centred or straight. They only
+  // SHOW it: nothing is moved or held, so you can put it anywhere, any angle.
+  const showGuides = () => {
     let flags = 0;
     const cx = item.x * W + dx.get();
     const cy = item.y * H + dy.get();
-    if (Math.abs(cx - W / 2) < SNAP_PX) {
-      dx.set(W / 2 - item.x * W);
-      flags |= 1;
-    }
-    if (Math.abs(cy - H / 2) < SNAP_PX) {
-      dy.set(H / 2 - item.y * H);
-      flags |= 2;
-    }
-    const deg = item.rot + (dr.get() * 180) / Math.PI;
-    const nearest = Math.round(deg / 90) * 90;
-    if (Math.abs(deg - nearest) < SNAP_DEG) {
-      dr.set(((nearest - item.rot) * Math.PI) / 180);
-      flags |= 4;
-    }
+    if (Math.abs(cx - W / 2) < 3) flags |= 1;
+    if (Math.abs(cy - H / 2) < 3) flags |= 2;
+    const deg = (((item.rot + (dr.get() * 180) / Math.PI) % 360) + 360) % 360;
+    const off180 = Math.abs(((deg + 90) % 180) - 90); // 0 = level (0 or 180)
+    if (off180 < 1) flags |= 4;
+    else if (Math.abs(off180 - 90) < 1) flags |= 8; // upright (90 or 270)
+    pieceX.set(cx);
+    pieceY.set(cy);
     guides.set(flags);
   };
 
@@ -184,7 +211,7 @@ function EditablePiece({
     onUpdate: (e) => {
       dx.set(e.translationX);
       dy.set(e.translationY);
-      snap();
+      showGuides();
     },
     onDeactivate: commit,
   });
@@ -197,7 +224,7 @@ function EditablePiece({
     runOnJS: true,
     onUpdate: (e) => {
       dr.set(dr.get() + e.rotationChange);
-      snap();
+      showGuides();
     },
     onDeactivate: commit,
   });
@@ -224,16 +251,39 @@ function EditablePiece({
             else onSelect?.(item.id);
           }}
         >
-          <PieceContent item={item} W={W} paused={paused} />
+          <PieceContent item={item} W={W} paused={paused} look={layout.style ?? null} />
         </Pressable>
       </Animated.View>
     </GestureDetector>
   );
 }
 
-function PieceContent({ item, W, paused }: { item: Item; W: number; paused?: boolean }) {
-  if (item.type === "text") return <TextPiece item={item} W={W} />;
+function PieceContent(props: { item: Item; W: number; paused?: boolean; look: StickerStyleId | null }) {
+  const { item, W, paused, look } = props;
+  if (item.type === "text") {
+    // with a style: the style's lettering
+    if (look) return <StyledText style={look} text={item.text} size={26 * (W / 360)} align={item.align} />;
+    return <TextPiece item={item} W={W} />;
+  }
+  if (look) {
+    // the style lies over the photo like a filter (the photo itself is never cut or boxed)
+    return (
+      <View style={StyleSheet.absoluteFill}>
+        <MediaPiece item={item} paused={paused} />
+        <StyleWash style={look} />
+      </View>
+    );
+  }
   return <MediaPiece item={item} paused={paused} />;
+}
+
+// Where the main photo sits, in the style's 1080 x 1920 units (for its decorations).
+function decorBox(layout: Layout, W: number, H: number) {
+  const m = mainMedia(layout);
+  if (!m) return { x: 140, y: 560, width: 800, height: 800 }; // no photo: around the middle
+  const b = box(m, W, H);
+  const k = 1080 / W; // the canvas is 9:16, so the same factor works top to bottom
+  return { x: b.left * k, y: b.top * k, width: b.width * k, height: b.height * k };
 }
 
 function TextPiece({ item, W }: { item: TextItem; W: number }) {
@@ -337,6 +387,9 @@ const styles = StyleSheet.create({
     right: 0,
     height: 1.5,
     backgroundColor: "#C6FF00",
+  },
+  level: {
+    backgroundColor: "#3DF2FF", // the piece's own level line: cyan, so it's told apart from the centre lines
   },
   selected: {
     borderColor: "#C6FF00",

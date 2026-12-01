@@ -5,6 +5,8 @@ import Svg, { Circle, Defs, Ellipse, Line, LinearGradient, Path, Polygon, Radial
 
 import { colors } from "@/constants/theme";
 import { THEMES } from "@/constants/themes";
+import { GirlyChatArt, girlyBgLabel, parseGirlyBg } from "@/components/chat/girly-themes";
+import { BlurredStyleChatArt, parseStyleBg, styleBgLabel } from "@/components/chat/style-backgrounds";
 
 // Chat backgrounds: 5 futuristic designs for each of the 10 app themes (50
 // in all), drawn with soft gradients so they look gently blurred, plus your
@@ -46,6 +48,8 @@ export function parseBgKey(key: string | null | undefined): { theme: string; des
 }
 
 export const bgLabel = (key: string) => {
+  const styled = styleBgLabel(key) ?? girlyBgLabel(key);
+  if (styled) return styled;
   const p = parseBgKey(key);
   if (!p) return "a new look";
   return `${BG_THEMES.find((t) => t.id === p.theme)?.name} · ${BG_DESIGNS.find((d) => d.id === p.design)?.label}`;
@@ -54,16 +58,23 @@ export const bgLabel = (key: string) => {
 // The whole chat background: a design, a photo, or nothing (plain theme).
 export function ChatBackground({ bgKey, photoUrl }: { bgKey: string | null; photoUrl?: string | null }) {
   const parsed = parseBgKey(bgKey);
-  if (!parsed && !photoUrl) return null;
+  const styled = parseStyleBg(bgKey);
+  const girly = parseGirlyBg(bgKey);
+  if (!parsed && !styled && !girly && !photoUrl) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {photoUrl ? (
         <Image source={{ uri: photoUrl }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={14} transition={250} />
+      ) : girly ? (
+        // girly wallpapers stay sharp: the pieces are small and soft already
+        <GirlyChatArt themeId={girly.theme.id} variant={girly.variant} />
+      ) : styled ? (
+        <BlurredStyleChatArt style={styled.style} variant={styled.variant} />
       ) : parsed ? (
         <BgArt theme={parsed.theme} design={parsed.design} />
       ) : null}
       {/* a veil in my theme's colour so messages stay readable */}
-      <View style={[StyleSheet.absoluteFill, styles.veil, { opacity: photoUrl ? 0.45 : 0.28 }]} />
+      <View style={[StyleSheet.absoluteFill, styles.veil, { opacity: photoUrl ? 0.45 : styled ? 0.05 : girly ? 0 : 0.28 }]} />
     </View>
   );
 }
@@ -148,7 +159,7 @@ const DESIGNS: Record<BgDesign, (p: Palette, u: string) => ReactNode> = {
     const lines = [];
     for (let i = -6; i <= 6; i++) {
       lines.push(
-        <Line key={`v${i}`} x1={200 + i * 12} y1={top} x2={200 + i * 110} y2={800} stroke={p.c1} strokeWidth={1} opacity={0.28} />,
+        <Line key={`v${i}`} x1={200 + i * 12} y1={top} x2={200 + i * 110} y2={800} stroke={p.c1} strokeWidth={1} opacity={0.28} />
       );
     }
     for (let i = 1; i <= 9; i++) {
@@ -189,7 +200,7 @@ const DESIGNS: Record<BgDesign, (p: Palette, u: string) => ReactNode> = {
           .map((pt, i) =>
             i % 3 === 2 ? null : (
               <Line key={`l${i}`} x1={pts[i].x} y1={pts[i].y} x2={pt.x} y2={pt.y} stroke={p.c2} strokeWidth={0.8} opacity={0.22} />
-            ),
+            )
           )}
         {pts.map((pt, i) => (
           <Circle key={`s${i}`} cx={pt.x} cy={pt.y} r={pt.r} fill={i % 4 === 0 ? p.c1 : p.c2} opacity={0.55} />

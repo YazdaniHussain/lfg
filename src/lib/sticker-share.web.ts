@@ -39,11 +39,7 @@ async function renderPng(target: RefObject<HostInstance | null>, size: StickerSi
 }
 
 // "Share" on web = download the PNG.
-export async function shareSticker(
-  target: RefObject<HostInstance | null>,
-  fileName: string,
-  size: StickerSize
-): Promise<void> {
+export async function shareSticker(target: RefObject<HostInstance | null>, fileName: string, size: StickerSize): Promise<void> {
   const png = await renderPng(target, size);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(png);
@@ -59,4 +55,9 @@ export async function copySticker(target: RefObject<HostInstance | null>, size: 
     throw new Error("This browser can't copy images. Use Download instead.");
   }
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+}
+
+// The sticker as a PNG (a browser blob: link) for "Share to LFG story".
+export async function stickerToFile(target: RefObject<HostInstance | null>, size: StickerSize): Promise<string> {
+  return URL.createObjectURL(await renderPng(target, size));
 }

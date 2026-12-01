@@ -5,6 +5,8 @@
 
 import { Platform } from "react-native";
 
+import type { StickerStyleId } from "@/lib/sticker-styles";
+
 export type Stroke = { color: string; width: number; points: number[] }; // x,y,x,y... (x 0..1000, y 0..1778)
 
 export type Background =
@@ -30,6 +32,7 @@ export type MediaItem = Placed & {
   mimeType?: string | null;
   durationMs?: number | null;
   beforeFill?: { x: number; y: number; scale: number; rot: number }; // "Fill" again = back to this
+  png?: boolean; // an LFG sticker: kept as PNG so see-through parts stay see-through
 };
 
 // Fill the whole page with a photo / video (no gaps); again = back as it was.
@@ -59,7 +62,17 @@ export type TextItem = Placed & {
 };
 
 export type Item = MediaItem | TextItem;
-export type Layout = { v: 1; bg: Background; items: Item[]; drawing: Stroke[] };
+export type Layout = {
+  v: 1;
+  bg: Background;
+  items: Item[];
+  drawing: Stroke[];
+  style?: StickerStyleId | null; // a Gen Z style (Chrome, Acid, ...): redraws the story around the pieces
+  seed?: string; // where the style's decorations go ("Remix" changes it)
+};
+
+// The main photo / video (the style's decorations sit around it).
+export const mainMedia = (l: Layout) => l.items.find((i): i is MediaItem => i.type === "media") ?? null;
 
 export const CANVAS_RATIO = 16 / 9; // height / width
 export const DRAW_H = 1778; // drawing coordinates: 1000 wide x 1778 high

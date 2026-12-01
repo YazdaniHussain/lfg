@@ -20,10 +20,11 @@ import Animated, { FadeIn, FadeInDown, SlideInDown, ZoomIn } from "react-native-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { InAppCamera } from "@/components/chat/in-app-camera";
-import { BackgroundSheet, DrawLayer, TextEditor } from "@/components/stories/editor-tools";
+import { BackgroundSheet, DrawLayer, StyleSheetPicker, TextEditor } from "@/components/stories/editor-tools";
 import { StoryCanvas } from "@/components/stories/story-canvas";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
+import { takeSticker } from "@/lib/story-handoff";
 import { buzzSuccess } from "@/lib/haptics";
 import { photoColors } from "@/lib/photo-colors";
 import { timeAgo } from "@/lib/notification-types";
@@ -62,10 +63,30 @@ export default function NewStoryScreen() {
   const me = session?.user.id ?? "";
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
-  const [layout, setLayout] = useState<Layout | null>(null);
+  const [handoff] = useState(() => takeSticker());
+  // Full-story sticker: it IS the page. Overlay: waits for the photo / video it goes on.
+  const [layout, setLayout] = useState<Layout | null>(() =>
+    handoff?.mode === "story"
+      ? {
+          ...emptyLayout(),
+          items: [
+            toggleFill({
+              id: newId(),
+              type: "media",
+              kind: "photo",
+              png: true,
+              aspect: handoff.aspect,
+              uri: handoff.uri,
+              ...fitMedia(handoff.aspect),
+            }),
+          ],
+        }
+      : null
+  );
+  const [overlay, setOverlay] = useState(handoff?.mode === "overlay" ? handoff : null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tool, setTool] = useState<null | "text" | "draw" | "bg" | "share">(null);
+  const [tool, setTool] = useState<null | "text" | "draw" | "bg" | "style" | "share">(null);
   const [editingText, setEditingText] = useState<TextItem | null>(null);
   const [camera, setCamera] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -78,13 +99,39 @@ export default function NewStoryScreen() {
       fetchDrafts()
         .then(setDrafts)
         .catch(() => setDrafts([]));
-    }, []),
+    }, [])
   );
 
   // The canvas as big as fits between the top tools and the bottom bar.
   const canvasW = Math.min(winW, (winH - insets.top - insets.bottom - 130) / CANVAS_RATIO);
 
   const update = (fn: (l: Layout) => Layout) => setLayout((l) => (l ? fn(l) : l));
+
+  // Start a story; an overlay sticker waiting to be shared goes on top.
+  function begin(l: Layout) {
+    if (overlay) {
+      l = {
+        ...l,
+        items: [
+          ...l.items,
+          {
+            id: newId(),
+            type: "media",
+            kind: "photo",
+            png: true,
+            aspect: overlay.aspect,
+            uri: overlay.uri,
+            x: 0.5,
+            y: 0.42,
+            scale: 0.72,
+            rot: 0,
+          },
+        ],
+      };
+      setOverlay(null);
+    }
+    setLayout(l);
+  }
   const putItem = (item: Item) =>
     update((l) => ({
       ...l,
@@ -122,14 +169,14 @@ export default function NewStoryScreen() {
       };
     });
     if (start) {
-      setLayout({ ...emptyLayout(), items });
+      begin({ ...emptyLayout(), items });
       const photo = items.find((i) => i.kind === "photo");
       if (photo?.uri) matchBackground(photo.uri);
     } else update((l) => ({ ...l, items: [...l.items, ...items] }));
   }
 
   function startCreate() {
-    setLayout(emptyLayout({ kind: "gradient", colors: ["#FF4FD8", "#7A5CFF"] }));
+    begin(emptyLayout({ kind: "gradient", colors: ["#FF4FD8", "#7A5CFF"] }));
     addText();
   }
 
@@ -202,12 +249,18 @@ export default function NewStoryScreen() {
         icon: "card-outline",
         label: "Blank",
         hint: "An empty page to fill",
-        onPress: () => setLayout(emptyLayout({ kind: "color", color: "#0B0B0B" })),
+        onPress: () => begin(emptyLayout({ kind: "color", color: "#0B0B0B" })),
       },
     ];
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Stack.Screen options={{ headerShown: true }} />
+        {overlay ? (
+          <Animated.View entering={FadeInDown.duration(250)} style={styles.banner}>
+            <MaterialCommunityIcons name="sticker-emoji" size={22} color={colors.onAccent} />
+            <Text style={styles.bannerText}>Pick the photo or video your sticker goes on. You can move both after.</Text>
+          </Animated.View>
+        ) : null}
         <View style={styles.grid}>
           {OPTIONS.map((o, i) => (
             <Animated.View key={o.label} entering={FadeInDown.delay(i * 60).duration(250)} style={styles.cell}>
@@ -254,7 +307,7 @@ export default function NewStoryScreen() {
           onUse={(shot) => {
             setCamera(false);
             const aspect = shot.width / shot.height;
-            setLayout({
+            begin({
               ...emptyLayout(),
               items: [{ id: newId(), type: "media", kind: "photo", aspect, uri: shot.uri, ...fitMedia(aspect) }],
             });
@@ -293,6 +346,7 @@ export default function NewStoryScreen() {
           />
           <Tool icon="image-plus" label="Photo" onPress={() => pickMedia(false)} />
           <Tool icon="palette-outline" label="Background" onPress={() => setTool("bg")} />
+          <Tool icon="auto-fix" label="Style" onPress={() => setTool("style")} />
           <Tool icon={busy === "draft" ? "timer-sand" : "content-save-outline"} label="Draft" onPress={keepDraft} />
         </View>
       </View>
@@ -327,44 +381,46 @@ export default function NewStoryScreen() {
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         {selectedItem ? (
           <Animated.View entering={FadeIn.duration(150)} style={styles.selectedBar}>
-            {selectedItem.type === "text" ? (
-              <Pressable style={styles.smallBtn} onPress={() => setEditingText(selectedItem)}>
-                <MaterialCommunityIcons name="pencil" size={18} color="#FFFFFF" />
-                <Text style={styles.smallText}>Edit</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectedRow}>
+              {selectedItem.type === "text" ? (
+                <Pressable style={styles.smallBtn} onPress={() => setEditingText(selectedItem)}>
+                  <MaterialCommunityIcons name="pencil" size={18} color="#FFFFFF" />
+                  <Text style={styles.smallText}>Edit</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={[styles.smallBtn, selectedItem.beforeFill && styles.smallOn]}
+                  onPress={() => putItem(toggleFill(selectedItem))}
+                >
+                  <MaterialCommunityIcons name={selectedItem.beforeFill ? "fullscreen-exit" : "fullscreen"} size={18} color="#FFFFFF" />
+                  <Text style={styles.smallText}>{selectedItem.beforeFill ? "Restore" : "Fill"}</Text>
+                </Pressable>
+              )}
+              <Pressable style={styles.smallBtn} onPress={() => putItem({ ...selectedItem, x: 0.5, y: 0.5, rot: 0 })}>
+                <MaterialCommunityIcons name="format-align-middle" size={18} color="#FFFFFF" />
+                <Text style={styles.smallText}>Center</Text>
               </Pressable>
-            ) : (
               <Pressable
-                style={[styles.smallBtn, selectedItem.beforeFill && styles.smallOn]}
-                onPress={() => putItem(toggleFill(selectedItem))}
+                style={styles.smallBtn}
+                onPress={() => update((l) => ({ ...l, items: [...l.items.filter((i) => i.id !== selectedItem.id), selectedItem] }))}
               >
-                <MaterialCommunityIcons name={selectedItem.beforeFill ? "fullscreen-exit" : "fullscreen"} size={18} color="#FFFFFF" />
-                <Text style={styles.smallText}>{selectedItem.beforeFill ? "Restore" : "Fill"}</Text>
+                <MaterialCommunityIcons name="arrange-bring-to-front" size={18} color="#FFFFFF" />
+                <Text style={styles.smallText}>Front</Text>
               </Pressable>
-            )}
-            <Pressable style={styles.smallBtn} onPress={() => putItem({ ...selectedItem, x: 0.5, y: 0.5, rot: 0 })}>
-              <MaterialCommunityIcons name="format-align-middle" size={18} color="#FFFFFF" />
-              <Text style={styles.smallText}>Center</Text>
-            </Pressable>
-            <Pressable
-              style={styles.smallBtn}
-              onPress={() => update((l) => ({ ...l, items: [...l.items.filter((i) => i.id !== selectedItem.id), selectedItem] }))}
-            >
-              <MaterialCommunityIcons name="arrange-bring-to-front" size={18} color="#FFFFFF" />
-              <Text style={styles.smallText}>Front</Text>
-            </Pressable>
-            <Pressable
-              style={styles.smallBtn}
-              onPress={() => {
-                update((l) => ({ ...l, items: l.items.filter((i) => i.id !== selectedItem.id) }));
-                setSelected(null);
-              }}
-            >
-              <MaterialCommunityIcons name="delete-outline" size={18} color="#FF6B6B" />
-              <Text style={[styles.smallText, styles.red]}>Delete</Text>
-            </Pressable>
+              <Pressable
+                style={styles.smallBtn}
+                onPress={() => {
+                  update((l) => ({ ...l, items: l.items.filter((i) => i.id !== selectedItem.id) }));
+                  setSelected(null);
+                }}
+              >
+                <MaterialCommunityIcons name="delete-outline" size={18} color="#FF6B6B" />
+                <Text style={[styles.smallText, styles.red]}>Delete</Text>
+              </Pressable>
+            </ScrollView>
           </Animated.View>
         ) : (
-          <Text style={styles.tip}>Drag to move · pinch to zoom · twist to turn</Text>
+          <Text style={styles.tip}>Drag to move · pinch and twist to zoom and turn</Text>
         )}
         <Pressable style={styles.next} onPress={() => setTool("share")} disabled={!layout.items.length && !layout.drawing.length}>
           <Text style={styles.nextText}>Next</Text>
@@ -387,6 +443,13 @@ export default function NewStoryScreen() {
         photoSource={photoSource}
         onPick={(bg) => update((l) => ({ ...l, bg }))}
         onPickPhoto={pickBackgroundPhoto}
+        onClose={() => setTool(null)}
+      />
+      <StyleSheetPicker
+        open={tool === "style"}
+        current={layout.style ?? null}
+        onPick={(style) => update((l) => ({ ...l, style, seed: l.seed ?? newId() }))}
+        onRemix={() => update((l) => ({ ...l, seed: newId() }))}
         onClose={() => setTool(null)}
       />
       {tool === "share" ? (
@@ -432,7 +495,7 @@ function ShareSheet({
       fetchMyStoryLists()
         .then(setLists)
         .catch(() => setLists([]));
-    }, []),
+    }, [])
   );
 
   async function share() {
@@ -514,6 +577,19 @@ const styles = StyleSheet.create({
   },
   flex1: {
     flex: 1,
+  },
+  banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.accent,
+  },
+  bannerText: {
+    flex: 1,
+    color: colors.onAccent,
+    fontWeight: "800",
   },
   grid: {
     flexDirection: "row",
@@ -632,9 +708,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   selectedBar: {
+    flex: 1,
+  },
+  selectedRow: {
     flexDirection: "row",
     gap: spacing.sm,
-    flex: 1,
   },
   smallBtn: {
     flexDirection: "row",

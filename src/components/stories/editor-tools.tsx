@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
+import Animated, { SlideInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Rect, Stop } from "react-native-svg";
 
-import { BG_DESIGNS, BG_THEMES, BgArt } from "@/components/chat/chat-backgrounds";
+import { StyleBar } from "@/components/stickers/styled/style-bar";
 import { BackgroundView, strokePath } from "@/components/stories/story-canvas";
 import { noFocusRing, radius, spacing } from "@/constants/theme";
 import { photoColors, type PhotoColors } from "@/lib/photo-colors";
+import type { StickerStyleId } from "@/lib/sticker-styles";
 import {
   DRAW_H,
   fontStyle,
@@ -119,7 +121,7 @@ export function BackgroundSheet({
   onPickPhoto: () => void; // choose a photo as the background
   onClose: () => void;
 }) {
-  const [theme, setTheme] = useState(BG_THEMES[0].id);
+  const insets = useSafeAreaInsets(); // keeps the sheet above the phone's navigation bar
   const [fromPhoto, setFromPhoto] = useState<PhotoColors | null>(null);
   const [hue, setHue] = useState(200);
   const [hueWidth, setHueWidth] = useState(1);
@@ -142,18 +144,25 @@ export function BackgroundSheet({
   return (
     <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Animated.View entering={SlideInDown.duration(220)} style={styles.sheet}>
+        <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>
           <Pressable>
             <Text style={styles.sheetTitle}>Background</Text>
             {fromPhoto ? (
               <>
                 <Text style={styles.label}>From your photo</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                  <Pressable onPress={() => onPick({ kind: "gradient", colors: [fromPhoto.top, fromPhoto.bottom] })} style={[styles.swatch, styles.clip]}>
+                  <Pressable
+                    onPress={() => onPick({ kind: "gradient", colors: [fromPhoto.top, fromPhoto.bottom] })}
+                    style={[styles.swatch, styles.clip]}
+                  >
                     <BackgroundView bg={{ kind: "gradient", colors: [fromPhoto.top, fromPhoto.bottom] }} />
                   </Pressable>
                   {fromPhoto.palette.map((c) => (
-                    <Pressable key={c} onPress={() => onPick({ kind: "color", color: c })} style={[styles.swatch, { backgroundColor: c }, isColor(c) && styles.dotOn]} />
+                    <Pressable
+                      key={c}
+                      onPress={() => onPick({ kind: "color", color: c })}
+                      style={[styles.swatch, { backgroundColor: c }, isColor(c) && styles.dotOn]}
+                    />
                   ))}
                 </ScrollView>
               </>
@@ -179,7 +188,11 @@ export function BackgroundSheet({
             </Pressable>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {shades.map((c) => (
-                <Pressable key={c} onPress={() => onPick({ kind: "color", color: c })} style={[styles.swatch, { backgroundColor: c }, isColor(c) && styles.dotOn]} />
+                <Pressable
+                  key={c}
+                  onPress={() => onPick({ kind: "color", color: c })}
+                  style={[styles.swatch, { backgroundColor: c }, isColor(c) && styles.dotOn]}
+                />
               ))}
             </ScrollView>
             <Text style={styles.label}>Photo background</Text>
@@ -188,7 +201,10 @@ export function BackgroundSheet({
                 <Text style={styles.themeChipText}>Choose a photo</Text>
               </Pressable>
               {current.kind === "photo" ? (
-                <Pressable onPress={() => onPick({ ...current, blur: !current.blur })} style={[styles.themeChip, current.blur && styles.themeChipOn]}>
+                <Pressable
+                  onPress={() => onPick({ ...current, blur: !current.blur })}
+                  style={[styles.themeChip, current.blur && styles.themeChipOn]}
+                >
                   <Text style={[styles.themeChipText, current.blur && styles.themeChipTextOn]}>Blur</Text>
                 </Pressable>
               ) : null}
@@ -211,30 +227,6 @@ export function BackgroundSheet({
                 </Pressable>
               ))}
             </ScrollView>
-            <Text style={styles.label}>Styles</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {BG_THEMES.map((t) => (
-                <Pressable key={t.id} onPress={() => setTheme(t.id)} style={[styles.themeChip, theme === t.id && styles.themeChipOn]}>
-                  <Text style={[styles.themeChipText, theme === t.id && styles.themeChipTextOn]}>{t.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <ScrollView key={theme} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {BG_DESIGNS.map((d) => {
-                const key = `${theme}:${d.id}`;
-                return (
-                  <Animated.View key={d.id} entering={FadeIn.duration(200)}>
-                    <Pressable
-                      onPress={() => onPick({ kind: "art", key })}
-                      style={[styles.art, current.kind === "art" && current.key === key && styles.dotOn]}
-                    >
-                      <BgArt theme={theme} design={d.id} />
-                    </Pressable>
-                    <Text style={styles.artLabel}>{d.label}</Text>
-                  </Animated.View>
-                );
-              })}
-            </ScrollView>
           </Pressable>
         </Animated.View>
       </Pressable>
@@ -249,7 +241,17 @@ function hsl(h: number, sat: number, light: number) {
   const k = (n: number) => (n + h / 30) % 12;
   const a = s2 * Math.min(l2, 1 - l2);
   const f = (n: number) => l2 - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return "#" + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  return (
+    "#" +
+    [f(0), f(8), f(4)]
+      .map((x) =>
+        Math.round(x * 255)
+          .toString(16)
+          .padStart(2, "0")
+      )
+      .join("")
+      .toUpperCase()
+  );
 }
 
 // ---------- drawing ----------
@@ -547,3 +549,47 @@ const styles = StyleSheet.create({
     right: 0,
   },
 });
+
+// ---------- style ----------
+// The Gen Z style packs from the LFG stickers, for the whole story: Original
+// (no style) or Chrome, Acid, Sticker, Aura, Swiss, Sort, 8-Bit. Remix moves
+// the style's decorations around.
+export function StyleSheetPicker({
+  open,
+  current,
+  onPick,
+  onRemix,
+  onClose,
+}: {
+  open: boolean;
+  current: StickerStyleId | null;
+  onPick: (s: StickerStyleId | null) => void;
+  onRemix: () => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets(); // keeps the sheet above the phone's navigation bar
+  return (
+    <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>
+          <Pressable>
+            <Text style={styles.sheetTitle}>Style</Text>
+            <Text style={styles.label}>Lies over your photos like a filter, with the style&apos;s backdrop around them</Text>
+            <StyleBar<StickerStyleId | "original">
+              value={current ?? "original"}
+              onChange={(id) => onPick(id === "original" ? null : id)}
+              withOriginal
+            />
+            {current ? (
+              <View style={[styles.chips, styles.rowWrap]}>
+                <Pressable onPress={onRemix} style={styles.themeChip}>
+                  <Text style={styles.themeChipText}>🔀 Remix</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}

@@ -1,16 +1,18 @@
 import { useId, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import Svg, { Defs, Ellipse, Line, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, Ellipse, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 
-import { CYAN, LIME, PINK, PIXEL_FONT } from "@/lib/sticker-styles";
+import { heartPath } from "@/components/stickers/styled/style-parts";
+
+import { CHERRY, CYAN, LIME, PINK, PIXEL_FONT, SERIF_FONT, type StickerStyleId } from "@/lib/sticker-styles";
 
 // Pitch Report filters: the normal LFG look + the 8 Gen Z styles. A filter
 // is only a name saved with the snap ("stamp.filter"); every phone redraws
 // it the same way: a colour wash + decorations over the photo (SVG) and a
 // stamp card in that style (Views). The photo itself is never changed.
 
-export type SnapFilterId = "normal" | "chromegrid" | "chrome" | "acid" | "sticker" | "aura" | "swiss" | "sort" | "pixel";
+export type SnapFilterId = "normal" | "chromegrid" | "chrome" | "acid" | "sticker" | "aura" | "swiss" | "sort" | "pixel" | "love";
 
 export const SNAP_FILTERS: { id: SnapFilterId; label: string; swatch: [string, string] }[] = [
   { id: "normal", label: "Normal", swatch: ["#0B0B0B", LIME] },
@@ -22,6 +24,7 @@ export const SNAP_FILTERS: { id: SnapFilterId; label: string; swatch: [string, s
   { id: "swiss", label: "Swiss", swatch: ["#F2F1EC", "#E8322B"] },
   { id: "sort", label: "Sort", swatch: [PINK, CYAN] },
   { id: "pixel", label: "8-Bit", swatch: ["#3D1A66", PINK] },
+  { id: "love", label: "Love", swatch: ["#F6D6DC", CHERRY] },
 ];
 
 // Old snaps (and unknown names) fall back to Normal.
@@ -47,6 +50,17 @@ export function SnapOverlay({ filter, text, big, stampBottom }: Props) {
   );
 }
 
+// A story Style used as a filter: the same wash, laid over a story photo / video.
+// ("brutal" is the Sticker style, called "sticker" among the snap filters.)
+export const styleToFilter = (style: StickerStyleId): SnapFilterId => (style === "brutal" ? "sticker" : style);
+export function StyleWash({ style }: { style: StickerStyleId }) {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Wash filter={styleToFilter(style)} />
+    </View>
+  );
+}
+
 // ---------- the wash + decorations (one SVG, stretched to any size) ----------
 const W = 100;
 const H = 130;
@@ -55,7 +69,7 @@ function Wash({ filter }: { filter: SnapFilterId }) {
   const u = useId().replace(/[^a-zA-Z0-9]/g, ""); // unique gradient ids per snap
   if (filter === "normal") return null;
   return (
-    <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
       <Defs>
         <LinearGradient id={`${u}chrome`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor="#FFFFFF" />
@@ -75,6 +89,10 @@ function Wash({ filter }: { filter: SnapFilterId }) {
           <Stop offset="0" stopColor="#8F6BFF" stopOpacity="0.55" />
           <Stop offset="1" stopColor="#8F6BFF" stopOpacity="0" />
         </RadialGradient>
+        <RadialGradient id={`${u}rose`} cx="0.5" cy="0.5" r="0.5">
+          <Stop offset="0" stopColor="#FF9EB5" stopOpacity="0.6" />
+          <Stop offset="1" stopColor="#FF9EB5" stopOpacity="0" />
+        </RadialGradient>
         <RadialGradient id={`${u}auraPeach`} cx="0.5" cy="0.5" r="0.5">
           <Stop offset="0" stopColor="#FFB38A" stopOpacity="0.5" />
           <Stop offset="1" stopColor="#FFB38A" stopOpacity="0" />
@@ -92,7 +110,7 @@ function gridFloor(color: string, opacity: number) {
   for (let i = 0; i <= 10; i++) {
     const x = i * 10;
     lines.push(
-      <Line key={`v${i}`} x1={50 + (x - 50) * 0.15} y1={top} x2={x * 2 - 50} y2={H} stroke={color} strokeWidth={0.35} opacity={opacity} />,
+      <Line key={`v${i}`} x1={50 + (x - 50) * 0.15} y1={top} x2={x * 2 - 50} y2={H} stroke={color} strokeWidth={0.35} opacity={opacity} />
     );
   }
   for (let i = 0; i < 7; i++) {
@@ -158,6 +176,18 @@ const WASH: Record<Exclude<SnapFilterId, "normal">, (u: string) => ReactNode> = 
       ))}
       <Rect x={0} y={70} width={W} height={1.5} fill={CYAN} opacity={0.45} />
       <Rect x={20} y={74} width={60} height={0.8} fill={PINK} opacity={0.5} />
+    </>
+  ),
+  // Love: a blush tint, rosy corners, a thin cream inner border and a few small hearts
+  love: (u) => (
+    <>
+      <Rect x={0} y={0} width={W} height={H} fill="#FFC9D6" opacity={0.16} />
+      <Ellipse cx={0} cy={0} rx={60} ry={50} fill={`url(#${u}rose)`} />
+      <Ellipse cx={W} cy={H} rx={60} ry={50} fill={`url(#${u}rose)`} />
+      <Rect x={3} y={3} width={W - 6} height={H - 6} rx={4} fill="none" stroke="#FFF6F7" strokeWidth={0.6} />
+      <Path d={heartPath(86, 11, 3.4)} fill="none" stroke={CHERRY} strokeWidth={0.7} />
+      <Path d={heartPath(93, 17.5, 2)} fill={CHERRY} />
+      <Path d={heartPath(9, 119, 2.8)} fill="none" stroke="#FFFFFF" strokeWidth={0.7} />
     </>
   ),
   pixel: (u) => (
@@ -262,6 +292,14 @@ const LOOKS: Record<SnapFilterId, StampLook> = {
     turf: { color: "#FFFFFF" },
     line: { ...mono, color: "#EDEDED" },
     timer: { ...mono, color: CYAN },
+  },
+  love: {
+    kicker: "pitch report ♡",
+    card: { backgroundColor: "rgba(255,246,247,0.93)", borderColor: CHERRY, borderWidth: 1.5, borderRadius: 20 },
+    kickerStyle: { color: CHERRY, fontFamily: SERIF_FONT, fontStyle: "italic", letterSpacing: 1 },
+    turf: { color: "#5A1424", fontFamily: SERIF_FONT, fontStyle: "italic" },
+    line: { color: "#7A3442" },
+    timer: { color: CHERRY },
   },
   pixel: {
     kicker: "> PITCH REPORT",

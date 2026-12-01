@@ -3,8 +3,10 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 
-import { BG_DESIGNS, BG_THEMES, BgArt, parseBgKey } from "@/components/chat/chat-backgrounds";
-import { colors, fontSize, radius, spacing, theme } from "@/constants/theme";
+import { GIRLY_THEMES, GIRLY_VARIANTS, GirlyChatArt, parseGirlyBg } from "@/components/chat/girly-themes";
+import { parseStyleBg, STYLE_VARIANTS, StyleChatArt } from "@/components/chat/style-backgrounds";
+import { STICKER_STYLES, type StickerStyleId } from "@/lib/sticker-styles";
+import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
 type Props = {
   current: string | null; // the chat's bg_key
@@ -17,30 +19,29 @@ type Props = {
 
 // Pick the chat's background: a sliding bar of themes (yours first) and that
 // theme's 5 designs as little phone screens, plus "Your photo".
+// One row of every style: the Gen Z styles, then the cute ones (Cupid, Coquette...).
+const CHIPS = [...STICKER_STYLES.map((t) => ({ id: t.id, label: t.label })), ...GIRLY_THEMES.map((t) => ({ id: t.id, label: t.label }))];
+
 export function BackgroundPicker({ current, hasPhoto, busy, onPick, onPhoto, onRemove }: Props) {
-  // Order: the chat's current background theme, then your app theme, then the rest.
-  const chosen = parseBgKey(current)?.theme;
-  const rank = (id: string) => (id === chosen ? 0 : id === theme.id ? 1 : 2);
-  const themes = [...BG_THEMES].sort((a, b) => rank(a.id) - rank(b.id));
-  const [shown, setShown] = useState(chosen ?? themes[0].id);
+  // open on the style the chat already uses
+  const [picked, setPicked] = useState<string>(parseGirlyBg(current)?.theme.id ?? parseStyleBg(current)?.style ?? "chrome");
+  const isGirly = GIRLY_THEMES.some((t) => t.id === picked);
+  const variants = isGirly ? GIRLY_VARIANTS : STYLE_VARIANTS;
 
   return (
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.themes}>
-        {themes.map((t) => (
-          <Pressable key={t.id} onPress={() => setShown(t.id)} style={[styles.chip, shown === t.id && styles.chipOn]}>
-            <Text style={[styles.chipText, shown === t.id && styles.chipTextOn]}>
-              {t.name}
-              {t.id === theme.id ? " ✦" : ""}
-            </Text>
+        {CHIPS.map((t) => (
+          <Pressable key={t.id} onPress={() => setPicked(t.id)} style={[styles.chip, picked === t.id && styles.chipOn]}>
+            <Text style={[styles.chipText, picked === t.id && styles.chipTextOn]}>{t.label}</Text>
           </Pressable>
         ))}
       </ScrollView>
 
-      {/* keyed by theme: the 5 designs pop in when you switch */}
-      <ScrollView key={shown} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.designs}>
-        {BG_DESIGNS.map((d, i) => {
-          const key = `${shown}:${d.id}`;
+      {/* keyed by theme: its 5 versions pop in when you switch */}
+      <ScrollView key={picked} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.designs}>
+        {variants.map((d, i) => {
+          const key = `${picked}:${d.id}`;
           const on = current === key;
           return (
             <Animated.View key={d.id} entering={ZoomIn.delay(i * 40).duration(220)}>
@@ -50,10 +51,11 @@ export function BackgroundPicker({ current, hasPhoto, busy, onPick, onPhoto, onR
                 accessibilityLabel={`${d.label} background`}
               >
                 <View style={styles.thumbArt}>
-                  <BgArt theme={shown} design={d.id} />
-                  {/* two fake bubbles so you can judge how messages will read */}
-                  <View style={[styles.fakeBubble, styles.fakeTheirs]} />
-                  <View style={[styles.fakeBubble, styles.fakeMine]} />
+                  {isGirly ? (
+                    <GirlyChatArt themeId={picked} variant={d.id} />
+                  ) : (
+                    <StyleChatArt style={picked as StickerStyleId} variant={d.id} />
+                  )}
                   {on ? (
                     <View style={styles.tick}>
                       <MaterialCommunityIcons name="check" size={14} color={colors.onAccent} />
@@ -84,7 +86,10 @@ export function BackgroundPicker({ current, hasPhoto, busy, onPick, onPhoto, onR
           </Animated.View>
         ) : null}
       </View>
-      <Text style={styles.hint}>Both of you see the background. Photos are blurred so messages stay easy to read.</Text>
+      <Text style={styles.hint}>
+        Both of you see it. The bubbles, the top bar and the message bar take the theme&apos;s colours, and some messages get its little
+        stickers.
+      </Text>
     </View>
   );
 }

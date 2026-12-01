@@ -13,22 +13,22 @@ import { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, R
 
 import { STICKER_FONT } from "@/components/stickers/sticker-font";
 import { seededRandom } from "@/lib/sticker-art";
-import { CYAN, LIME, PINK, PIXEL_FONT, styleById, type StickerStyleId } from "@/lib/sticker-styles";
+import { BLUSH, CHERRY, CYAN, LIME, PINK, PIXEL_FONT, SERIF_FONT, styleById, type StickerStyleId } from "@/lib/sticker-styles";
 
 export type Box = { x: number; y: number; width: number; height: number };
 type Anchor = "start" | "middle" | "end";
 
-const fontFor = (style: StickerStyleId) => (styleById(style).mono ? PIXEL_FONT : STICKER_FONT);
+const fontFor = (style: StickerStyleId) => (style === "love" ? SERIF_FONT : styleById(style).mono ? PIXEL_FONT : STICKER_FONT);
 // Rough text width (no measuring in SVG): heavy sans / monospace ≈ 0.6 em per letter.
 const textWidth = (text: string, size: number) => text.length * size * 0.6;
 const leftOf = (x: number, w: number, anchor: Anchor) => (anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x);
 
 // A 4-point sparkle star.
-const sparkle = (cx: number, cy: number, r: number) =>
+export const sparkle = (cx: number, cy: number, r: number) =>
   `M ${cx} ${cy - r} Q ${cx + r * 0.18} ${cy - r * 0.18} ${cx + r} ${cy} Q ${cx + r * 0.18} ${cy + r * 0.18} ${cx} ${cy + r} Q ${cx - r * 0.18} ${cy + r * 0.18} ${cx - r} ${cy} Q ${cx - r * 0.18} ${cy - r * 0.18} ${cx} ${cy - r} Z`;
 
 // A starburst sticker shape.
-function burst(cx: number, cy: number, r: number, points = 12) {
+export function burst(cx: number, cy: number, r: number, points = 12) {
   const pts: string[] = [];
   for (let i = 0; i < points * 2; i++) {
     const a = (Math.PI * i) / points - Math.PI / 2;
@@ -36,6 +36,26 @@ function burst(cx: number, cy: number, r: number, points = 12) {
     pts.push(`${cx + Math.cos(a) * rr},${cy + Math.sin(a) * rr}`);
   }
   return `M ${pts.join(" L ")} Z`;
+}
+
+// A heart (point at the bottom), centred on cx, cy.
+export const heartPath = (cx: number, cy: number, r: number) =>
+  `M ${cx} ${cy + r * 0.9} C ${cx - r * 1.4} ${cy}, ${cx - r * 0.9} ${cy - r * 1.1}, ${cx} ${cy - r * 0.35} C ${cx + r * 0.9} ${cy - r * 1.1}, ${cx + r * 1.4} ${cy}, ${cx} ${cy + r * 0.9} Z`;
+
+// A satin ribbon bow (Love), about 110 x 100 at s = 1, centred on its knot.
+export function Bow({ cx, cy, s, color = CHERRY }: { cx: number; cy: number; s: number; color?: string }) {
+  const shine = { stroke: "#FFFFFF", strokeOpacity: 0.45, strokeWidth: 3, fill: "none", strokeLinecap: "round" } as const;
+  return (
+    <G transform={`translate(${cx} ${cy}) scale(${s})`}>
+      <Path d="M -4 4 C -12 24 -22 44 -30 62 L -18 58 L -12 70 C -6 50 0 26 2 6 Z" fill={color} />
+      <Path d="M 4 4 C 12 24 22 44 30 62 L 18 58 L 12 70 C 6 50 0 26 -2 6 Z" fill={color} />
+      <Path d="M -4 -2 C -22 -34 -58 -30 -54 -6 C -52 12 -24 10 -4 2 Z" fill={color} />
+      <Path d="M 4 -2 C 22 -34 58 -30 54 -6 C 52 12 24 10 4 2 Z" fill={color} />
+      <Path d="M -12 -8 C -24 -22 -42 -20 -44 -10" {...shine} />
+      <Path d="M 12 -8 C 24 -22 42 -20 44 -10" {...shine} />
+      <Rect x={-8} y={-9} width={16} height={18} rx={6} fill={color} stroke="#000000" strokeOpacity={0.15} strokeWidth={2} />
+    </G>
+  );
 }
 
 export function StyleDefs() {
@@ -63,6 +83,7 @@ export function StyleDefs() {
         ["peach", "#FFB38A"],
         ["blue", "#7CC4FF"],
         ["pink", PINK],
+        ["rose", "#FF9EB5"],
       ].map(([name, color]) => (
         <RadialGradient key={name} id={`st-orb-${name}`} cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={color} stopOpacity="0.85" />
@@ -70,13 +91,22 @@ export function StyleDefs() {
           <Stop offset="1" stopColor={color} stopOpacity="0" />
         </RadialGradient>
       ))}
+      {/* Love: blush paper, lighter at the top */}
+      <LinearGradient id="st-blush" x1="0" y1="0" x2="0" y2="1">
+        <Stop offset="0" stopColor="#FCF0F2" />
+        <Stop offset="1" stopColor="#F2CBD3" />
+      </LinearGradient>
     </Defs>
   );
 }
 
 // ---------------- backgrounds (full story) ----------------
 
-export function Backdrop({ style, seed, width, height }: { style: StickerStyleId; seed: string; width: number; height: number }) {
+// bare: only the style's surface (colours, grid, glow, streaks), without the
+// small objects (stars, chrome balls, wire ball, bursts, pixel stars). Chat
+// backgrounds use it: there the objects sit on the message bubbles instead.
+export function Backdrop(props: { style: StickerStyleId; seed: string; width: number; height: number; bare?: boolean }) {
+  const { style, seed, width, height, bare } = props;
   const rand = seededRandom(`${style}:${seed}`);
   const W = width;
   const H = height;
@@ -86,10 +116,10 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
       <G>
         <Rect x={0} y={0} width={W} height={H} fill="#06070A" />
         <Ellipse cx={W / 2} cy={H * 0.36} rx={W * 0.62} ry={H * 0.26} fill="url(#st-orb-lime)" opacity={0.32} />
-        <Circle cx={W * 0.86} cy={H * 0.09} r={78} fill="url(#st-ball)" />
-        <Circle cx={W * 0.1} cy={H * 0.58} r={44} fill="url(#st-ball)" />
-        <Circle cx={W * 0.93} cy={H * 0.62} r={26} fill="url(#st-ball)" />
-        {Array.from({ length: 14 }, (_, i) => {
+        {bare ? null : <Circle cx={W * 0.86} cy={H * 0.09} r={78} fill="url(#st-ball)" />}
+        {bare ? null : <Circle cx={W * 0.1} cy={H * 0.58} r={44} fill="url(#st-ball)" />}
+        {bare ? null : <Circle cx={W * 0.93} cy={H * 0.62} r={26} fill="url(#st-ball)" />}
+        {Array.from({ length: bare ? 0 : 14 }, (_, i) => {
           // Top part anywhere; lower part only on the right edge, away from the text.
           const low = rand() < 0.4;
           const x = low ? W * (0.86 + rand() * 0.12) : rand() * W;
@@ -115,11 +145,13 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
         <Rect x={0} y={0} width={W} height={H} fill="#000000" />
         {floor}
         <Rect x={0} y={horizon - 4} width={W} height={8} fill={LIME} opacity={0.8} />
-        <WireBall cx={W * 0.83} cy={H * 0.1} r={120} />
-        {Array.from({ length: 18 }, (_, i) => {
+        {bare ? null : <WireBall cx={W * 0.83} cy={H * 0.1} r={120} />}
+        {Array.from({ length: bare ? 0 : 18 }, (_, i) => {
           const x = rand() * W;
           const y = rand() * horizon;
-          return <Path key={i} d={`M ${x - 10} ${y} H ${x + 10} M ${x} ${y - 10} V ${y + 10}`} stroke={LIME} strokeWidth={3} opacity={0.6} />;
+          return (
+            <Path key={i} d={`M ${x - 10} ${y} H ${x + 10} M ${x} ${y - 10} V ${y + 10}`} stroke={LIME} strokeWidth={3} opacity={0.6} />
+          );
         })}
       </G>
     );
@@ -138,8 +170,13 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
         <Rect x={0} y={0} width={W} height={H} fill={LIME} />
         {dots}
         <Circle cx={W * 0.12} cy={H * 0.62} r={210} fill={PINK} stroke="#000" strokeWidth={8} />
-        <Path d={`M 0 ${H * 0.99} L ${W * 0.2} ${H * 0.965} L ${W * 0.4} ${H * 0.99} L ${W * 0.6} ${H * 0.965} L ${W * 0.8} ${H * 0.99} L ${W} ${H * 0.965}`} stroke="#000" strokeWidth={10} fill="none" />
-        <G>
+        <Path
+          d={`M 0 ${H * 0.99} L ${W * 0.2} ${H * 0.965} L ${W * 0.4} ${H * 0.99} L ${W * 0.6} ${H * 0.965} L ${W * 0.8} ${H * 0.99} L ${W} ${H * 0.965}`}
+          stroke="#000"
+          strokeWidth={10}
+          fill="none"
+        />
+        <G opacity={bare ? 0 : 1}>
           <Path d={burst(W * 0.84 + 10, 150 + 10, 92)} fill="#000" />
           <Path d={burst(W * 0.84, 150, 92)} fill="#FFFFFF" stroke="#000" strokeWidth={7} />
           <SvgText fontFamily={STICKER_FONT} x={W * 0.84} y={164} fontSize={40} fontWeight="900" textAnchor="middle" fill="#000">
@@ -162,7 +199,7 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
         {Array.from({ length: 420 }, (_, i) => (
           <Rect key={i} x={rand() * W} y={rand() * H} width={2.5} height={2.5} fill="#FFFFFF" opacity={0.05 + rand() * 0.1} />
         ))}
-        <Path d={sparkle(W * 0.86, H * 0.08, 30)} fill="#FFFFFF" />
+        {bare ? null : <Path d={sparkle(W * 0.86, H * 0.08, 30)} fill="#FFFFFF" />}
       </G>
     );
   }
@@ -179,9 +216,11 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
         ))}
         <Circle cx={W * 0.82} cy={H * 0.6} r={250} fill={LIME} />
         <Rect x={90} y={H - 150} width={360} height={10} fill="#000" />
-        <SvgText fontFamily={STICKER_FONT} x={W - 90} y={150} fontSize={34} fontWeight="700" textAnchor="end" fill="#000">
-          {String(1 + Math.floor(rand() * 9)).padStart(2, "0")}
-        </SvgText>
+        {bare ? null : (
+          <SvgText fontFamily={STICKER_FONT} x={W - 90} y={150} fontSize={34} fontWeight="700" textAnchor="end" fill="#000">
+            {String(1 + Math.floor(rand() * 9)).padStart(2, "0")}
+          </SvgText>
+        )}
       </G>
     );
   }
@@ -193,7 +232,15 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
       // Most streaks bunch into two "glitch bands".
       const y = i % 2 === 0 ? H * 0.12 + (rand() - 0.5) * 260 : H * 0.54 + (rand() - 0.5) * 160;
       streaks.push(
-        <Rect key={i} x={rand() * W * 0.8} y={y} width={60 + rand() * 520} height={4 + rand() * 14} fill={pal[Math.floor(rand() * pal.length)]} opacity={0.25 + rand() * 0.6} />
+        <Rect
+          key={i}
+          x={rand() * W * 0.8}
+          y={y}
+          width={60 + rand() * 520}
+          height={4 + rand() * 14}
+          fill={pal[Math.floor(rand() * pal.length)]}
+          opacity={0.25 + rand() * 0.6}
+        />
       );
     }
     return (
@@ -207,6 +254,45 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
     );
   }
 
+  if (style === "love") {
+    return (
+      <G>
+        <Rect x={0} y={0} width={W} height={H} fill="url(#st-blush)" />
+        <Circle cx={W * 0.88} cy={H * 0.14} r={560} fill="url(#st-orb-rose)" opacity={0.5} />
+        <Circle cx={W * 0.08} cy={H * 0.74} r={620} fill="url(#st-orb-rose)" opacity={0.35} />
+        {/* paper grain */}
+        {Array.from({ length: 320 }, (_, i) => (
+          <Rect key={`g${i}`} x={rand() * W} y={rand() * H} width={2.5} height={2.5} fill={CHERRY} opacity={0.04 + rand() * 0.06} />
+        ))}
+        {bare ? null : (
+          <G>
+            {/* thin outline hearts: across the top and down the right edge */}
+            {Array.from({ length: 9 }, (_, i) => {
+              const low = rand() < 0.4;
+              const x = low ? W * (0.84 + rand() * 0.12) : rand() * W;
+              const y = low ? H * (0.5 + rand() * 0.45) : H * (0.03 + rand() * 0.15);
+              const r = 18 + rand() * 34;
+              return (
+                <Path
+                  key={`h${i}`}
+                  d={heartPath(x, y, r)}
+                  fill={i % 4 === 0 ? CHERRY : "none"}
+                  stroke={CHERRY}
+                  strokeWidth={4}
+                  transform={`rotate(${(rand() - 0.5) * 40} ${x} ${y})`}
+                />
+              );
+            })}
+            <Bow cx={W * 0.8} cy={H * 0.075} s={2} />
+            {Array.from({ length: 5 }, (_, i) => (
+              <Path key={`s${i}`} d={sparkle(rand() * W, H * (0.04 + rand() * 0.2), 12 + rand() * 16)} fill="#FFFFFF" />
+            ))}
+          </G>
+        )}
+      </G>
+    );
+  }
+
   // pixel: a dithered arcade sunset, pixel stars and a pixel grid floor.
   const P = 24;
   const bands = ["#120A24", "#1C0F3A", "#2A1352", "#3D1A66", "#6A1F7A", "#B0287F"];
@@ -215,14 +301,24 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
   bands.forEach((c, i) => out.push(<Rect key={`b${i}`} x={0} y={i * bandH} width={W} height={bandH + 1} fill={c} />));
   bands.slice(1).forEach((c, i) => {
     const y = (i + 1) * bandH - P;
-    for (let col = 0; col < W / P; col++) if (col % 2 === 0) out.push(<Rect key={`d${i}-${col}`} x={col * P} y={y} width={P} height={P} fill={c} />);
+    for (let col = 0; col < W / P; col++)
+      if (col % 2 === 0) out.push(<Rect key={`d${i}-${col}`} x={col * P} y={y} width={P} height={P} fill={c} />);
   });
   // pixel sun
   const sunCx = W / 2;
   const sunCy = H * 0.62;
   for (let r = 0; r < 9; r++) {
     const half = Math.round(Math.sqrt(81 - (r - 0) ** 2)) * P;
-    out.push(<Rect key={`sun${r}`} x={sunCx - half} y={sunCy - (r + 1) * P} width={half * 2} height={P} fill={r % 3 === 2 ? "#B0287F" : "#FFB347"} />);
+    out.push(
+      <Rect
+        key={`sun${r}`}
+        x={sunCx - half}
+        y={sunCy - (r + 1) * P}
+        width={half * 2}
+        height={P}
+        fill={r % 3 === 2 ? "#B0287F" : "#FFB347"}
+      />
+    );
   }
   out.push(<Rect key="floor" x={0} y={H * 0.62} width={W} height={H * 0.38} fill="#120A24" />);
   for (let i = 0; i <= 12; i++) {
@@ -232,15 +328,24 @@ export function Backdrop({ style, seed, width, height }: { style: StickerStyleId
   for (let i = -10; i <= 10; i++) {
     out.push(<Line key={`gv${i}`} x1={W / 2} y1={H * 0.62} x2={W / 2 + i * 140} y2={H} stroke={PINK} strokeWidth={4} opacity={0.7} />);
   }
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < (bare ? 0 : 26); i++) {
     const s = rand() < 0.3 ? P : P / 2;
-    out.push(<Rect key={`st${i}`} x={Math.floor((rand() * W) / 12) * 12} y={Math.floor((rand() * H * 0.5) / 12) * 12} width={s} height={s} fill={i % 4 === 0 ? LIME : "#FFFFFF"} />);
+    out.push(
+      <Rect
+        key={`st${i}`}
+        x={Math.floor((rand() * W) / 12) * 12}
+        y={Math.floor((rand() * H * 0.5) / 12) * 12}
+        width={s}
+        height={s}
+        fill={i % 4 === 0 ? LIME : "#FFFFFF"}
+      />
+    );
   }
   return <G>{out}</G>;
 }
 
 // A wireframe ball (meridians + latitudes), tilted.
-function WireBall({ cx, cy, r }: { cx: number; cy: number; r: number }) {
+export function WireBall({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   return (
     <G transform={`translate(${cx} ${cy}) rotate(-22)`}>
       {[1, 0.72, 0.4, 0.1].map((k) => (
@@ -264,7 +369,11 @@ export function Decor({ style, seed, around }: { style: StickerStyleId; seed: st
       <G>
         <Circle cx={x + w - 10} cy={y + 10} r={46} fill="url(#st-ball)" />
         {[0, 1, 2, 3, 4].map((i) => (
-          <Path key={i} d={sparkle(x + rand() * w, y + (i % 2 ? h + 40 : -30) + rand() * 30, 16 + rand() * 22)} fill={i % 2 ? LIME : "#FFFFFF"} />
+          <Path
+            key={i}
+            d={sparkle(x + rand() * w, y + (i % 2 ? h + 40 : -30) + rand() * 30, 16 + rand() * 22)}
+            fill={i % 2 ? LIME : "#FFFFFF"}
+          />
         ))}
       </G>
     );
@@ -273,7 +382,16 @@ export function Decor({ style, seed, around }: { style: StickerStyleId; seed: st
     return (
       <G>
         {Array.from({ length: 6 }, (_, i) => (
-          <Line key={i} x1={x - 30} y1={y + h + 20 + i * i * 5} x2={x + w + 30} y2={y + h + 20 + i * i * 5} stroke={LIME} strokeWidth={2} opacity={0.6} />
+          <Line
+            key={i}
+            x1={x - 30}
+            y1={y + h + 20 + i * i * 5}
+            x2={x + w + 30}
+            y2={y + h + 20 + i * i * 5}
+            stroke={LIME}
+            strokeWidth={2}
+            opacity={0.6}
+          />
         ))}
         <WireBall cx={x + w - 20} cy={y + 20} r={60} />
       </G>
@@ -304,7 +422,15 @@ export function Decor({ style, seed, around }: { style: StickerStyleId; seed: st
     return (
       <G>
         {Array.from({ length: 22 }, (_, i) => (
-          <Rect key={i} x={x + w - 80 + rand() * 60} y={y + rand() * h} width={60 + rand() * 180} height={4 + rand() * 10} fill={pal[i % pal.length]} opacity={0.5 + rand() * 0.5} />
+          <Rect
+            key={i}
+            x={x + w - 80 + rand() * 60}
+            y={y + rand() * h}
+            width={60 + rand() * 180}
+            height={4 + rand() * 10}
+            fill={pal[i % pal.length]}
+            opacity={0.5 + rand() * 0.5}
+          />
         ))}
       </G>
     );
@@ -318,6 +444,19 @@ export function Decor({ style, seed, around }: { style: StickerStyleId; seed: st
           const py = i % 2 ? y - 40 - Math.floor(rand() * 4) * 12 : y + h + 24 + Math.floor(rand() * 4) * 12;
           return <Rect key={i} x={px} y={py} width={s} height={s} fill={i % 4 === 0 ? PINK : LIME} />;
         })}
+      </G>
+    );
+  }
+  if (style === "love") {
+    return (
+      <G>
+        <Bow cx={x + 40} cy={y - 6} s={1.3} />
+        {Array.from({ length: 5 }, (_, i) => {
+          const hx = x + w * (0.55 + rand() * 0.5);
+          const hy = i % 2 ? y - 40 - rand() * 50 : y + h + 30 + rand() * 50;
+          return <Path key={i} d={heartPath(hx, hy, 14 + rand() * 18)} fill={i === 0 ? CHERRY : "none"} stroke={CHERRY} strokeWidth={4} />;
+        })}
+        <Path d={sparkle(x + w + 10, y + h * 0.3, 22)} fill="#FFFFFF" />
       </G>
     );
   }
@@ -363,7 +502,18 @@ export function Panel({ style, box, caption, children }: { style: StickerStyleId
     frame = (
       <>
         <Rect x={x} y={y} width={w} height={h} rx={64} fill="#0D0B12" opacity={0.55} />
-        <Rect x={x} y={y} width={w} height={h} rx={64} fill="#FFFFFF" opacity={0.06} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={3} />
+        <Rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={64}
+          fill="#FFFFFF"
+          opacity={0.06}
+          stroke="#FFFFFF"
+          strokeOpacity={0.35}
+          strokeWidth={3}
+        />
       </>
     );
   } else if (style === "swiss") {
@@ -374,6 +524,15 @@ export function Panel({ style, box, caption, children }: { style: StickerStyleId
         <Rect x={x} y={y} width={w} height={h} fill="#000000" stroke={LIME} strokeWidth={3} />
         <Rect x={x - 10} y={y + h * 0.3} width={w * 0.4} height={6} fill={PINK} opacity={0.8} />
         <Rect x={x + w * 0.5} y={y + h * 0.72} width={w * 0.6} height={5} fill={CYAN} opacity={0.8} />
+      </>
+    );
+  } else if (style === "love") {
+    // a deep wine card with a blush outline and a bow on top
+    frame = (
+      <>
+        <Rect x={x - 14} y={y - 14} width={w + 28} height={h + 28} rx={54} fill="none" stroke={BLUSH} strokeWidth={3} />
+        <Rect x={x} y={y} width={w} height={h} rx={40} fill="#2A0A12" stroke={CHERRY} strokeWidth={6} />
+        <Bow cx={x + w / 2} cy={y - 8} s={1.1} />
       </>
     );
   } else {
@@ -397,7 +556,7 @@ export function Panel({ style, box, caption, children }: { style: StickerStyleId
           fontSize={26}
           fontWeight="800"
           letterSpacing={4}
-          fill={style === "swiss" || style === "brutal" ? "#000000" : style === "aura" ? "#FFFFFF" : LIME}
+          fill={style === "swiss" || style === "brutal" ? "#000000" : style === "love" ? CHERRY : style === "aura" ? "#FFFFFF" : LIME}
           fillOpacity={style === "aura" ? 0.8 : 1}
         >
           {caption}
@@ -423,7 +582,7 @@ type TextProps = {
 // Big headline text, treated per style.
 export function Title({ style, x, y, size, text, anchor = "start", onPhoto }: TextProps) {
   const font = fontFor(style);
-  const shown = style === "aura" ? text.toLowerCase() : text.toUpperCase();
+  const shown = style === "aura" || style === "love" ? text.toLowerCase() : text.toUpperCase();
   const w = textWidth(shown, size);
   const left = leftOf(x, w, anchor);
   const common = { fontFamily: font, fontSize: size, textAnchor: anchor, x, y } as const;
@@ -516,6 +675,21 @@ export function Title({ style, x, y, size, text, anchor = "start", onPhoto }: Te
       </G>
     );
   }
+  if (style === "love") {
+    // cherry serif italics; on a photo a soft white glow behind it
+    return (
+      <G>
+        {onPhoto ? (
+          <SvgText {...common} x={x + 3} y={y + 4} fontStyle="italic" fontWeight="700" letterSpacing={-1} fill="#FFFFFF" opacity={0.85}>
+            {shown}
+          </SvgText>
+        ) : null}
+        <SvgText {...common} fontStyle="italic" fontWeight="700" letterSpacing={-1} fill={CHERRY}>
+          {shown}
+        </SvgText>
+      </G>
+    );
+  }
   // pixel
   return (
     <G>
@@ -530,14 +704,35 @@ export function Title({ style, x, y, size, text, anchor = "start", onPhoto }: Te
 }
 
 // A small label in a pill / block (the kicker: "WE'RE IN", "MY LFG STATS").
-export function Pill({ style, x, y, text, anchor = "start" }: { style: StickerStyleId; x: number; y: number; text: string; anchor?: Anchor }) {
+export function Pill({
+  style,
+  x,
+  y,
+  text,
+  anchor = "start",
+}: {
+  style: StickerStyleId;
+  x: number;
+  y: number;
+  text: string;
+  anchor?: Anchor;
+}) {
   const size = 34;
   const w = textWidth(text, size) + 70;
   const left = leftOf(x, w, anchor);
   const h = 64;
   const top = y - h / 2;
   const t = (fill: string) => (
-    <SvgText fontFamily={fontFor(style)} x={left + w / 2} y={y + size * 0.36} fontSize={size} fontWeight="900" letterSpacing={4} textAnchor="middle" fill={fill}>
+    <SvgText
+      fontFamily={fontFor(style)}
+      x={left + w / 2}
+      y={y + size * 0.36}
+      fontSize={size}
+      fontWeight="900"
+      letterSpacing={4}
+      textAnchor="middle"
+      fill={fill}
+    >
       {text}
     </SvgText>
   );
@@ -567,7 +762,18 @@ export function Pill({ style, x, y, text, anchor = "start" }: { style: StickerSt
     case "aura":
       return (
         <G>
-          <Rect x={left} y={top} width={w} height={h} rx={h / 2} fill="#FFFFFF" opacity={0.18} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={2} />
+          <Rect
+            x={left}
+            y={top}
+            width={w}
+            height={h}
+            rx={h / 2}
+            fill="#FFFFFF"
+            opacity={0.18}
+            stroke="#FFFFFF"
+            strokeOpacity={0.5}
+            strokeWidth={2}
+          />
           {t("#FFFFFF")}
         </G>
       );
@@ -584,6 +790,13 @@ export function Pill({ style, x, y, text, anchor = "start" }: { style: StickerSt
           <Rect x={left - 8} y={top + 6} width={w} height={h} fill={PINK} />
           <Rect x={left} y={top} width={w} height={h} fill={LIME} />
           {t("#000000")}
+        </G>
+      );
+    case "love":
+      return (
+        <G>
+          <Rect x={left} y={top} width={w} height={h} rx={h / 2} fill="#FFF6F7" stroke={CHERRY} strokeWidth={3} />
+          {t(CHERRY)}
         </G>
       );
     default:

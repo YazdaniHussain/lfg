@@ -10,6 +10,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
+    "expo-blur": "~58.0.6",
     "expo-camera": "~58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
@@ -66,7 +67,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "tunnel": "node --require ./scripts/expo-dns.cjs ./node_modules/expo/bin/cli start --tunnel"
   },
   "private": true
 }

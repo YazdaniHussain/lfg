@@ -10,11 +10,7 @@ export type StickerSize = { width: number; height: number }; // output pixels
 // then open the share sheet (Instagram story, WhatsApp status, ...).
 // PNG keeps transparency, so the overlay sticker has no background.
 // The browser version is sticker-share.web.ts.
-export async function shareSticker(
-  target: RefObject<HostInstance | null>,
-  fileName: string,
-  size: StickerSize
-): Promise<void> {
+export async function shareSticker(target: RefObject<HostInstance | null>, fileName: string, size: StickerSize): Promise<void> {
   if (!target.current) throw new Error("The sticker isn't ready yet.");
 
   const uri = await captureRef(target, {
@@ -44,4 +40,10 @@ export async function copySticker(target: RefObject<HostInstance | null>, size: 
     result: "base64", // the image as text, which the clipboard accepts
   });
   await Clipboard.setImageAsync(base64);
+}
+
+// The sticker as a PNG file on the phone (for "Share to LFG story").
+export async function stickerToFile(target: RefObject<HostInstance | null>, size: StickerSize): Promise<string> {
+  if (!target.current) throw new Error("The sticker isn't ready yet.");
+  return captureRef(target, { format: "png", quality: 1, width: size.width, height: size.height, result: "tmpfile" });
 }

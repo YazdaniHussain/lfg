@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { StatusBar } from "expo-status-bar";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { useMediaUrl } from "@/components/chat/media";
 import { MessageActions } from "@/components/chat/message-actions";
 import { ChatLockGate } from "@/components/chat/chat-lock";
 import { MessageBubble, messageSnippet } from "@/components/chat/message-bubble";
+import { bubbleThemeFor } from "@/components/chat/style-backgrounds";
 import { SwipeToReply } from "@/components/chat/swipe-to-reply";
 import { MoreMenu } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
@@ -110,6 +112,10 @@ export default function ChatScreen() {
   const [pinIndex, setPinIndex] = useState(0); // which pinned message the bar shows
   const [unlocked, setUnlocked] = useState(false); // a locked chat asks every time it's opened
   const bgPhoto = useMediaUrl(header?.bg_path ?? null);
+  // a style background (e.g. "acid:s2") gives the bubbles its colours; a photo keeps the normal ones
+  const bubble = header?.bg_path ? null : bubbleThemeFor(header?.bg_key);
+  const bar = bubble?.bar ?? null; // the theme's top bar + message bar colours
+  const barFg = bar?.fg ?? colors.text;
   const { startCall } = useCalls();
 
   async function call(kind: CallKind) {
@@ -156,7 +162,7 @@ export default function ChatScreen() {
       setMessages((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       if (m.sender_id !== me) markRead();
     },
-    (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list),
+    (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list)
   );
   useLiveConversation(id, loadHeader); // they read it ("Seen"), accepted, blocked, new background...
 
@@ -200,7 +206,7 @@ export default function ChatScreen() {
     useCallback(() => {
       loadHeader();
       if (chatSearchRequests.delete(id)) setSearching(true);
-    }, [id, loadHeader]),
+    }, [id, loadHeader])
   );
 
   // Search as you type (a short pause first, so we don't ask on every letter).
@@ -358,7 +364,7 @@ export default function ChatScreen() {
   // Pinned messages, newest pin first; the bar cycles through them.
   const pinned = useMemo(
     () => (messages ?? []).filter((m) => m.pinned_at && !m.deleted_at).sort((a, b) => (b.pinned_at ?? "").localeCompare(a.pinned_at ?? "")),
-    [messages],
+    [messages]
   );
   const shownPin = pinned.length ? pinned[pinIndex % pinned.length] : null;
 
@@ -384,17 +390,20 @@ export default function ChatScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
+      {/* light theme bars need dark status bar icons */}
+      {bar ? <StatusBar style={bar.light ? "dark" : "light"} /> : null}
       <Stack.Screen
         options={{
+          ...(bar ? { headerStyle: { backgroundColor: bar.bg }, headerTintColor: bar.fg, headerShadowVisible: false } : {}),
           headerTitle: () =>
             header ? (
               <Pressable onPress={openDetails} style={styles.headerTitle} accessibilityLabel="Chat details">
                 <Avatar path={header.avatar_path} name={header.title.replace(/^@/, "")} size={32} />
                 <View>
-                  <Text style={styles.headerName} numberOfLines={1}>
+                  <Text style={[styles.headerName, { color: barFg }]} numberOfLines={1}>
                     {header.title}
                   </Text>
-                  <Text style={styles.headerSub} numberOfLines={1}>
+                  <Text style={[styles.headerSub, bar && { color: bar.muted }]} numberOfLines={1}>
                     {headerSub}
                   </Text>
                 </View>
@@ -408,10 +417,10 @@ export default function ChatScreen() {
                 {!header.is_group && header.status === "active" && !header.blocked_by_me && !header.blocked_me ? (
                   <>
                     <Pressable onPress={() => call("voice")} hitSlop={8} accessibilityLabel="Voice call">
-                      <MaterialCommunityIcons name="phone-outline" size={23} color={colors.text} />
+                      <MaterialCommunityIcons name="phone-outline" size={23} color={barFg} />
                     </Pressable>
                     <Pressable onPress={() => call("video")} hitSlop={8} accessibilityLabel="Video call">
-                      <MaterialCommunityIcons name="video-outline" size={26} color={colors.text} />
+                      <MaterialCommunityIcons name="video-outline" size={26} color={barFg} />
                     </Pressable>
                   </>
                 ) : null}
@@ -420,10 +429,10 @@ export default function ChatScreen() {
                   hitSlop={10}
                   accessibilityLabel="Search in chat"
                 >
-                  <MaterialCommunityIcons name={searching ? "close" : "magnify"} size={24} color={colors.text} />
+                  <MaterialCommunityIcons name={searching ? "close" : "magnify"} size={24} color={barFg} />
                 </Pressable>
                 <MoreMenu
-                  color={colors.text}
+                  color={barFg}
                   items={[
                     {
                       label: "Delete chat",
@@ -574,7 +583,7 @@ export default function ChatScreen() {
           }
           renderItem={({ item }) =>
             item.kind === "day" ? (
-              <Text style={styles.day}>{item.label}</Text>
+              <Text style={[styles.day, bubble && { backgroundColor: bubble.theirs.bg, color: bubble.theirs.text }]}>{item.label}</Text>
             ) : (
               <Animated.View
                 entering={FadeInUp.duration(220).easing(Easing.out(Easing.cubic))}
@@ -592,6 +601,7 @@ export default function ChatScreen() {
                     otherName={header?.title ?? "them"}
                     now={now}
                     onLongPress={setSelected}
+                    bubble={bubble}
                     senderName={
                       isGroup && !item.mine && item.msg.kind !== "event" ? (memberName.get(item.msg.sender_id) ?? "Member") : null
                     }
@@ -611,7 +621,7 @@ export default function ChatScreen() {
                     onTapReaction={(emoji) => react(item.msg, myReactionOn(item.msg.id) === emoji ? null : emoji)}
                   />
                 </SwipeToReply>
-                {item.seen ? <Text style={styles.seen}>Seen</Text> : null}
+                {item.seen ? <Text style={[styles.seen, bar && { color: bar.fg }]}>Seen</Text> : null}
               </Animated.View>
             )
           }
@@ -685,6 +695,7 @@ export default function ChatScreen() {
             resume={resume}
             replying={replyTo ? { who: whoWrote(replyTo), text: messageSnippet(replyTo) } : null}
             onCancelReply={() => setReplyTo(null)}
+            look={bar}
           />
         </>
       ) : null}

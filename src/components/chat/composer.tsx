@@ -12,6 +12,7 @@ import { GifPicker } from "@/components/chat/gif-picker";
 import { PhotoStickerMaker } from "@/components/chat/photo-sticker";
 import { PollMaker } from "@/components/chat/poll";
 import { StickerPanel } from "@/components/chat/sticker-panel";
+import type { BarTheme } from "@/components/chat/girly-themes";
 import { InAppCamera, type Shot } from "@/components/chat/in-app-camera";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
@@ -36,6 +37,7 @@ type Props = {
   resume?: CaptureKind; // Android closed the app while the camera was open: finish sending that photo
   replying?: { who: string; text: string } | null; // the message being replied to
   onCancelReply?: () => void;
+  look?: BarTheme | null; // the chat theme's colours for this bar (null = the app's normal look)
 };
 
 // The bottom of a chat: text box, send, and "+" for everything else.
@@ -50,6 +52,7 @@ export function Composer({
   resume,
   replying,
   onCancelReply,
+  look,
 }: Props) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
@@ -93,7 +96,7 @@ export function Composer({
         setUploading(null);
       }
     },
-    [conversationId, me, onSend],
+    [conversationId, me, onSend]
   );
 
   // Back after Android closed the app during the camera: pick up the photo
@@ -234,11 +237,13 @@ export function Composer({
   const MENU = ALL_ITEMS;
 
   return (
-    <View style={[styles.bar, { paddingBottom: spacing.sm + bottomSpace }]}>
+    <View
+      style={[styles.bar, { paddingBottom: spacing.sm + bottomSpace }, look && { backgroundColor: look.bg, borderTopColor: look.border }]}
+    >
       {editing ? (
         <Animated.View entering={FadeIn.duration(150)} style={styles.editing}>
           <MaterialCommunityIcons name="pencil" size={16} color={colors.accent} />
-          <Text style={styles.editingText}>Editing message</Text>
+          <Text style={[styles.editingText, look && { color: look.muted }]}>Editing message</Text>
           <Pressable
             onPress={() => {
               setText("");
@@ -255,7 +260,7 @@ export function Composer({
           <MaterialCommunityIcons name="reply" size={18} color={colors.accent} />
           <View style={styles.flex1}>
             <Text style={styles.replyWho}>Replying to {replying.who}</Text>
-            <Text style={styles.replyText} numberOfLines={1}>
+            <Text style={[styles.replyText, look && { color: look.muted }]} numberOfLines={1}>
               {replying.text}
             </Text>
           </View>
@@ -274,26 +279,30 @@ export function Composer({
 
       <View style={styles.row}>
         {!editing ? (
-          <PressableScale onPress={() => setPanel("menu")} style={styles.plus} accessibilityLabel="Send something else">
-            <MaterialCommunityIcons name="plus" size={24} color={colors.accent} />
+          <PressableScale
+            onPress={() => setPanel("menu")}
+            style={[styles.plus, look && { borderColor: look.accent, backgroundColor: look.field }]}
+            accessibilityLabel="Send something else"
+          >
+            <MaterialCommunityIcons name="plus" size={24} color={look ? look.accent : colors.accent} />
           </PressableScale>
         ) : null}
         <TextInput
           value={text}
           onChangeText={setText}
           placeholder={editing ? "Edit message" : "Message"}
-          placeholderTextColor={colors.textMuted}
-          style={[styles.input, noFocusRing]}
+          placeholderTextColor={look ? look.muted : colors.textMuted}
+          style={[styles.input, noFocusRing, look && { backgroundColor: look.field, borderColor: look.border, color: look.fg }]}
           multiline
           maxLength={1000}
         />
         <PressableScale
           onPress={sendText}
           disabled={!text.trim()}
-          style={[styles.send, !text.trim() && styles.sendOff]}
+          style={[styles.send, look && { backgroundColor: look.accent }, !text.trim() && styles.sendOff]}
           accessibilityLabel="Send"
         >
-          <MaterialCommunityIcons name={editing ? "check" : "send"} size={20} color={colors.onAccent} />
+          <MaterialCommunityIcons name={editing ? "check" : "send"} size={20} color={look ? look.onAccent : colors.onAccent} />
         </PressableScale>
       </View>
 

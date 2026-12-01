@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { BubbleDecor, DECOR_ROOM, pickDecor } from "@/components/chat/bubble-decor";
 import { BookingCard, HuddleCard, TournamentCardMessage } from "@/components/chat/cards";
 import { DrawingView } from "@/components/chat/drawing";
 import { FileMessage, PhotoMessage, SnapMessage, useMediaUrl, VideoMessage } from "@/components/chat/media";
@@ -8,6 +9,7 @@ import { PhotoStickerFace } from "@/components/chat/photo-sticker";
 import { PollCard } from "@/components/chat/poll";
 import { StickerView } from "@/components/chat/sticker-pack";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import type { BubbleTheme } from "@/components/chat/style-backgrounds";
 import type { ChatMessage, PhotoStickerStyle } from "@/lib/chat";
 import { formatClock } from "@/lib/time";
 
@@ -23,6 +25,7 @@ type Props = {
   reactions?: { emoji: string; count: number; mine: boolean }[];
   onTapReaction?: (emoji: string) => void; // tap a chip = add / remove that emoji
   senderName?: string | null; // groups: who wrote it (their messages only)
+  bubble?: BubbleTheme | null; // the chat background's style: its own bubble colours
 };
 
 // A short text for any message (reply quotes, pinned bar).
@@ -73,7 +76,12 @@ export function MessageBubble({
   reactions,
   onTapReaction,
   senderName,
+  bubble,
 }: Props) {
+  // a style background paints the text bubbles in its own colours
+  const look = bubble ? (mine ? bubble.mine : bubble.theirs) : null;
+  const bubbleLook = look ? { backgroundColor: look.bg, borderColor: look.border ?? look.bg, borderWidth: look.border ? 1.5 : 0 } : null;
+  const textLook = look ? { color: look.text } : null;
   const time = m.pending
     ? "Sending..."
     : `${m.pinned_at ? "📌 " : ""}${m.disappears_at ? "⏱ " : ""}${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
@@ -92,7 +100,7 @@ export function MessageBubble({
   if (m.kind === "event") {
     return (
       <View style={styles.event}>
-        <Text style={styles.eventText}>
+        <Text style={[styles.eventText, bubble && { backgroundColor: bubble.theirs.bg, color: bubble.theirs.text }]}>
           {m.body} · {formatClock(m.created_at)}
         </Text>
       </View>
@@ -100,10 +108,12 @@ export function MessageBubble({
   }
 
   const isText = m.kind === "text";
+  // the background style's little sticker on some text messages (+ room for it in the row)
+  const decor = isText && bubble && !m.pending ? pickDecor(bubble.pieces, bubble.decorKey, m.id, mine) : null;
   const content = (() => {
     switch (m.kind) {
       case "text":
-        return <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs]}>{m.body}</Text>;
+        return <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs, textLook]}>{m.body}</Text>;
       case "photo":
         return <PhotoMessage m={m} />;
       case "video":
@@ -138,12 +148,17 @@ export function MessageBubble({
   })();
 
   return (
-    <View style={[styles.row, mine ? styles.right : styles.left]}>
+    <View style={[styles.row, mine ? styles.right : styles.left, decor && ("top" in decor.corner ? styles.roomTop : styles.roomBottom)]}>
       <View style={mine ? styles.colRight : styles.colLeft}>
         <Pressable
           onLongPress={() => !m.pending && onLongPress(m)}
           delayLongPress={350}
-          style={[isText && styles.bubble, isText && (mine ? styles.mine : styles.theirs), m.pending && styles.pending]}
+          style={[
+            isText && styles.bubble,
+            isText && (mine ? styles.mine : styles.theirs),
+            isText && bubbleLook,
+            m.pending && styles.pending,
+          ]}
         >
           {senderName ? (
             <Text style={[styles.sender, isText && mine && styles.quoteWhoMine]} numberOfLines={1}>
@@ -169,10 +184,13 @@ export function MessageBubble({
               styles.time,
               isText ? (mine ? styles.timeMine : styles.timeTheirs) : styles.timeLoose,
               !isText && mine && styles.alignRight,
+              isText && textLook && { color: textLook.color, opacity: 0.7 },
             ]}
           >
             {time}
           </Text>
+          {/* the background style's little objects, on some messages */}
+          {decor ? <BubbleDecor pick={decor} /> : null}
         </Pressable>
         {reactions && reactions.length ? (
           <View style={[styles.reactions, mine ? styles.alignRight : null]}>
@@ -208,6 +226,14 @@ function gifSize(m: ChatMessage) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
+  },
+  roomTop: {
+    paddingTop: DECOR_ROOM,
+    paddingHorizontal: DECOR_ROOM / 2,
+  },
+  roomBottom: {
+    paddingBottom: DECOR_ROOM,
+    paddingHorizontal: DECOR_ROOM / 2,
   },
   event: {
     alignItems: "center",

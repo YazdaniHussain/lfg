@@ -175,7 +175,10 @@ async function uploadLayout(me: string, layout: Layout, folder = ""): Promise<La
       let uri = item.uri;
       let contentType = "image/jpeg";
       let ext = "jpg";
-      if (item.kind === "photo") {
+      if (item.png) {
+        contentType = "image/png"; // keep it as it is (transparent sticker)
+        ext = "png";
+      } else if (item.kind === "photo") {
         uri = (await shrinkPhoto(item.uri)).uri;
       } else {
         contentType = item.mimeType === "video/quicktime" ? "video/quicktime" : "video/mp4";
@@ -189,14 +192,16 @@ async function uploadLayout(me: string, layout: Layout, folder = ""): Promise<La
       const uploaded: MediaItem = { ...item, path };
       delete uploaded.uri;
       return uploaded;
-    }),
+    })
   );
   // a photo background is uploaded the same way
   let bg = layout.bg;
   if (bg.kind === "photo" && bg.uri) {
     const photo = await shrinkPhoto(bg.uri);
     const path = `${me}/${folder}${randomUUID()}.jpg`;
-    const { error } = await supabase.storage.from("stories").upload(path, await readFileBytes(photo.uri), { contentType: "image/jpeg", upsert: false });
+    const { error } = await supabase.storage
+      .from("stories")
+      .upload(path, await readFileBytes(photo.uri), { contentType: "image/jpeg", upsert: false });
     if (error) throw new Error(error.message);
     bg = { kind: "photo", path, blur: bg.blur };
   }
