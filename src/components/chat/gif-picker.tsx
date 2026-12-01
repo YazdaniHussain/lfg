@@ -46,7 +46,8 @@ export function GifPicker({ onPick, type = "gifs" }: { onPick: (g: PickedGif) =>
       </View>
       {notReady ? (
         <Text style={styles.note}>
-          {type === "stickers" ? "GIPHY stickers" : "GIFs"} need a free GIPHY key. Add GIPHY_API_KEY in Supabase, Edge Functions, Secrets, and they appear here.
+          {type === "stickers" ? "GIPHY stickers" : "GIFs"} need a free GIPHY key. Add GIPHY_API_KEY in Supabase, Edge Functions, Secrets,
+          and they appear here.
         </Text>
       ) : !gifs ? (
         <ActivityIndicator color={colors.accent} style={styles.spinner} />

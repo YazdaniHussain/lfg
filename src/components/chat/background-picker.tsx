@@ -44,7 +44,11 @@ export function BackgroundPicker({ current, hasPhoto, busy, onPick, onPhoto, onR
           const on = current === key;
           return (
             <Animated.View key={d.id} entering={ZoomIn.delay(i * 40).duration(220)}>
-              <Pressable onPress={() => !busy && onPick(key)} style={[styles.thumb, on && styles.thumbOn]} accessibilityLabel={`${d.label} background`}>
+              <Pressable
+                onPress={() => !busy && onPick(key)}
+                style={[styles.thumb, on && styles.thumbOn]}
+                accessibilityLabel={`${d.label} background`}
+              >
                 <View style={styles.thumbArt}>
                   <BgArt theme={shown} design={d.id} />
                   {/* two fake bubbles so you can judge how messages will read */}

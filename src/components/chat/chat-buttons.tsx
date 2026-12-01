@@ -27,7 +27,11 @@ export function MessageButton({ to, compact }: { to: Target; compact?: boolean }
     setError(null);
     try {
       const id =
-        "username" in to ? await openChatWithPlayer(to.username) : "ownerId" in to ? await openChatWithOwner(to.ownerId) : await openTurfChat(to.turfId);
+        "username" in to
+          ? await openChatWithPlayer(to.username)
+          : "ownerId" in to
+            ? await openChatWithOwner(to.ownerId)
+            : await openTurfChat(to.turfId);
       router.push({ pathname: "/chat/[id]", params: { id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't open the chat.");
@@ -39,7 +43,11 @@ export function MessageButton({ to, compact }: { to: Target; compact?: boolean }
   return (
     <>
       <PressableScale style={[styles.button, compact && styles.compact]} onPress={open} disabled={busy} accessibilityLabel="Message">
-        {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.accent} />}
+        {busy ? (
+          <ActivityIndicator size="small" color={colors.accent} />
+        ) : (
+          <MaterialCommunityIcons name="message-text-outline" size={18} color={colors.accent} />
+        )}
         <Text style={styles.text}>Message</Text>
       </PressableScale>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -74,7 +82,11 @@ export function CallOwnerButton({ turfId }: { turfId: string }) {
   return (
     <>
       <PressableScale style={[styles.button, styles.compact]} onPress={call} disabled={busy} accessibilityLabel="Call the owner">
-        {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <MaterialCommunityIcons name="phone-outline" size={18} color={colors.accent} />}
+        {busy ? (
+          <ActivityIndicator size="small" color={colors.accent} />
+        ) : (
+          <MaterialCommunityIcons name="phone-outline" size={18} color={colors.accent} />
+        )}
         <Text style={styles.text}>Call</Text>
       </PressableScale>
       {error ? <Text style={styles.error}>{error}</Text> : null}

@@ -32,7 +32,15 @@ export function DrawingView({ strokes, size }: { strokes: Stroke[]; size: number
     <Svg width={size} height={size} viewBox={`0 0 ${SIZE} ${SIZE}`}>
       <Rect x={0} y={0} width={SIZE} height={SIZE} rx={60} fill="#15121F" />
       {strokes.map((s, i) => (
-        <Path key={i} d={pathOf(s.points)} stroke={s.color} strokeWidth={s.width} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <Path
+          key={i}
+          d={pathOf(s.points)}
+          stroke={s.color}
+          strokeWidth={s.width}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
       ))}
     </Svg>
   );
@@ -120,7 +128,9 @@ export function DrawingCanvas({ open, onClose, onSend }: { open: boolean; onClos
           </View>
         </View>
 
-        <Animated.View entering={FadeIn.duration(250)} style={styles.canvas}
+        <Animated.View
+          entering={FadeIn.duration(250)}
+          style={styles.canvas}
           onLayout={onLayout}
           onStartShouldSetResponder={() => true}
           onMoveShouldSetResponder={() => true}
@@ -142,7 +152,11 @@ export function DrawingCanvas({ open, onClose, onSend }: { open: boolean; onClos
         <Animated.View entering={SlideInDown.duration(260).easing(Easing.out(Easing.cubic))} style={styles.tools}>
           <View style={styles.row}>
             {PALETTE.map((c) => (
-              <Pressable key={c} onPress={() => setColor(c)} style={[styles.swatch, { backgroundColor: c }, c === color && styles.swatchOn]} />
+              <Pressable
+                key={c}
+                onPress={() => setColor(c)}
+                style={[styles.swatch, { backgroundColor: c }, c === color && styles.swatchOn]}
+              />
             ))}
           </View>
           <View style={styles.row}>
@@ -152,7 +166,11 @@ export function DrawingCanvas({ open, onClose, onSend }: { open: boolean; onClos
               </Pressable>
             ))}
             <View style={styles.flex1} />
-            <PressableScale onPress={send} disabled={strokes.length === 0 || tooBig} style={[styles.send, (strokes.length === 0 || tooBig) && styles.sendOff]}>
+            <PressableScale
+              onPress={send}
+              disabled={strokes.length === 0 || tooBig}
+              style={[styles.send, (strokes.length === 0 || tooBig) && styles.sendOff]}
+            >
               <Text style={styles.sendText}>{tooBig ? "Too detailed" : "Send"}</Text>
               <MaterialCommunityIcons name="send" size={18} color={colors.onAccent} />
             </PressableScale>

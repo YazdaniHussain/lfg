@@ -26,13 +26,35 @@ export function PhotoStickerFace({ uri, look, size }: { uri: string | null; look
   const font = size * 0.12;
   return (
     <View style={{ width: size, height: size, transform: [{ rotate: look.shape === "diecut" ? "-4deg" : "0deg" }] }}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: round, backgroundColor: "#0B0B0B", transform: [{ translateX: size * 0.035 }, { translateY: size * 0.035 }] }]} />
-      <View style={[StyleSheet.absoluteFill, { borderRadius: round, borderWidth: border, borderColor: "#FFFFFF", overflow: "hidden", backgroundColor: "#222" }]}>
-        {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ActivityIndicator color="#C6FF00" style={styles.centre} />}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: round, backgroundColor: "#0B0B0B", transform: [{ translateX: size * 0.035 }, { translateY: size * 0.035 }] },
+        ]}
+      />
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { borderRadius: round, borderWidth: border, borderColor: "#FFFFFF", overflow: "hidden", backgroundColor: "#222" },
+        ]}
+      >
+        {uri ? (
+          <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <ActivityIndicator color="#C6FF00" style={styles.centre} />
+        )}
       </View>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {look.top ? <MemeText x={size / 2} y={size * 0.2} size={font}>{look.top}</MemeText> : null}
-        {look.bottom ? <MemeText x={size / 2} y={size * 0.9} size={font}>{look.bottom}</MemeText> : null}
+        {look.top ? (
+          <MemeText x={size / 2} y={size * 0.2} size={font}>
+            {look.top}
+          </MemeText>
+        ) : null}
+        {look.bottom ? (
+          <MemeText x={size / 2} y={size * 0.9} size={font}>
+            {look.bottom}
+          </MemeText>
+        ) : null}
       </Svg>
     </View>
   );
@@ -53,7 +75,15 @@ function MemeText({ x, y, size, children }: { x: number; y: number; size: number
 }
 
 // Make a sticker from a photo: pick or shoot -> shape -> meme text -> send.
-export function PhotoStickerMaker({ open, onClose, onSend }: { open: boolean; onClose: () => void; onSend: (photoUri: string, look: PhotoStickerStyle) => void }) {
+export function PhotoStickerMaker({
+  open,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSend: (photoUri: string, look: PhotoStickerStyle) => void;
+}) {
   const insets = useSafeAreaInsets();
   const [uri, setUri] = useState<string | null>(null);
   const [look, setLook] = useState<PhotoStickerStyle>({ shape: "diecut", top: "", bottom: "" });
@@ -119,7 +149,11 @@ export function PhotoStickerMaker({ open, onClose, onSend }: { open: boolean; on
               </Animated.View>
               <View style={styles.chips}>
                 {SHAPES.map((s) => (
-                  <Pressable key={s.id} onPress={() => setLook((l) => ({ ...l, shape: s.id }))} style={[styles.chip, look.shape === s.id && styles.chipOn]}>
+                  <Pressable
+                    key={s.id}
+                    onPress={() => setLook((l) => ({ ...l, shape: s.id }))}
+                    style={[styles.chip, look.shape === s.id && styles.chipOn]}
+                  >
                     <Text style={[styles.chipText, look.shape === s.id && styles.chipTextOn]}>{s.label}</Text>
                   </Pressable>
                 ))}

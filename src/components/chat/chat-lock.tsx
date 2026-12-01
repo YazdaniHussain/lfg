@@ -75,7 +75,17 @@ export function ChatLockGate({ title, onUnlocked }: { title: string; onUnlocked:
 }
 
 // 4-6 digit PIN pad (dots + number keys). Calls onDone with the digits.
-export function PinPad({ busy, error, onDone, length = 4 }: { busy: boolean; error: string | null; onDone: (pin: string) => void; length?: number }) {
+export function PinPad({
+  busy,
+  error,
+  onDone,
+  length = 4,
+}: {
+  busy: boolean;
+  error: string | null;
+  onDone: (pin: string) => void;
+  length?: number;
+}) {
   const [pin, setPin] = useState("");
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
@@ -87,7 +97,15 @@ export function PinPad({ busy, error, onDone, length = 4 }: { busy: boolean; err
     if (error) setPin("");
   }
   useEffect(() => {
-    if (error) shake.set(withSequence(withTiming(-10, { duration: 50 }), withTiming(10, { duration: 50 }), withTiming(-6, { duration: 50 }), withTiming(0, { duration: 50 })));
+    if (error)
+      shake.set(
+        withSequence(
+          withTiming(-10, { duration: 50 }),
+          withTiming(10, { duration: 50 }),
+          withTiming(-6, { duration: 50 }),
+          withTiming(0, { duration: 50 }),
+        ),
+      );
   }, [error, shake]);
 
   function press(d: string) {
@@ -105,7 +123,15 @@ export function PinPad({ busy, error, onDone, length = 4 }: { busy: boolean; err
           <View key={i} style={[styles.dot, i < pin.length && styles.dotOn]} />
         ))}
       </Animated.View>
-      {busy ? <ActivityIndicator color={colors.accent} /> : error ? <Animated.Text entering={FadeIn} style={styles.error}>{error}</Animated.Text> : <View style={styles.errorSpace} />}
+      {busy ? (
+        <ActivityIndicator color={colors.accent} />
+      ) : error ? (
+        <Animated.Text entering={FadeIn} style={styles.error}>
+          {error}
+        </Animated.Text>
+      ) : (
+        <View style={styles.errorSpace} />
+      )}
       <View style={styles.keys}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "<"].map((k) =>
           k === "" ? (
@@ -117,9 +143,13 @@ export function PinPad({ busy, error, onDone, length = 4 }: { busy: boolean; err
               style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
               accessibilityLabel={k === "<" ? "Delete" : k}
             >
-              {k === "<" ? <MaterialCommunityIcons name="backspace-outline" size={24} color={colors.text} /> : <Text style={styles.keyText}>{k}</Text>}
+              {k === "<" ? (
+                <MaterialCommunityIcons name="backspace-outline" size={24} color={colors.text} />
+              ) : (
+                <Text style={styles.keyText}>{k}</Text>
+              )}
             </Pressable>
-          )
+          ),
         )}
       </View>
     </View>

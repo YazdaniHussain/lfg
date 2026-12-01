@@ -24,7 +24,8 @@ export type MessageKind =
   | "snap"
   | "photo_sticker"
   | "file"
-  | "event"; // a small centred line: "@riya set the chat background"
+  | "event" // a small centred line: "@riya set the chat background"
+  | "poll"; // 048
 
 export type Stroke = { color: string; width: number; points: number[] }; // points: x,y,x,y... in 0..1000
 // filter = the Pitch Report filter it was taken with ("chrome", "acid", ...), redrawn by the app.
@@ -55,6 +56,7 @@ export type ChatMessage = {
   pinned_at: string | null; // pinned for both people
   pinned_by: string | null;
   disappears_at: string | null; // disappearing messages: gone after this
+  poll_id: string | null; // 048: kind "poll"
   width: number | null;
   height: number | null;
   edited_at: string | null;
@@ -65,8 +67,8 @@ export type ChatMessage = {
 
 export type ChatSummary = {
   id: string;
-  other_id: string;
-  other_kind: "player" | "owner";
+  other_id: string | null; // null for groups
+  other_kind: "player" | "owner" | "group";
   title: string; // @username or the owner's name
   avatar_path: string | null;
   turf_name: string | null; // set = an official turf chat
@@ -85,8 +87,8 @@ export type ChatSummary = {
 };
 
 export type ChatHeader = {
-  other_id: string;
-  other_kind: "player" | "owner";
+  other_id: string | null; // null for groups
+  other_kind: "player" | "owner" | "group";
   title: string; // nickname, else name, else @username
   other_name: string | null; // real name: accepted chats with public accounts, and owners
   other_username: string | null; // players only
@@ -111,6 +113,12 @@ export type ChatHeader = {
   my_receipts: boolean | null; // null = my profile setting
   receipts_shown: boolean; // "Seen" is on in this chat (both allow it)
   disappear_seconds: number | null; // shared: 86400 / 604800 / 7776000
+  is_group: boolean; // 048
+  group_description: string | null;
+  member_count: number;
+  i_am_admin: boolean;
+  only_admins_message: boolean;
+  only_admins_edit: boolean;
 };
 
 export type Reaction = { message_id: string; user_id: string; emoji: string };
@@ -129,15 +137,13 @@ export const openTurfChat = (turfId: string) => rpc<string>("open_turf_chat", { 
 // ---------- reading ----------
 export const fetchChats = () => rpc<ChatSummary[]>("get_my_chats").then((r) => r ?? []);
 export const fetchHiddenChats = () => rpc<ChatSummary[]>("get_hidden_chats").then((r) => r ?? []);
-export const fetchChatHeader = (id: string) =>
-  rpc<ChatHeader[]>("get_chat_header", { p_conversation_id: id }).then((r) => r?.[0] ?? null);
+export const fetchChatHeader = (id: string) => rpc<ChatHeader[]>("get_chat_header", { p_conversation_id: id }).then((r) => r?.[0] ?? null);
 export const fetchChatMessages = (id: string) =>
   rpc<ChatMessage[]>("get_chat_messages", { p_conversation_id: id, p_limit: 300 }).then((r) => r ?? []);
 export const fetchPlayedTogether = (id: string) =>
-  rpc<{ games: number; last_turf: string | null; next_at: string | null; next_turf: string | null } | null>(
-    "get_played_together",
-    { p_conversation_id: id }
-  );
+  rpc<{ games: number; last_turf: string | null; next_at: string | null; next_turf: string | null } | null>("get_played_together", {
+    p_conversation_id: id,
+  });
 // Search text messages in one chat (both people), newest first.
 export const searchChatMessages = (id: string, query: string) =>
   rpc<{ id: string; sender_id: string; body: string; created_at: string }[]>("search_chat_messages", {
@@ -151,7 +157,7 @@ export const fetchChatMessagesSince = (id: string, since: string) =>
 export const fetchChatMedia = (id: string) => rpc<ChatMessage[]>("get_chat_media", { p_conversation_id: id }).then((r) => r ?? []);
 export const bookingShareLeft = (code: string) =>
   rpc<{ players: number; shared_with: number; left_to_share: number }[]>("booking_share_left", { p_code: code }).then(
-    (r) => r?.[0] ?? null
+    (r) => r?.[0] ?? null,
   );
 
 // ---------- writing ----------
@@ -246,8 +252,10 @@ export function useLiveReactions(conversationId: string | undefined, onChange: (
     if (!conversationId) return;
     const channel = supabase
       .channel(`reactions:${conversationId}:${channelId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` }, () =>
-        cb.current()
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` },
+        () => cb.current(),
       )
       .subscribe();
     return () => {
@@ -258,6 +266,18 @@ export function useLiveReactions(conversationId: string | undefined, onChange: (
 
 // Chats unlocked with the PIN / fingerprint during this app session.
 export const unlockedChats = new Set<string>();
+
+// 050: mute calls for one chat; my settings for one chat; blocked accounts.
+export const setChatCallsMuted = (id: string, muted: boolean) =>
+  rpc<void>("set_chat_calls_muted", { p_conversation_id: id, p_muted: muted });
+export async function fetchMyChatPrefs(id: string) {
+  const { data } = await supabase.from("chat_prefs").select("muted_until, pinned_at, calls_muted").eq("conversation_id", id).maybeSingle();
+  return (data ?? null) as { muted_until: string | null; pinned_at: string | null; calls_muted: boolean } | null;
+}
+export const fetchBlockedChats = () =>
+  rpc<{ id: string; other_id: string; title: string; username: string | null; avatar_path: string | null }[]>("get_blocked_chats").then(
+    (r) => r ?? [],
+  );
 
 export const setChatBlocked = (id: string, block: boolean) => rpc<void>("set_chat_blocked", { p_conversation_id: id, p_block: block });
 
@@ -326,7 +346,7 @@ export async function chatFileLink(path: string, name: string): Promise<string> 
 export function useLiveMessages(
   conversationId: string | undefined,
   onInsert: (m: ChatMessage) => void,
-  onUpdate: (m: ChatMessage) => void
+  onUpdate: (m: ChatMessage) => void,
 ) {
   const channelId = useId();
   const ins = useRef(onInsert);
@@ -362,7 +382,7 @@ export function useLiveConversation(conversationId: string | undefined, onChange
     const channel = supabase
       .channel(`conv:${conversationId}:${channelId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` }, () =>
-        cb.current()
+        cb.current(),
       )
       .subscribe();
     return () => {

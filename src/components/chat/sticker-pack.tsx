@@ -125,10 +125,31 @@ export function StickerView({ id, size = 120 }: { id: string; size?: number }) {
     <View style={[styles.wrap, { minWidth: size, minHeight: size * 0.8, transform: [{ rotate: `${s.tilt}deg` }] }]}>
       <View>
         {/* hard shadow (not on neon: it glows instead) */}
-        {s.shape !== "neon" ? <View style={[StyleSheet.absoluteFill, styles.shadow, { borderRadius: corner, transform: [{ translateX: 5 * k }, { translateY: 5 * k }] }]} /> : null}
-        <View style={[face, s.shape === "neon" && { shadowColor: s.fg, shadowOpacity: 0.9, shadowRadius: 10 * k, shadowOffset: { width: 0, height: 0 }, elevation: 8 }]}>
+        {s.shape !== "neon" ? (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.shadow,
+              { borderRadius: corner, transform: [{ translateX: 5 * k }, { translateY: 5 * k }] },
+            ]}
+          />
+        ) : null}
+        <View
+          style={[
+            face,
+            s.shape === "neon" && {
+              shadowColor: s.fg,
+              shadowOpacity: 0.9,
+              shadowRadius: 10 * k,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: 8,
+            },
+          ]}
+        >
           {/* stamp: a second, dashed border inside */}
-          {s.shape === "stamp" ? <View style={[StyleSheet.absoluteFill, styles.stampLine, { margin: 4 * k, borderRadius: 6 * k, borderWidth: 2.5 * k }]} /> : null}
+          {s.shape === "stamp" ? (
+            <View style={[StyleSheet.absoluteFill, styles.stampLine, { margin: 4 * k, borderRadius: 6 * k, borderWidth: 2.5 * k }]} />
+          ) : null}
           {s.emoji ? <Text style={{ fontSize: (round ? 34 : 26) * k, textAlign: "center" }}>{s.emoji}</Text> : null}
           <Text
             style={[styles.text, { color: s.fg, fontSize: (s.text.length > 11 ? 14 : s.text.length > 6 ? 17 : 22) * k }]}
@@ -139,7 +160,12 @@ export function StickerView({ id, size = 120 }: { id: string; size?: number }) {
         </View>
         {/* speech-bubble tail */}
         {s.shape === "bubble" ? (
-          <View style={[styles.tail, { backgroundColor: s.bg, width: 16 * k, height: 16 * k, left: 18 * k, bottom: -6 * k, borderWidth: 3 * k }]} />
+          <View
+            style={[
+              styles.tail,
+              { backgroundColor: s.bg, width: 16 * k, height: 16 * k, left: 18 * k, bottom: -6 * k, borderWidth: 3 * k },
+            ]}
+          />
         ) : null}
       </View>
     </View>

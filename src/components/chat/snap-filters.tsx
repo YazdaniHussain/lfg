@@ -91,7 +91,9 @@ function gridFloor(color: string, opacity: number) {
   const lines = [];
   for (let i = 0; i <= 10; i++) {
     const x = i * 10;
-    lines.push(<Line key={`v${i}`} x1={50 + (x - 50) * 0.15} y1={top} x2={x * 2 - 50} y2={H} stroke={color} strokeWidth={0.35} opacity={opacity} />);
+    lines.push(
+      <Line key={`v${i}`} x1={50 + (x - 50) * 0.15} y1={top} x2={x * 2 - 50} y2={H} stroke={color} strokeWidth={0.35} opacity={opacity} />,
+    );
   }
   for (let i = 0; i < 7; i++) {
     const y = top + (H - top) * Math.pow(i / 6, 1.8);
@@ -248,7 +250,14 @@ const LOOKS: Record<SnapFilterId, StampLook> = {
   },
   sort: {
     kicker: "PITCH_REPORT",
-    card: { backgroundColor: "rgba(11,11,11,0.82)", borderTopColor: PINK, borderTopWidth: 3, borderBottomColor: CYAN, borderBottomWidth: 3, borderRadius: 0 },
+    card: {
+      backgroundColor: "rgba(11,11,11,0.82)",
+      borderTopColor: PINK,
+      borderTopWidth: 3,
+      borderBottomColor: CYAN,
+      borderBottomWidth: 3,
+      borderRadius: 0,
+    },
     kickerStyle: { ...mono, color: PINK, letterSpacing: 2 },
     turf: { color: "#FFFFFF" },
     line: { ...mono, color: "#EDEDED" },
@@ -296,7 +305,12 @@ export function SnapFilterBar({ value, onChange }: { value: SnapFilterId; onChan
       {SNAP_FILTERS.map((f) => {
         const on = f.id === value;
         return (
-          <Pressable key={f.id} onPress={() => onChange(f.id)} style={[styles.chip, on && styles.chipOn]} accessibilityLabel={`${f.label} filter`}>
+          <Pressable
+            key={f.id}
+            onPress={() => onChange(f.id)}
+            style={[styles.chip, on && styles.chipOn]}
+            accessibilityLabel={`${f.label} filter`}
+          >
             <View style={styles.swatch}>
               <View style={[styles.half, { backgroundColor: f.swatch[0] }]} />
               <View style={[styles.half, { backgroundColor: f.swatch[1] }]} />

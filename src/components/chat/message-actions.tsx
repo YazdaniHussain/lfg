@@ -2,10 +2,11 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import type { ComponentProps } from "react";
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, FadeIn, SlideInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { EmojiGrid } from "@/components/chat/emoji-grid";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { ChatMessage } from "@/lib/chat";
 import { formatClock, formatDay } from "@/lib/time";
@@ -19,7 +20,8 @@ const QUICK = ["❤️", "😂", "🔥", "😮", "😢", "👍"];
 
 // What "Info" shows about one message.
 export type MessageInfo = {
-  seen: "seen" | "sent" | "off" | "theirs"; // off = read receipts are off in this chat
+  seen: "seen" | "sent" | "off" | "theirs" | "group"; // off = read receipts are off in this chat
+  seenBy?: string[]; // groups: who has seen it (people who allow read receipts)
   reactions: { emoji: string; who: string }[];
 };
 
@@ -36,7 +38,6 @@ type Props = {
   onReact: (m: ChatMessage, emoji: string | null) => Promise<void>;
   onReply: (m: ChatMessage) => void;
   onPin: (m: ChatMessage, pin: boolean) => Promise<void>;
-  onMoreEmojis: (m: ChatMessage) => void; // open the full emoji picker for this message
 };
 
 // Long-press a message: react with an emoji, Reply, Pin, Info, Copy, Edit
@@ -46,7 +47,7 @@ export function MessageActions(props: Props) {
   const { message, mine, now, onClose, onEdit, onDeleteForMe, onDeleteForEveryone } = props;
   const insets = useSafeAreaInsets();
   const [asking, setAsking] = useState<"me" | "everyone" | null>(null);
-  const [view, setView] = useState<"menu" | "info">("menu");
+  const [view, setView] = useState<"menu" | "info" | "emoji">("menu");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!message) return null;
@@ -78,111 +79,109 @@ export function MessageActions(props: Props) {
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
-      <Pressable style={styles.backdrop} onPress={close}>
-        <Animated.View
-          entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))}
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}
-        >
-          <Pressable>
-            {asking ? (
-              <View style={styles.ask}>
-                <Text style={styles.askTitle}>{asking === "everyone" ? "Delete for everyone?" : "Delete for you?"}</Text>
-                <Text style={styles.askText}>
-                  {asking === "everyone"
-                    ? 'Both of you will see "Message deleted". This can\'t be undone.'
-                    : "It disappears only on your side. The other person still sees it."}
-                </Text>
-                <View style={styles.askRow}>
-                  <Pressable style={styles.cancel} onPress={() => setAsking(null)}>
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.delete}
-                    disabled={busy}
-                    onPress={() => run(() => (asking === "everyone" ? onDeleteForEveryone(message) : onDeleteForMe(message)))}
-                  >
-                    {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.deleteText}>Delete</Text>}
-                  </Pressable>
+      {/* moves the sheet up with the keyboard (emoji search) */}
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <Pressable style={styles.backdrop} onPress={close}>
+          <Animated.View
+            entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))}
+            style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}
+          >
+            <Pressable>
+              {asking ? (
+                <View style={styles.ask}>
+                  <Text style={styles.askTitle}>{asking === "everyone" ? "Delete for everyone?" : "Delete for you?"}</Text>
+                  <Text style={styles.askText}>
+                    {asking === "everyone"
+                      ? 'Both of you will see "Message deleted". This can\'t be undone.'
+                      : "It disappears only on your side. The other person still sees it."}
+                  </Text>
+                  <View style={styles.askRow}>
+                    <Pressable style={styles.cancel} onPress={() => setAsking(null)}>
+                      <Text style={styles.cancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      style={styles.delete}
+                      disabled={busy}
+                      onPress={() => run(() => (asking === "everyone" ? onDeleteForEveryone(message) : onDeleteForMe(message)))}
+                    >
+                      {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.deleteText}>Delete</Text>}
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ) : (
-              <>
-                {view === "info" && props.info ? (
-                  <Info message={message} info={props.info} />
-                ) : (
-                  <>
-                    {/* React: tap an emoji (tap yours again to remove it) */}
-                    {!message.deleted_at && !isEvent ? (
-                      <View style={styles.emojiBar}>
-                        {QUICK.map((e, i) => (
-                          <Animated.View key={e} entering={ZoomIn.delay(i * 35).duration(200)}>
-                            <Pressable
-                              onPress={() => run(() => props.onReact(message, props.myReaction === e ? null : e))}
-                              style={[styles.emojiButton, props.myReaction === e && styles.emojiOn]}
-                            >
-                              <Text style={styles.emoji}>{e}</Text>
-                            </Pressable>
-                          </Animated.View>
-                        ))}
-                        <Pressable
+              ) : (
+                <>
+                  {view === "info" && props.info ? (
+                    <Info message={message} info={props.info} />
+                  ) : view === "emoji" ? (
+                    <EmojiGrid onPick={(e) => run(() => props.onReact(message, e))} />
+                  ) : (
+                    <>
+                      {/* React: tap an emoji (tap yours again to remove it) */}
+                      {!message.deleted_at && !isEvent ? (
+                        <View style={styles.emojiBar}>
+                          {QUICK.map((e, i) => (
+                            <Animated.View key={e} entering={ZoomIn.delay(i * 35).duration(200)}>
+                              <Pressable
+                                onPress={() => run(() => props.onReact(message, props.myReaction === e ? null : e))}
+                                style={[styles.emojiButton, props.myReaction === e && styles.emojiOn]}
+                              >
+                                <Text style={styles.emoji}>{e}</Text>
+                              </Pressable>
+                            </Animated.View>
+                          ))}
+                          <Pressable onPress={() => setView("emoji")} style={styles.emojiButton} accessibilityLabel="All emojis">
+                            <MaterialCommunityIcons name="plus" size={22} color={colors.text} />
+                          </Pressable>
+                        </View>
+                      ) : null}
+                      {!message.deleted_at && !isEvent ? (
+                        <Item
+                          icon="reply-outline"
+                          label="Reply"
                           onPress={() => {
-                            props.onMoreEmojis(message);
+                            props.onReply(message);
                             close();
                           }}
-                          style={styles.emojiButton}
-                          accessibilityLabel="All emojis"
-                        >
-                          <MaterialCommunityIcons name="plus" size={22} color={colors.text} />
-                        </Pressable>
-                      </View>
-                    ) : null}
-                    {!message.deleted_at && !isEvent ? (
-                      <Item
-                        icon="reply-outline"
-                        label="Reply"
-                        onPress={() => {
-                          props.onReply(message);
-                          close();
-                        }}
-                      />
-                    ) : null}
-                    {!message.deleted_at && !isEvent ? (
-                      <Item
-                        icon={message.pinned_at ? "pin-off-outline" : "pin-outline"}
-                        label={message.pinned_at ? "Unpin" : "Pin"}
-                        onPress={() => run(() => props.onPin(message, !message.pinned_at))}
-                      />
-                    ) : null}
-                    {!isEvent ? <Item icon="information-outline" label="Info" onPress={() => setView("info")} /> : null}
-                    {message.kind === "text" && !message.deleted_at ? (
-                      <Item
-                        icon="content-copy"
-                        label="Copy"
-                        onPress={() => run(() => Clipboard.setStringAsync(message.body ?? "").then(() => {}))}
-                      />
-                    ) : null}
-                    {canEdit ? (
-                      <Item
-                        icon="pencil-outline"
-                        label="Edit"
-                        onPress={() => {
-                          onEdit(message);
-                          onClose();
-                        }}
-                      />
-                    ) : null}
-                    {!isEvent ? <Item icon="eye-off-outline" label="Delete for me" danger onPress={() => setAsking("me")} /> : null}
-                    {mine && !message.deleted_at && !isEvent ? (
-                      <Item icon="delete-outline" label="Delete for everyone" danger onPress={() => setAsking("everyone")} />
-                    ) : null}
-                  </>
-                )}
-              </>
-            )}
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-          </Pressable>
-        </Animated.View>
-      </Pressable>
+                        />
+                      ) : null}
+                      {!message.deleted_at && !isEvent ? (
+                        <Item
+                          icon={message.pinned_at ? "pin-off-outline" : "pin-outline"}
+                          label={message.pinned_at ? "Unpin" : "Pin"}
+                          onPress={() => run(() => props.onPin(message, !message.pinned_at))}
+                        />
+                      ) : null}
+                      {!isEvent ? <Item icon="information-outline" label="Info" onPress={() => setView("info")} /> : null}
+                      {message.kind === "text" && !message.deleted_at ? (
+                        <Item
+                          icon="content-copy"
+                          label="Copy"
+                          onPress={() => run(() => Clipboard.setStringAsync(message.body ?? "").then(() => {}))}
+                        />
+                      ) : null}
+                      {canEdit ? (
+                        <Item
+                          icon="pencil-outline"
+                          label="Edit"
+                          onPress={() => {
+                            onEdit(message);
+                            onClose();
+                          }}
+                        />
+                      ) : null}
+                      {!isEvent ? <Item icon="eye-off-outline" label="Delete for me" danger onPress={() => setAsking("me")} /> : null}
+                      {mine && !message.deleted_at && !isEvent ? (
+                        <Item icon="delete-outline" label="Delete for everyone" danger onPress={() => setAsking("everyone")} />
+                      ) : null}
+                    </>
+                  )}
+                </>
+              )}
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -196,7 +195,11 @@ function Info({ message, info }: { message: ChatMessage; info: MessageInfo }) {
         ? "✓ Sent, not seen yet"
         : info.seen === "off"
           ? "Read receipts are off in this chat"
-          : "Their message";
+          : info.seen === "group"
+            ? info.seenBy?.length
+              ? `Seen by ${info.seenBy.join(", ")}`
+              : "Not seen yet"
+            : "Their message";
   return (
     <Animated.View entering={FadeIn.duration(150)} style={styles.info}>
       <Text style={styles.infoTitle}>Message info</Text>
@@ -234,6 +237,9 @@ function Item({ icon, label, onPress, danger }: { icon: IconName; label: string;
 }
 
 const styles = StyleSheet.create({
+  flex1: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

@@ -218,7 +218,11 @@ export function HuddleCard({ id }: { id: string }) {
                   })
                 }
               >
-                {busy === "lock" ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>🔒 Lock & book my spot</Text>}
+                {busy === "lock" ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <Text style={styles.buttonText}>🔒 Lock & book my spot</Text>
+                )}
               </PressableScale>
               <PressableScale style={styles.ghost} disabled={busy !== null} onPress={() => act("cancel", () => cancelHuddle(id))}>
                 <Text style={styles.ghostText}>Cancel huddle</Text>

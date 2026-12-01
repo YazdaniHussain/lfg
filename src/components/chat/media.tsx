@@ -44,7 +44,11 @@ export function PhotoMessage({ m }: { m: ChatMessage }) {
   return (
     <>
       <Pressable onPress={() => url && setOpen(true)} style={[styles.media, size]}>
-        {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : <ActivityIndicator color={colors.accent} />}
+        {url ? (
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+        ) : (
+          <ActivityIndicator color={colors.accent} />
+        )}
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.viewer} onPress={() => setOpen(false)}>
@@ -145,12 +149,20 @@ export function SnapMessage({ m, now, me, otherName }: { m: ChatMessage; now: nu
   return (
     <>
       <Pressable onPress={() => url && setOpen(true)} style={[styles.media, { width: 230, height: 300 }]}>
-        {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <ActivityIndicator color={colors.accent} />}
+        {url ? (
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <ActivityIndicator color={colors.accent} />
+        )}
         <SnapOverlay filter={filter} text={text} />
       </Pressable>
       {!saved && !m.pending ? (
         <Pressable onPress={save} disabled={saving} style={styles.saveButton} accessibilityLabel="Save in chat">
-          {saving ? <ActivityIndicator size="small" color={colors.accent} /> : <MaterialCommunityIcons name="pin-outline" size={14} color={colors.accent} />}
+          {saving ? (
+            <ActivityIndicator size="small" color={colors.accent} />
+          ) : (
+            <MaterialCommunityIcons name="pin-outline" size={14} color={colors.accent} />
+          )}
           <Text style={styles.saveText}>Save in chat</Text>
         </Pressable>
       ) : null}
@@ -210,7 +222,11 @@ export function FileMessage({ m, mine }: { m: ChatMessage; mine: boolean }) {
   return (
     <Pressable onPress={openFile} disabled={m.pending} style={[styles.file, mine && styles.fileMine]}>
       <View style={styles.fileIcon}>
-        {busy ? <ActivityIndicator color={colors.accent} /> : <MaterialCommunityIcons name={FILE_ICONS[ext] ?? "file-outline"} size={30} color={colors.accent} />}
+        {busy ? (
+          <ActivityIndicator color={colors.accent} />
+        ) : (
+          <MaterialCommunityIcons name={FILE_ICONS[ext] ?? "file-outline"} size={30} color={colors.accent} />
+        )}
       </View>
       <View style={styles.fileBody}>
         <Text style={styles.fileName} numberOfLines={2}>

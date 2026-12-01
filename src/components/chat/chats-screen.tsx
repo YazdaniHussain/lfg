@@ -5,6 +5,7 @@ import { FlatList, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
+import { ChatRowActions } from "@/components/chat/chat-row-actions";
 import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { limeRefresh } from "@/components/lime-refresh";
@@ -15,7 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchChats, useChat, type ChatSummary } from "@/lib/chat";
 import { timeAgo } from "@/lib/notification-types";
 
-type Filter = "all" | "favourites" | "turfs" | "people" | "requests";
+type Filter = "all" | "favourites" | "groups" | "turfs" | "people" | "requests";
 
 // The Chats tab (players and owners): official turf chats + everyday chats
 // with friends, and message requests, like Instagram.
@@ -25,6 +26,7 @@ export function ChatsScreen() {
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [refreshing, setRefreshing] = useState(false);
+  const [selected, setSelected] = useState<ChatSummary | null>(null); // long-pressed chat
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -61,15 +63,18 @@ export function ChatsScreen() {
       ? all.filter((c) => c.is_request)
       : filter === "favourites"
         ? inbox.filter((c) => c.favorite)
-        : filter === "turfs"
-          ? inbox.filter((c) => c.turf_name)
-          : filter === "people"
-            ? inbox.filter((c) => !c.turf_name)
-            : inbox;
+        : filter === "groups"
+          ? inbox.filter((c) => c.other_kind === "group")
+          : filter === "turfs"
+            ? inbox.filter((c) => c.turf_name)
+            : filter === "people"
+              ? inbox.filter((c) => !c.turf_name && c.other_kind !== "group")
+              : inbox;
 
   const FILTERS: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "favourites", label: "★" },
+    { value: "groups", label: "Groups" },
     { value: "turfs", label: "Turfs" },
     { value: "people", label: "People" },
     { value: "requests", label: requests ? `Requests ${requests}` : "Requests" },
@@ -152,21 +157,25 @@ export function ChatsScreen() {
           }
           renderItem={({ item, index }) => (
             <Appear index={Math.min(index, 8)}>
-              <ChatRow item={item} />
+              <ChatRow item={item} onLongPress={setSelected} />
             </Appear>
           )}
         />
       )}
+      {/* long-press a chat: pin, mute messages / calls, delete */}
+      <ChatRowActions chat={selected} onClose={() => setSelected(null)} onChanged={load} />
     </View>
   );
 }
 
 // One chat in a list (also used by Hidden chats).
-export function ChatRow({ item }: { item: ChatSummary }) {
+export function ChatRow({ item, onLongPress }: { item: ChatSummary; onLongPress?: (c: ChatSummary) => void }) {
   return (
     <PressableScale
       style={[styles.row, item.unread > 0 && styles.rowUnread]}
       onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}
+      onLongPress={onLongPress ? () => onLongPress(item) : undefined}
+      delayLongPress={350}
     >
       <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
       <View style={styles.flex1}>

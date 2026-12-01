@@ -5,6 +5,7 @@ import { BookingCard, HuddleCard, TournamentCardMessage } from "@/components/cha
 import { DrawingView } from "@/components/chat/drawing";
 import { FileMessage, PhotoMessage, SnapMessage, useMediaUrl, VideoMessage } from "@/components/chat/media";
 import { PhotoStickerFace } from "@/components/chat/photo-sticker";
+import { PollCard } from "@/components/chat/poll";
 import { StickerView } from "@/components/chat/sticker-pack";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { ChatMessage, PhotoStickerStyle } from "@/lib/chat";
@@ -21,6 +22,7 @@ type Props = {
   onJumpToReply?: () => void;
   reactions?: { emoji: string; count: number; mine: boolean }[];
   onTapReaction?: (emoji: string) => void; // tap a chip = add / remove that emoji
+  senderName?: string | null; // groups: who wrote it (their messages only)
 };
 
 // A short text for any message (reply quotes, pinned bar).
@@ -50,6 +52,8 @@ export function messageSnippet(m: ChatMessage): string {
       return "📸 Pitch Report";
     case "file":
       return `📄 ${(m.stamp as { name?: string } | null)?.name ?? "File"}`;
+    case "poll":
+      return "📊 Poll";
     default:
       return m.body ?? "";
   }
@@ -57,7 +61,19 @@ export function messageSnippet(m: ChatMessage): string {
 
 // One message, drawn by its kind. Text gets a coloured bubble; photos, cards
 // and stickers stand on their own, with the time under them.
-export function MessageBubble({ m, mine, me, otherName, now, onLongPress, reply, onJumpToReply, reactions, onTapReaction }: Props) {
+export function MessageBubble({
+  m,
+  mine,
+  me,
+  otherName,
+  now,
+  onLongPress,
+  reply,
+  onJumpToReply,
+  reactions,
+  onTapReaction,
+  senderName,
+}: Props) {
   const time = m.pending
     ? "Sending..."
     : `${m.pinned_at ? "📌 " : ""}${m.disappears_at ? "⏱ " : ""}${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
@@ -114,6 +130,8 @@ export function MessageBubble({ m, mine, me, otherName, now, onLongPress, reply,
         return <PhotoSticker m={m} />;
       case "file":
         return <FileMessage m={m} mine={mine} />;
+      case "poll":
+        return m.poll_id ? <PollCard pollId={m.poll_id} /> : null;
       default:
         return null;
     }
@@ -127,6 +145,11 @@ export function MessageBubble({ m, mine, me, otherName, now, onLongPress, reply,
           delayLongPress={350}
           style={[isText && styles.bubble, isText && (mine ? styles.mine : styles.theirs), m.pending && styles.pending]}
         >
+          {senderName ? (
+            <Text style={[styles.sender, isText && mine && styles.quoteWhoMine]} numberOfLines={1}>
+              {senderName}
+            </Text>
+          ) : null}
           {reply ? (
             // the quoted message: tap to jump to it
             <Pressable onPress={onJumpToReply} style={[styles.quote, isText && mine && styles.quoteMine]}>
@@ -231,6 +254,12 @@ const styles = StyleSheet.create({
   quoteMine: {
     backgroundColor: "rgba(0,0,0,0.12)",
     borderLeftColor: colors.onAccent,
+  },
+  sender: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: "900",
+    marginBottom: 2,
   },
   quoteWho: {
     color: colors.accent,

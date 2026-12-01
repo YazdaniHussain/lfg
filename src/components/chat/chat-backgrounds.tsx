@@ -125,7 +125,18 @@ const DESIGNS: Record<BgDesign, (p: Palette, u: string) => ReactNode> = {
       <Ellipse cx={360} cy={620} rx={280} ry={280} fill={`url(#${u}g2)`} />
       <Ellipse cx={330} cy={260} rx={150} ry={150} fill={`url(#${u}g3)`} />
       {[120, 190, 260, 330].map((r, i) => (
-        <Ellipse key={r} cx={200} cy={420} rx={r} ry={r * 0.42} fill="none" stroke={i % 2 ? p.c2 : p.c1} strokeWidth={1} opacity={0.22} transform={`rotate(-18 200 420)`} />
+        <Ellipse
+          key={r}
+          cx={200}
+          cy={420}
+          rx={r}
+          ry={r * 0.42}
+          fill="none"
+          stroke={i % 2 ? p.c2 : p.c1}
+          strokeWidth={1}
+          opacity={0.22}
+          transform={`rotate(-18 200 420)`}
+        />
       ))}
       <Circle cx={200 + 190 * 0.94} cy={420 - 190 * 0.42 * 0.3} r={5} fill={p.c1} opacity={0.6} />
       <Circle cx={200 - 260 * 0.7} cy={420 + 260 * 0.42 * 0.5} r={4} fill={p.c2} opacity={0.6} />
@@ -136,7 +147,9 @@ const DESIGNS: Record<BgDesign, (p: Palette, u: string) => ReactNode> = {
     const top = 470;
     const lines = [];
     for (let i = -6; i <= 6; i++) {
-      lines.push(<Line key={`v${i}`} x1={200 + i * 12} y1={top} x2={200 + i * 110} y2={800} stroke={p.c1} strokeWidth={1} opacity={0.28} />);
+      lines.push(
+        <Line key={`v${i}`} x1={200 + i * 12} y1={top} x2={200 + i * 110} y2={800} stroke={p.c1} strokeWidth={1} opacity={0.28} />,
+      );
     }
     for (let i = 1; i <= 9; i++) {
       const y = top + (800 - top) * Math.pow(i / 9, 1.9);
@@ -171,11 +184,13 @@ const DESIGNS: Record<BgDesign, (p: Palette, u: string) => ReactNode> = {
       <>
         <Ellipse cx={320} cy={200} rx={220} ry={200} fill={`url(#${u}g1)`} />
         <Ellipse cx={80} cy={600} rx={220} ry={220} fill={`url(#${u}g3)`} />
-        {pts.slice(1).map((pt, i) =>
-          i % 3 === 2 ? null : (
-            <Line key={`l${i}`} x1={pts[i].x} y1={pts[i].y} x2={pt.x} y2={pt.y} stroke={p.c2} strokeWidth={0.8} opacity={0.22} />
-          )
-        )}
+        {pts
+          .slice(1)
+          .map((pt, i) =>
+            i % 3 === 2 ? null : (
+              <Line key={`l${i}`} x1={pts[i].x} y1={pts[i].y} x2={pt.x} y2={pt.y} stroke={p.c2} strokeWidth={0.8} opacity={0.22} />
+            ),
+          )}
         {pts.map((pt, i) => (
           <Circle key={`s${i}`} cx={pt.x} cy={pt.y} r={pt.r} fill={i % 4 === 0 ? p.c1 : p.c2} opacity={0.55} />
         ))}

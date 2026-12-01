@@ -72,6 +72,14 @@ export default function NewChatScreen() {
         />
         {searching ? <ActivityIndicator size="small" color={colors.accent} /> : null}
       </View>
+      <PressableScale style={styles.groupRow} onPress={() => router.replace("/new-group")}>
+        <View style={styles.groupIcon}>
+          <MaterialCommunityIcons name="account-group" size={22} color={colors.onAccent} />
+        </View>
+        <Text style={styles.username}>New group</Text>
+        <View style={styles.flex1} />
+        <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+      </PressableScale>
       <Text style={styles.hint}>To message a turf, open it and tap Message. That goes straight to its owner.</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -125,6 +133,24 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.lg,
     paddingVertical: spacing.md,
+  },
+  groupRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  groupIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+    alignItems: "center",
+    justifyContent: "center",
   },
   hint: {
     color: colors.textMuted,

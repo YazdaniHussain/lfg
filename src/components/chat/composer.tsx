@@ -10,6 +10,7 @@ import Animated, { Easing, FadeIn, SlideInDown } from "react-native-reanimated";
 import { DrawingCanvas } from "@/components/chat/drawing";
 import { GifPicker } from "@/components/chat/gif-picker";
 import { PhotoStickerMaker } from "@/components/chat/photo-sticker";
+import { PollMaker } from "@/components/chat/poll";
 import { StickerPanel } from "@/components/chat/sticker-panel";
 import { InAppCamera, type Shot } from "@/components/chat/in-app-camera";
 import { PressableScale } from "@/components/pressable-scale";
@@ -38,40 +39,62 @@ type Props = {
 };
 
 // The bottom of a chat: text box, send, and "+" for everything else.
-export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit, onSend, bottomSpace, resume, replying, onCancelReply }: Props) {
+export function Composer({
+  conversationId,
+  me,
+  editing,
+  onCancelEdit,
+  onSaveEdit,
+  onSend,
+  bottomSpace,
+  resume,
+  replying,
+  onCancelReply,
+}: Props) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const [drawing, setDrawing] = useState(false);
   const [camera, setCamera] = useState<null | "photo" | "snap">(null);
   const [makingSticker, setMakingSticker] = useState(false);
+  const [makingPoll, setMakingPoll] = useState(false);
   const [stamp, setStamp] = useState<SnapStamp | undefined>(undefined);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Shrink (photos) -> upload to this chat's private folder -> send.
-  const handleAsset = useCallback(async (kind: CaptureKind, asset: Shot & { mimeType?: string | null }, filter?: string) => {
-    setUploading(kind === "video" ? "Uploading video..." : kind === "snap" ? "Sending Pitch Report..." : "Uploading photo...");
-    try {
-      if (kind === "video") {
-        const type = asset.mimeType === "video/quicktime" ? "video/quicktime" : "video/mp4";
-        const path = await uploadChatMedia(conversationId, me, asset.uri, type);
-        await onSend({ kind: "video", media_path: path, width: asset.width, height: asset.height });
-      } else {
-        const photo = await shrinkPhoto(asset.uri);
-        const path = await uploadChatMedia(conversationId, me, photo.uri, "image/jpeg");
-        if (kind === "snap") {
-          const { stamp, expiresAt } = await pitchReportStamp();
-          await onSend({ kind: "snap", media_path: path, width: photo.width, height: photo.height, stamp: { ...stamp, filter }, expires_at: expiresAt });
+  const handleAsset = useCallback(
+    async (kind: CaptureKind, asset: Shot & { mimeType?: string | null }, filter?: string) => {
+      setUploading(kind === "video" ? "Uploading video..." : kind === "snap" ? "Sending Pitch Report..." : "Uploading photo...");
+      try {
+        if (kind === "video") {
+          const type = asset.mimeType === "video/quicktime" ? "video/quicktime" : "video/mp4";
+          const path = await uploadChatMedia(conversationId, me, asset.uri, type);
+          await onSend({ kind: "video", media_path: path, width: asset.width, height: asset.height });
         } else {
-          await onSend({ kind: "photo", media_path: path, width: photo.width, height: photo.height });
+          const photo = await shrinkPhoto(asset.uri);
+          const path = await uploadChatMedia(conversationId, me, photo.uri, "image/jpeg");
+          if (kind === "snap") {
+            const { stamp, expiresAt } = await pitchReportStamp();
+            await onSend({
+              kind: "snap",
+              media_path: path,
+              width: photo.width,
+              height: photo.height,
+              stamp: { ...stamp, filter },
+              expires_at: expiresAt,
+            });
+          } else {
+            await onSend({ kind: "photo", media_path: path, width: photo.width, height: photo.height });
+          }
         }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Upload failed.");
+      } finally {
+        setUploading(null);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
-    } finally {
-      setUploading(null);
-    }
-  }, [conversationId, me, onSend]);
+    },
+    [conversationId, me, onSend],
+  );
 
   // Back after Android closed the app during the camera: pick up the photo
   // that was taken (or chosen) and send it as planned.
@@ -174,18 +197,41 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
     }
   }
 
-  const MENU: { icon: IconName; label: string; onPress: () => void }[] = [
+  const ALL_ITEMS: { icon: IconName; label: string; onPress: () => void }[] = [
     { icon: "image-outline", label: "Photo", onPress: () => sendMedia("photo") },
     { icon: "camera-outline", label: "Camera", onPress: () => openCamera("photo") },
     { icon: "video-outline", label: "Video", onPress: () => sendMedia("video") },
     { icon: "file-document-outline", label: "File", onPress: sendFile },
     { icon: "file-gif-box", label: "GIF", onPress: () => setPanel("gif") },
     { icon: "sticker-emoji", label: "Sticker", onPress: () => setPanel("sticker") },
-    { icon: "draw", label: "Draw", onPress: () => { setPanel(null); setDrawing(true); } },
+    {
+      icon: "draw",
+      label: "Draw",
+      onPress: () => {
+        setPanel(null);
+        setDrawing(true);
+      },
+    },
     { icon: "camera-iris", label: "Pitch Report", onPress: () => openCamera("snap") },
-    { icon: "account-group", label: "Huddle", onPress: () => { setPanel(null); router.push({ pathname: "/huddle/new", params: { conv: conversationId } }); } },
+    {
+      icon: "poll",
+      label: "Poll",
+      onPress: () => {
+        setPanel(null);
+        setMakingPoll(true);
+      },
+    },
+    {
+      icon: "account-group",
+      label: "Huddle",
+      onPress: () => {
+        setPanel(null);
+        router.push({ pathname: "/huddle/new", params: { conv: conversationId } });
+      },
+    },
     { icon: "ticket-confirmation-outline", label: "My booking", onPress: () => setPanel("booking") },
   ];
+  const MENU = ALL_ITEMS;
 
   return (
     <View style={[styles.bar, { paddingBottom: spacing.sm + bottomSpace }]}>
@@ -241,7 +287,12 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
           multiline
           maxLength={1000}
         />
-        <PressableScale onPress={sendText} disabled={!text.trim()} style={[styles.send, !text.trim() && styles.sendOff]} accessibilityLabel="Send">
+        <PressableScale
+          onPress={sendText}
+          disabled={!text.trim()}
+          style={[styles.send, !text.trim() && styles.sendOff]}
+          accessibilityLabel="Send"
+        >
           <MaterialCommunityIcons name={editing ? "check" : "send"} size={20} color={colors.onAccent} />
         </PressableScale>
       </View>
@@ -249,7 +300,10 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
       {/* "+" sheet: the menu, or the GIF / sticker / booking pickers */}
       <Modal visible={panel !== null} transparent animationType="none" statusBarTranslucent onRequestClose={() => setPanel(null)}>
         <Pressable style={styles.backdrop} onPress={() => setPanel(null)}>
-          <Animated.View entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))} style={[styles.sheet, { paddingBottom: spacing.lg + bottomSpace }]}>
+          <Animated.View
+            entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))}
+            style={[styles.sheet, { paddingBottom: spacing.lg + bottomSpace }]}
+          >
             <Pressable>
               {panel === "menu" ? (
                 <View style={styles.grid}>
@@ -282,6 +336,8 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
           </Animated.View>
         </Pressable>
       </Modal>
+
+      <PollMaker open={makingPoll} conversationId={conversationId} onClose={() => setMakingPoll(false)} bottomSpace={bottomSpace} />
 
       <PhotoStickerMaker
         open={makingSticker}

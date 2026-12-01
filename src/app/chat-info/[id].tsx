@@ -11,6 +11,7 @@ import { BackgroundPicker } from "@/components/chat/background-picker";
 import { bgLabel, ChatBackground } from "@/components/chat/chat-backgrounds";
 import { ChatLockGate } from "@/components/chat/chat-lock";
 import { ChatOptions } from "@/components/chat/chat-options";
+import { GroupInfo } from "@/components/chat/group-info";
 import { useMediaUrl } from "@/components/chat/media";
 import { SharedMedia } from "@/components/chat/shared-media";
 import { PressableScale } from "@/components/pressable-scale";
@@ -38,6 +39,7 @@ import {
   type ChatMessage,
 } from "@/lib/chat";
 import { shrinkPhoto } from "@/lib/chat-media-prep";
+import { exportChat } from "@/lib/export-chat";
 import { buzzSuccess } from "@/lib/haptics";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -116,16 +118,15 @@ export default function ChatInfoScreen() {
   const isPlayer = header.other_kind === "player";
   const handle = header.other_username ? `@${header.other_username}` : null;
   // Under the big title: @username, and their real name if a nickname is shown.
-  const sub = [
-    header.other_nickname ? header.other_name : null,
-    handle ?? (header.turf_name ? `Turf owner · ${header.turf_name}` : "Turf owner"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const sub = header.is_group
+    ? `Group · ${header.member_count} members`
+    : [header.other_nickname ? header.other_name : null, handle ?? (header.turf_name ? `Turf owner · ${header.turf_name}` : "Turf owner")]
+        .filter(Boolean)
+        .join(" · ");
 
   const viewProfile = () => {
     if (isPlayer && header.other_username) router.push({ pathname: "/u/[username]", params: { username: header.other_username } });
-    else if (!isPlayer) router.push({ pathname: "/owner/[id]", params: { id: header.other_id } });
+    else if (!isPlayer && header.other_id) router.push({ pathname: "/owner/[id]", params: { id: header.other_id } });
   };
 
   return (
@@ -153,7 +154,8 @@ export default function ChatInfoScreen() {
 
         {/* Quick actions */}
         <View style={styles.actions}>
-          <Action icon="account-circle-outline" label="Profile" onPress={viewProfile} delay={0} />
+          {header.is_group ? null : <Action icon="account-circle-outline" label="Profile" onPress={viewProfile} delay={0} />}
+          <Action icon="export-variant" label="Export" delay={0} onPress={() => run(() => exportChat(id, header.title, me))} />
           <Action
             icon="magnify"
             label="Search"
@@ -204,22 +206,30 @@ export default function ChatInfoScreen() {
           />
         </Section>
 
-        {/* Nicknames (both people see them) */}
-        <Section title="Nicknames" delay={1}>
-          <NicknameRow
-            label={`For ${header.other_name ?? handle ?? "them"}`}
-            value={header.other_nickname}
-            busy={busy}
-            onSave={(nick) => run(() => setChatNickname(id, false, nick))}
-          />
-          <NicknameRow
-            label="For you"
-            value={header.my_nickname}
-            busy={busy}
-            onSave={(nick) => run(() => setChatNickname(id, true, nick))}
-          />
-          <Text style={styles.hint}>Nicknames show in this chat for both of you.</Text>
-        </Section>
+        {header.is_group ? (
+          <Section title="Group" delay={1}>
+            <GroupInfo conversationId={id} header={header} me={me} onChanged={load} />
+          </Section>
+        ) : null}
+
+        {/* Nicknames (both people see them; two-person chats only) */}
+        {header.is_group ? null : (
+          <Section title="Nicknames" delay={1}>
+            <NicknameRow
+              label={`For ${header.other_name ?? handle ?? "them"}`}
+              value={header.other_nickname}
+              busy={busy}
+              onSave={(nick) => run(() => setChatNickname(id, false, nick))}
+            />
+            <NicknameRow
+              label="For you"
+              value={header.my_nickname}
+              busy={busy}
+              onSave={(nick) => run(() => setChatNickname(id, true, nick))}
+            />
+            <Text style={styles.hint}>Nicknames show in this chat for both of you.</Text>
+          </Section>
+        )}
 
         <Section
           title={header.bg_key ? `Background · ${bgLabel(header.bg_key)}` : header.bg_path ? "Background · Photo" : "Background"}

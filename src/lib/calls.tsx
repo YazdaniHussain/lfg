@@ -16,7 +16,7 @@ import { Vibration } from "react-native";
 
 import { CallScreen } from "@/components/call/call-screen";
 import { useAuth } from "@/lib/auth";
-import { fetchChatHeader } from "@/lib/chat";
+import { fetchChatHeader, fetchMyChatPrefs } from "@/lib/chat";
 import { callsUnavailable, loadRtc } from "@/lib/rtc";
 import type { IceCandidate, IceServer, RtcPeer, RtcStream, SessionDescription } from "@/lib/rtc-types";
 import { supabase } from "@/lib/supabase";
@@ -159,7 +159,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         pendingIce.current.push(s.payload as IceCandidate);
       }
     },
-    [flushIce, sendSignal]
+    [flushIce, sendSignal],
   );
 
   // Listen for this call's handshake messages (and catch up on any sent
@@ -173,13 +173,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
         supabase
           .channel(`call-signals:${id}`)
           .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_signals", filter: `call_id=eq.${id}` }, (p) =>
-            onSignal(p.new as Signal)
-          )
+            onSignal(p.new as Signal),
+          ),
       );
       const { data } = await supabase.from("call_signals").select("*").eq("call_id", id).order("id");
       (data as Signal[] | null)?.forEach(onSignal);
     },
-    [handleSignal, listen]
+    [handleSignal, listen],
   );
 
   // The call's row: accepted / declined / ended by the other side.
@@ -194,9 +194,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
             else if (row.status === "declined") cleanup("Call declined");
             else if (row.status === "missed") cleanup("No answer");
             else if (row.status === "ended") cleanup("Call ended");
-          })
+          }),
       ),
-    [cleanup, listen]
+    [cleanup, listen],
   );
 
   // Network helpers from our server, then a peer with my mic/camera on it.
@@ -213,7 +213,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       const stream = localStream.current;
       stream?.getTracks().forEach((t) => pc.addTrack(t, stream));
       pc.addEventListener("icecandidate", (e: { candidate?: IceCandidate | null }) => {
-        if (e.candidate) sendSignal("ice", { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex });
+        if (e.candidate)
+          sendSignal("ice", { candidate: e.candidate.candidate, sdpMid: e.candidate.sdpMid, sdpMLineIndex: e.candidate.sdpMLineIndex });
       });
       pc.addEventListener("track", (e: { streams?: RtcStream[] }) => {
         if (e.streams?.[0]) setRemote(e.streams[0]);
@@ -233,7 +234,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       peer.current = pc;
       return pc;
     },
-    [cleanup, sendSignal]
+    [cleanup, sendSignal],
   );
 
   // Mic (and camera) first, so a "Don't allow" never rings the other person.
@@ -251,7 +252,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         throw new Error(
           kind === "video"
             ? "LFG isn't allowed to use the camera and microphone. Allow them in your phone or browser settings, then try again."
-            : "LFG isn't allowed to use the microphone. Allow it in your phone or browser settings, then try again."
+            : "LFG isn't allowed to use the microphone. Allow it in your phone or browser settings, then try again.",
         );
       }
       if (name === "NotFoundError") throw new Error(kind === "video" ? "No camera or microphone found." : "No microphone found.");
@@ -303,14 +304,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
         cleanup("No answer");
       }, RING_MS);
     },
-    [cleanup, getMedia, listenRow, listenSignals, makePeer, sendSignal]
+    [cleanup, getMedia, listenRow, listenSignals, makePeer, sendSignal],
   );
 
   const startCall = useCallback(
-    (conversationId: string, kind: CallKind) => begin(async () => (await rpc("start_call", { p_conversation_id: conversationId, p_kind: kind })) as CallRow, kind),
-    [begin]
+    (conversationId: string, kind: CallKind) =>
+      begin(async () => (await rpc("start_call", { p_conversation_id: conversationId, p_kind: kind })) as CallRow, kind),
+    [begin],
   );
-  const callTurfOwner = useCallback((turfId: string) => begin(async () => (await rpc("call_turf_owner", { p_turf_id: turfId })) as CallRow, "voice"), [begin]);
+  const callTurfOwner = useCallback(
+    (turfId: string) => begin(async () => (await rpc("call_turf_owner", { p_turf_id: turfId })) as CallRow, "voice"),
+    [begin],
+  );
 
   // ---------- being called ----------
   useEffect(() => {
@@ -320,6 +325,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "calls", filter: `callee_id=eq.${me}` }, async (p) => {
         const row = p.new as CallRow;
         if (row.status !== "ringing" || callId.current) return; // already in a call
+        // calls muted for this chat: no ringing (it shows as a missed call)
+        const prefs = await fetchMyChatPrefs(row.conversation_id).catch(() => null);
+        if (prefs?.calls_muted || callId.current) return;
         callId.current = row.id;
         setActive({ row, outgoing: false, phase: "incoming", who: await who(row.conversation_id), liveSince: null, endedText: null });
         Vibration.vibrate([0, 700, 900], true); // buzz until answered

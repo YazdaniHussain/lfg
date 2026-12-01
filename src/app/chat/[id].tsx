@@ -2,7 +2,18 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState, FlatList, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import Animated, { Easing, FadeIn, FadeInUp, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,7 +23,6 @@ import { Composer } from "@/components/chat/composer";
 import { useMediaUrl } from "@/components/chat/media";
 import { MessageActions } from "@/components/chat/message-actions";
 import { ChatLockGate } from "@/components/chat/chat-lock";
-import { EmojiSheet } from "@/components/chat/emoji-sheet";
 import { MessageBubble, messageSnippet } from "@/components/chat/message-bubble";
 import { SwipeToReply } from "@/components/chat/swipe-to-reply";
 import { MoreMenu } from "@/components/more-menu";
@@ -20,6 +30,7 @@ import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { useCalls, type CallKind } from "@/lib/calls";
+import { fetchMembers, useLiveMembers, type Member } from "@/lib/groups";
 import {
   chatSearchRequests,
   clearChatForMe,
@@ -94,10 +105,10 @@ export default function ChatScreen() {
   const [hits, setHits] = useState<Hit[] | null>(null); // null = not searched yet
   const [highlight, setHighlight] = useState<string | null>(null); // the message we jumped to
   const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [members, setMembers] = useState<Member[]>([]); // groups: names on messages + "Seen by"
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null); // swiped / "Reply"
   const [pinIndex, setPinIndex] = useState(0); // which pinned message the bar shows
   const [unlocked, setUnlocked] = useState(false); // a locked chat asks every time it's opened
-  const [emojiFor, setEmojiFor] = useState<ChatMessage | null>(null); // full emoji picker for this message
   const bgPhoto = useMediaUrl(header?.bg_path ?? null);
   const { startCall } = useCalls();
 
@@ -164,6 +175,19 @@ export default function ChatScreen() {
     };
   }, [id]);
 
+  // Groups: the members (names, admins, read markers), live.
+  const isGroup = !!header?.is_group;
+  const loadMembers = useCallback(() => {
+    fetchMembers(id)
+      .then(setMembers)
+      .catch(() => setMembers([]));
+  }, [id]);
+  useEffect(() => {
+    if (isGroup) loadMembers();
+  }, [isGroup, loadMembers]);
+  useLiveMembers(isGroup ? id : undefined, loadMembers);
+  const memberName = useMemo(() => new Map(members.map((m) => [m.user_id, m.label])), [members]);
+
   // Emoji reactions, live.
   const loadReactions = useCallback(() => {
     fetchReactions(id).then(setReactions);
@@ -226,6 +250,7 @@ export default function ChatScreen() {
             pinned_at: null,
             pinned_by: null,
             disappears_at: null,
+            poll_id: null,
             edited_at: null,
             deleted_at: null,
             created_at: new Date().toISOString(),
@@ -253,6 +278,7 @@ export default function ChatScreen() {
   }
 
   // Newest at the bottom: an inverted list with day dividers.
+  const isGroupChat = !!header?.is_group;
   const otherReadAt = header?.other_read_at ?? null;
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
@@ -263,17 +289,22 @@ export default function ChatScreen() {
     // "Seen" under my latest message that they've read.
     const readAt = otherReadAt ? new Date(otherReadAt).getTime() : 0;
     const lastMine = [...list].reverse().find((m) => m.sender_id === me && !m.pending);
+    // groups: everyone else's read markers (only people who allow receipts)
+    const groupReads = isGroupChat ? members.filter((x) => x.user_id !== me && x.last_read_at).map((x) => x.last_read_at as string) : null;
     for (const m of list) {
       const d = dayKey(m.created_at);
       if (d !== last) {
         out.push({ kind: "day", key: `day-${d}`, label: d === today ? "Today" : d === yesterday ? "Yesterday" : formatDay(m.created_at) });
         last = d;
       }
-      const seen = !!lastMine && m.id === lastMine.id && readAt >= new Date(m.created_at).getTime();
+      const seen =
+        !!lastMine &&
+        m.id === lastMine.id &&
+        (groupReads ? groupReads.some((t) => t >= m.created_at) : readAt >= new Date(m.created_at).getTime());
       out.push({ kind: "msg", key: m.id, msg: m, mine: m.sender_id === me, seen });
     }
     return out.reverse();
-  }, [messages, me, now, otherReadAt]);
+  }, [messages, me, now, otherReadAt, isGroupChat, members]);
 
   // Jump to a search result: load older messages if needed, scroll there,
   // and light it up for a moment.
@@ -321,7 +352,7 @@ export default function ChatScreen() {
   }
 
   // Who wrote a message, for reply quotes.
-  const whoWrote = (m: ChatMessage) => (m.sender_id === me ? "You" : (header?.title ?? "Them"));
+  const whoWrote = (m: ChatMessage) => (m.sender_id === me ? "You" : (memberName.get(m.sender_id) ?? header?.title ?? "Them"));
   const byId = useMemo(() => new Map((messages ?? []).map((m) => [m.id, m])), [messages]);
 
   // Pinned messages, newest pin first; the bar cycles through them.
@@ -340,13 +371,15 @@ export default function ChatScreen() {
   const openDetails = () => router.push({ pathname: "/chat-info/[id]", params: { id } });
   // Under the name: @username (players) or what kind of chat it is.
   const headerSub = header
-    ? header.other_username && header.title !== `@${header.other_username}`
-      ? `@${header.other_username}`
-      : header.turf_name
-        ? `Turf chat · ${header.turf_name}`
-        : header.other_kind === "owner"
-          ? "Turf owner"
-          : "Player"
+    ? header.is_group
+      ? `Group · ${header.member_count} members`
+      : header.other_username && header.title !== `@${header.other_username}`
+        ? `@${header.other_username}`
+        : header.turf_name
+          ? `Turf chat · ${header.turf_name}`
+          : header.other_kind === "owner"
+            ? "Turf owner"
+            : "Player"
     : "";
 
   return (
@@ -372,7 +405,7 @@ export default function ChatScreen() {
           headerRight: () =>
             header ? (
               <View style={styles.menu}>
-                {header.status === "active" && !header.blocked_by_me && !header.blocked_me ? (
+                {!header.is_group && header.status === "active" && !header.blocked_by_me && !header.blocked_me ? (
                   <>
                     <Pressable onPress={() => call("voice")} hitSlop={8} accessibilityLabel="Voice call">
                       <MaterialCommunityIcons name="phone-outline" size={23} color={colors.text} />
@@ -559,6 +592,9 @@ export default function ChatScreen() {
                     otherName={header?.title ?? "them"}
                     now={now}
                     onLongPress={setSelected}
+                    senderName={
+                      isGroup && !item.mine && item.msg.kind !== "event" ? (memberName.get(item.msg.sender_id) ?? "Member") : null
+                    }
                     reply={
                       item.msg.reply_to
                         ? (() => {
@@ -631,6 +667,10 @@ export default function ChatScreen() {
             {header?.blocked_by_me ? "You blocked this account. Unblock it from ⋯ to chat." : "You can't message this account."}
           </Text>
         </View>
+      ) : header?.is_group && header.only_admins_message && !header.i_am_admin ? (
+        <View style={[styles.blockedBar, { paddingBottom: spacing.lg + bottomSpace }]}>
+          <Text style={styles.blockedText}>Only admins can send messages in this group.</Text>
+        </View>
       ) : header && (!header.locked || unlocked) ? (
         <>
           {waiting ? <Text style={styles.waiting}>Sent as a message request. They&apos;ll see it in Requests.</Text> : null}
@@ -671,31 +711,27 @@ export default function ChatScreen() {
                 seen:
                   selected.sender_id !== me
                     ? "theirs"
-                    : !header?.receipts_shown
-                      ? "off"
-                      : header.other_read_at && header.other_read_at >= selected.created_at
-                        ? "seen"
-                        : "sent",
+                    : isGroup
+                      ? "group"
+                      : !header?.receipts_shown
+                        ? "off"
+                        : header.other_read_at && header.other_read_at >= selected.created_at
+                          ? "seen"
+                          : "sent",
+                seenBy: members
+                  .filter((m) => m.user_id !== me && m.last_read_at && m.last_read_at >= selected.created_at)
+                  .map((m) => m.label),
                 reactions: reactions
                   .filter((r) => r.message_id === selected.id)
-                  .map((r) => ({ emoji: r.emoji, who: r.user_id === me ? "You" : (header?.title ?? "Them") })),
+                  .map((r) => ({ emoji: r.emoji, who: r.user_id === me ? "You" : (memberName.get(r.user_id) ?? header?.title ?? "Them") })),
               }
             : null
         }
         onReact={react}
-        onMoreEmojis={setEmojiFor}
         onReply={setReplyTo}
         onPin={async (m, pin) => {
           await pinMessage(m.id, pin);
           setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, pinned_at: pin ? new Date().toISOString() : null } : x)) ?? list);
-        }}
-      />
-      <EmojiSheet
-        open={emojiFor !== null}
-        onClose={() => setEmojiFor(null)}
-        onPick={(emoji) => {
-          if (emojiFor) react(emojiFor, emoji).catch(() => undefined);
-          setEmojiFor(null);
         }}
       />
     </KeyboardAvoidingView>

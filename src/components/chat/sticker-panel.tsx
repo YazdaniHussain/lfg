@@ -10,11 +10,7 @@ type Tab = "lfg" | "giphy";
 
 // The sticker sheet: LFG's own meme pack (by category), GIPHY's searchable
 // meme stickers, and "From a photo" (opens the photo sticker maker).
-export function StickerPanel(props: {
-  onPickLfg: (id: string) => void;
-  onPickGiphy: (g: PickedGif) => void;
-  onFromPhoto: () => void;
-}) {
+export function StickerPanel(props: { onPickLfg: (id: string) => void; onPickGiphy: (g: PickedGif) => void; onFromPhoto: () => void }) {
   const [tab, setTab] = useState<Tab>("lfg");
   const [cat, setCat] = useState(STICKER_CATEGORIES[0].id);
 

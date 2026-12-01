@@ -42,7 +42,10 @@ export function ChatOptions(p: Props) {
   const muteIndex = !mutedNow ? 0 : h.muted_until === "infinity" ? 3 : -1; // -1 = a timed mute
   return (
     <View style={styles.wrap}>
-      <Label icon={mutedNow ? "bell-off-outline" : "bell-outline"} text={mutedNow ? (h.muted_until === "infinity" ? "Muted" : "Muted for now") : "Mute"} />
+      <Label
+        icon={mutedNow ? "bell-off-outline" : "bell-outline"}
+        text={mutedNow ? (h.muted_until === "infinity" ? "Muted" : "Muted for now") : "Mute"}
+      />
       <Segments
         items={MUTE_CHOICES.map((c) => c.label)}
         selected={muteIndex >= 0 ? muteIndex : null}
@@ -87,18 +90,46 @@ function Label({ icon, text }: { icon: IconName; text: string }) {
   );
 }
 
-function Row({ icon, text, value, disabled, onChange }: { icon: IconName; text: string; value: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
+function Row({
+  icon,
+  text,
+  value,
+  disabled,
+  onChange,
+}: {
+  icon: IconName;
+  text: string;
+  value: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <View style={styles.row}>
       <MaterialCommunityIcons name={icon} size={18} color={colors.accent} />
       <Text style={[styles.labelText, styles.flex1]}>{text}</Text>
-      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ false: colors.border, true: colors.accent }} thumbColor={colors.text} />
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ false: colors.border, true: colors.accent }}
+        thumbColor={colors.text}
+      />
     </View>
   );
 }
 
 // A compact sliding-bar style choice.
-function Segments({ items, selected, disabled, onPick }: { items: readonly string[]; selected: number | null; disabled: boolean; onPick: (i: number) => void }) {
+function Segments({
+  items,
+  selected,
+  disabled,
+  onPick,
+}: {
+  items: readonly string[];
+  selected: number | null;
+  disabled: boolean;
+  onPick: (i: number) => void;
+}) {
   return (
     <View style={styles.segments}>
       {items.map((label, i) => (
