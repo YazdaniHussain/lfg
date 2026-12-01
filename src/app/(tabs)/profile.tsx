@@ -288,6 +288,7 @@ export default function ProfileScreen() {
         onAppIcon={() => router.push("/app-icon")}
         onChatSettings={() => router.push("/chat-settings")}
         onBlocked={() => router.push("/blocked")}
+        onStoryArchive={() => router.push("/story-archive")}
       />
       <AccountSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </ScrollView>

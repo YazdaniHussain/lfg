@@ -24,6 +24,7 @@ type Props = {
   onAppIcon: () => void;
   onChatSettings: () => void;
   onBlocked: () => void;
+  onStoryArchive: () => void;
 };
 
 // The ☰ menu on the Profile tab: drops down under the top bar on the right.
@@ -73,6 +74,7 @@ export function ProfileMenu(props: Props) {
               ) : null}
               <Item icon="message-cog-outline" label="Chat settings" onPress={go(props.onChatSettings)} />
               <Item icon="account-cancel-outline" label="Blocked accounts" onPress={go(props.onBlocked)} />
+              <Item icon="archive-clock-outline" label="Story archive" onPress={go(props.onStoryArchive)} />
               <Item icon="palette-swatch-outline" label="App icon" onPress={go(props.onAppIcon)} />
               <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
               <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />

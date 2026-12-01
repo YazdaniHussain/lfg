@@ -6,6 +6,7 @@ import { FlatList, StyleSheet, Text, View } from "react-native";
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
 import { ChatRowActions } from "@/components/chat/chat-row-actions";
+import { StoriesBar } from "@/components/stories/stories-bar";
 import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { limeRefresh } from "@/components/lime-refresh";
@@ -82,6 +83,8 @@ export function ChatsScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* stories: yours first, then people you follow */}
+      <StoriesBar />
       <View style={styles.top}>
         <View style={styles.filters}>
           {FILTERS.map((f) => (

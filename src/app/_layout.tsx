@@ -132,6 +132,10 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="hidden-chats" options={{ title: "Hidden chats" }} />
       <Stack.Screen name="chat-settings" options={{ title: "Chat settings" }} />
       <Stack.Screen name="blocked" options={{ title: "Blocked accounts" }} />
+      <Stack.Screen name="story/new" options={{ title: "New story", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="story/[userId]" options={{ headerShown: false, animation: "fade", presentation: "fullScreenModal" }} />
+      <Stack.Screen name="story-lists" options={{ title: "Story lists" }} />
+      <Stack.Screen name="story-archive" options={{ title: "My story archive" }} />
       <Stack.Screen name="new-group" options={{ title: "New group", animation: "fade_from_bottom" }} />
       <Stack.Screen name="group-invite/[code]" options={{ title: "Group invite", animation: "fade_from_bottom" }} />
       <Stack.Screen name="pay" options={{ title: "Secure payment", headerShown: false, animation: "fade" }} />
