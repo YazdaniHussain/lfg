@@ -1,13 +1,15 @@
 import { router, Stack, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { FadeOut } from "react-native-reanimated";
 
 import { IntroSplash } from "@/components/intro/intro-splash";
 import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { AppIconProvider } from "@/lib/app-icon";
 import { CallProvider } from "@/lib/calls";
+import { sendRefundsNow } from "@/lib/payments";
 import { ChatProvider } from "@/lib/chat";
 import { readPendingCapture } from "@/lib/pending-capture";
 import { colors, isLightTheme } from "@/constants/theme";
@@ -18,25 +20,33 @@ import { useWebTitle } from "@/lib/use-web-title";
 export default function RootLayout() {
   useWebTitle(); // browser tab says "LFG"
   return (
-    <AuthProvider>
-      <StatusBar style={isLightTheme ? "dark" : "light"} />
-      {/* Live unread count + the banner that slides in when one arrives. */}
-      <NotificationsProvider>
-        {/* Draws the "icon grows into the next screen" effect above every screen. */}
-        <ZoomTransitionProvider>
-          {/* The chosen app icon (☰ -> App icon): browser tab icon + Welcome screen. */}
-          <AppIconProvider>
-            {/* Live count of unread chats + requests (the badge on the Chats tab). */}
-            <ChatProvider>
-              <CallProvider>
-                <RootNavigator />
-              </CallProvider>
-            </ChatProvider>
-          </AppIconProvider>
-        </ZoomTransitionProvider>
-      </NotificationsProvider>
-    </AuthProvider>
+    // Needed for swipe gestures (swipe a message to reply).
+    <GestureHandlerRootView style={styles.root}>
+      <AuthProvider>
+        <StatusBar style={isLightTheme ? "dark" : "light"} />
+        {/* Live unread count + the banner that slides in when one arrives. */}
+        <NotificationsProvider>
+          {/* Draws the "icon grows into the next screen" effect above every screen. */}
+          <ZoomTransitionProvider>
+            {/* The chosen app icon (☰ -> App icon): browser tab icon + Welcome screen. */}
+            <AppIconProvider>
+              {/* Live count of unread chats + requests (the badge on the Chats tab). */}
+              <ChatProvider>
+                <CallProvider>
+                  <RootNavigator />
+                </CallProvider>
+              </ChatProvider>
+            </AppIconProvider>
+          </ZoomTransitionProvider>
+        </NotificationsProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
+}
+
+// Web: is this the /pay page (Razorpay checkout opened from the phone app)?
+function isPaymentPage() {
+  return Platform.OS === "web" && typeof window !== "undefined" && window.location.pathname.startsWith("/pay");
 }
 
 function RootNavigator() {
@@ -49,15 +59,22 @@ function RootNavigator() {
   // Android closed the app while the camera was open (to free memory)? Then
   // skip the intro and go straight back to that chat to finish the photo.
   const [pendingCapture] = useState(() => readPendingCapture());
-  const [introEnded, setIntroEnded] = useState(() => pendingCapture !== null);
+  // The secure payment page (/pay, opened from the phone app) skips it too.
+  const [introEnded, setIntroEnded] = useState(() => pendingCapture !== null || isPaymentPage());
   useEffect(() => {
     if (!ready || !session || !pendingCapture) return;
     const timer = setTimeout(
       () => router.push({ pathname: "/chat/[id]", params: { id: pendingCapture.conversationId, resume: pendingCapture.kind } }),
-      300 // let the navigator finish mounting first
+      300, // let the navigator finish mounting first
     );
     return () => clearTimeout(timer);
   }, [ready, session, pendingCapture]);
+  // Logged in: send any refunds waiting in the queue (cancelled games,
+  // called-off games) and pick up payments the app didn't get to confirm.
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) sendRefundsNow();
+  }, [userId]);
   const onIntroEnded = useCallback(() => setIntroEnded(true), []);
   const showIntro = !(introEnded && ready);
 
@@ -113,6 +130,9 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="chat/[id]" options={{ title: "Chat" }} />
       <Stack.Screen name="chat-info/[id]" options={{ title: "Chat details", animation: "fade_from_bottom" }} />
       <Stack.Screen name="hidden-chats" options={{ title: "Hidden chats" }} />
+      <Stack.Screen name="chat-settings" options={{ title: "Chat settings" }} />
+      <Stack.Screen name="pay" options={{ title: "Secure payment", headerShown: false, animation: "fade" }} />
+      <Stack.Screen name="pay-return" options={{ headerShown: false, animation: "none" }} />
       <Stack.Screen name="new-chat" options={{ title: "New message", animation: "fade_from_bottom" }} />
       <Stack.Screen name="huddle/new" options={{ title: "Start a Huddle", animation: "fade_from_bottom" }} />
       <Stack.Screen name="share" options={{ title: "Share in LFG", animation: "fade_from_bottom" }} />

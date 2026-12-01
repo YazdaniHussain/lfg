@@ -1,5 +1,6 @@
 import type { TurfPrices } from "@/lib/pricing";
 import { SLOT_COLUMNS, type BookingMode, type GenderRule, type Slot } from "@/lib/slots";
+import { payFor } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
 
@@ -34,48 +35,68 @@ export type Booking = {
   role: "host" | "joiner";
 };
 
-// First booking of a slot. All real checks (is it free? limits?) and the price
-// happen in the database function, inside a locked transaction.
-export async function bookSlot(params: {
-  slotId: string;
-  mode: BookingMode;
-  players: number; // individual: spots you buy; group: people in your group
-  genderRule: GenderRule;
-  openSpots: number; // group only: spots others can join (0 = private)
-  joinPrice: number; // group only: what each joiner pays (0 = free)
-}): Promise<Booking> {
-  const { data, error } = await supabase.rpc("book_slot", {
-    p_slot_id: params.slotId,
-    p_mode: params.mode,
-    p_players: params.players,
-    p_gender_rule: params.genderRule,
-    p_open_spots: params.openSpots,
-    p_join_price: params.joinPrice,
-  });
-  // error.message is the text from "raise exception" in the SQL, e.g.
-  // "Sorry, someone just booked this slot."
+// Bookings made by a payment, in the order the server created them.
+async function bookingsByIds(ids: string[]): Promise<Booking[]> {
+  const { data, error } = await supabase.from("bookings").select("id, slot_id, code, spots, amount, role").in("id", ids);
   if (error) throw new Error(error.message);
-  return data as Booking;
+  const rows = (data ?? []) as Booking[];
+  return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is Booking => !!r);
+}
+
+// First booking of a slot: pay with Razorpay, then the server books it. All
+// real checks and the price happen in the database (the same locked
+// function as before), never in the app.
+export async function bookSlot(
+  params: {
+    slotId: string;
+    mode: BookingMode;
+    players: number; // individual: spots you buy; group: people in your group
+    genderRule: GenderRule;
+    openSpots: number; // group only: spots others can join (0 = private)
+    joinPrice: number; // group only: what each joiner pays (0 = free)
+  },
+  description = "Turf booking"
+): Promise<Booking> {
+  const paid = await payFor(
+    "book_slot",
+    {
+      slot_id: params.slotId,
+      mode: params.mode,
+      players: params.players,
+      gender_rule: params.genderRule,
+      open_spots: params.openSpots,
+      join_price: params.joinPrice,
+    },
+    description
+  );
+  const [booking] = await bookingsByIds(paid.booking_ids);
+  return booking;
 }
 
 // Whole turf for 2-3 hours in a row (028): all hours or none, one booking
-// (code + pass) per hour.
-export async function bookSlots(params: {
-  slotIds: string[];
-  players: number;
-  genderRule: GenderRule;
-  openSpots: number; // 0 = private
-  joinPrice: number;
-}): Promise<Booking[]> {
-  const { data, error } = await supabase.rpc("book_slots", {
-    p_slot_ids: params.slotIds,
-    p_players: params.players,
-    p_gender_rule: params.genderRule,
-    p_open_spots: params.openSpots,
-    p_join_price: params.joinPrice,
-  });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as Booking[];
+// (code + pass) per hour, one payment.
+export async function bookSlots(
+  params: {
+    slotIds: string[];
+    players: number;
+    genderRule: GenderRule;
+    openSpots: number; // 0 = private
+    joinPrice: number;
+  },
+  description = "Turf booking"
+): Promise<Booking[]> {
+  const paid = await payFor(
+    "book_slots",
+    {
+      slot_ids: params.slotIds,
+      players: params.players,
+      gender_rule: params.genderRule,
+      open_spots: params.openSpots,
+      join_price: params.joinPrice,
+    },
+    description
+  );
+  return bookingsByIds(paid.booking_ids);
 }
 
 // The host of an individual game makes it private (locked) or opens it again.
@@ -86,10 +107,11 @@ export async function setSlotLock(slotId: string, locked: boolean): Promise<void
 }
 
 // Buying spots in an open slot (individual spots, or an open group game).
-export async function joinSlot(slotId: string, spots: number): Promise<Booking> {
-  const { data, error } = await supabase.rpc("join_slot", { p_slot_id: slotId, p_spots: spots });
-  if (error) throw new Error(error.message);
-  return data as Booking;
+// Free open games (Rs 0) are booked without a payment window.
+export async function joinSlot(slotId: string, spots: number, description = "Joining a game"): Promise<Booking> {
+  const paid = await payFor("join_slot", { slot_id: slotId, spots }, description);
+  const [booking] = await bookingsByIds(paid.booking_ids);
+  return booking;
 }
 
 // Have I already got a confirmed booking in this slot? (Bookings are private:

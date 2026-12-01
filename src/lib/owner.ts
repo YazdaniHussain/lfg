@@ -3,6 +3,7 @@ import { Linking, Platform } from "react-native";
 
 import { prepareLicencePhoto } from "@/lib/doc-check";
 import { readFileBytes } from "@/lib/read-file";
+import { sendRefundsNow } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
 
@@ -212,6 +213,7 @@ export async function closeTurfHours(
     p_cancel_booked: cancelBooked,
   });
   if (error) throw new Error(error.message);
+  if (cancelBooked) sendRefundsNow(); // players get their full money back
   return data as CloseResult;
 }
 

@@ -193,7 +193,7 @@ export function HuddleCard({ id }: { id: string }) {
               }}
               disabled={busy !== null}
             >
-              <Text style={[styles.voteText, h.my_vote === true && styles.voteTextOn]}>IN</Text>
+              <Text style={[styles.voteText, h.my_vote === true && styles.voteTextOn]}>✓ I&apos;m in</Text>
             </PressableScale>
             <PressableScale
               style={[styles.vote, h.my_vote === false && styles.voteOut]}
@@ -203,7 +203,7 @@ export function HuddleCard({ id }: { id: string }) {
               }}
               disabled={busy !== null}
             >
-              <Text style={[styles.voteText, h.my_vote === false && styles.voteTextOn]}>OUT</Text>
+              <Text style={[styles.voteText, h.my_vote === false && styles.voteTextOn]}>✕ Can&apos;t come</Text>
             </PressableScale>
           </View>
           {h.i_am_creator ? (

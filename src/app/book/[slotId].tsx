@@ -6,7 +6,7 @@ import { Appear } from "@/components/appear";
 import { BookingConfirmed } from "@/components/booking/booking-confirmed";
 import { ModeChooser } from "@/components/booking/mode-chooser";
 import { NeededMeter } from "@/components/booking/needed-meter";
-import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
+import { PaymentProgress } from "@/components/booking/payment-progress";
 import { PriceBreakdown } from "@/components/booking/price-breakdown";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { VisibilityChoice, type GroupPrivacy } from "@/components/booking/visibility-choice";
@@ -119,8 +119,8 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
     if (!slot || !mode) return;
     setPayError(null);
     setPhase("paying");
-    // Simulated payment, then the locked database function does the real work.
-    await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS));
+    // Razorpay payment; once it's confirmed, the server books it with the
+    // same locked database function as before.
     try {
       const result = await bookSlot({
         slotId: slot.id,
@@ -129,7 +129,7 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
         genderRule: isOpen ? genderRule : "all",
         openSpots: mode === "group" && privacy === "open" ? openSpots : 0,
         joinPrice: mode === "group" && privacy === "open" ? joinPrice : 0,
-      });
+      }, slot.turf.name);
       // Private individual game: lock it right after booking. If that fails the
       // game simply stays open (you can still lock it from your pass).
       if (lockIt) await setSlotLock(slot.id, true).catch(() => undefined);

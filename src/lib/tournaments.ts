@@ -6,6 +6,7 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useId, useRef } from "react";
 
 import { readFileBytes } from "@/lib/read-file";
+import { payFor, sendRefundsNow } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
 
@@ -123,12 +124,11 @@ export async function fetchTournamentBoard(id: string): Promise<BoardEntry[]> {
   return (data ?? []) as BoardEntry[];
 }
 
-export async function registerTournament(id: string, teamName: string | null, players: number): Promise<TournamentEntry> {
-  const { data, error } = await supabase.rpc("register_tournament", {
-    p_tournament_id: id,
-    p_team_name: teamName,
-    p_players: players,
-  });
+// Pay the entry fee with Razorpay (free tournaments skip the payment window);
+// the server registers you once the money is confirmed.
+export async function registerTournament(id: string, teamName: string | null, players: number, description = "Tournament entry"): Promise<TournamentEntry> {
+  const paid = await payFor("register_tournament", { tournament_id: id, team_name: teamName, players }, description);
+  const { data, error } = await supabase.from("tournament_entries").select("*").eq("id", paid.entry_id).single();
   if (error) throw new Error(error.message);
   return data as TournamentEntry;
 }
@@ -141,6 +141,7 @@ export const WITHDRAW_CUTOFF_MS = 24 * 60 * 60 * 1000;
 export async function withdrawTournament(id: string): Promise<number> {
   const { data, error } = await supabase.rpc("withdraw_tournament", { p_tournament_id: id });
   if (error) throw new Error(error.message);
+  sendRefundsNow();
   return data as number;
 }
 
@@ -203,6 +204,7 @@ export async function removePoster(path: string): Promise<void> {
 export async function cancelTournament(id: string): Promise<number> {
   const { data, error } = await supabase.rpc("cancel_tournament", { p_id: id });
   if (error) throw new Error(error.message);
+  sendRefundsNow(); // everyone's entry fee goes back
   return data as number;
 }
 

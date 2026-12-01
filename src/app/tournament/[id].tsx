@@ -6,7 +6,7 @@ import Animated, { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
 import { ShareInLfgButton } from "@/components/chat/chat-buttons";
-import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
+import { PaymentProgress } from "@/components/booking/payment-progress";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { SuccessBurst } from "@/components/booking/success-burst";
 import { FormScreen } from "@/components/form/form-screen";
@@ -114,12 +114,12 @@ export default function TournamentScreen() {
     }
     setError(null);
     setPhase("paying");
-    if (t.entry_fee > 0) await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS)); // simulated payment
     try {
       const result = await registerTournament(
         t.id,
         t.unit === "team" ? teamName.trim() : null,
-        t.unit === "team" ? teamPlayers : 1
+        t.unit === "team" ? teamPlayers : 1,
+        t.title
       );
       setEntry(result);
       setPhase("done");

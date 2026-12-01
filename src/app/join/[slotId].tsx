@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { Appear } from "@/components/appear";
 import { BookingConfirmed } from "@/components/booking/booking-confirmed";
 import { NeededMeter } from "@/components/booking/needed-meter";
-import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
+import { PaymentProgress } from "@/components/booking/payment-progress";
 import { PriceBreakdown } from "@/components/booking/price-breakdown";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { PrimaryButton } from "@/components/form/primary-button";
@@ -95,9 +95,8 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
     setPayError(null);
     setPhase("paying");
     // Simulated payment (skipped wait when free), then the locked database function.
-    if (total > 0) await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS));
     try {
-      const result = await joinSlot(slotId, chosenSpots);
+      const result = await joinSlot(slotId, chosenSpots, slot?.turf.name);
       const fresh = await fetchSlotForBooking(slotId); // exact count, for the share message
       if (fresh) setSlot(fresh);
       setBooking(result);

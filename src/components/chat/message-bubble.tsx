@@ -16,13 +16,51 @@ type Props = {
   me: string; // my user id (who saved a Pitch Report)
   otherName: string; // the other person, e.g. "@riya"
   now: number; // for Pitch Report countdowns
-  onLongPress: (m: ChatMessage) => void; // Edit / Delete / Copy
+  onLongPress: (m: ChatMessage) => void; // react, reply, pin, info, edit, delete
+  reply?: { who: string; text: string } | null; // the message this one answers
+  onJumpToReply?: () => void;
+  reactions?: { emoji: string; count: number; mine: boolean }[];
+  onTapReaction?: (emoji: string) => void; // tap a chip = add / remove that emoji
 };
+
+// A short text for any message (reply quotes, pinned bar).
+export function messageSnippet(m: ChatMessage): string {
+  if (m.deleted_at) return "Message deleted";
+  switch (m.kind) {
+    case "text":
+      return m.body ?? "";
+    case "photo":
+      return "📷 Photo";
+    case "video":
+      return "🎥 Video";
+    case "gif":
+      return "GIF";
+    case "sticker":
+    case "photo_sticker":
+      return "Sticker";
+    case "drawing":
+      return "✏️ Drawing";
+    case "booking":
+      return `🎟️ Booking ${m.booking_code ?? ""}`;
+    case "tournament":
+      return "🏆 Tournament invite";
+    case "huddle":
+      return "Huddle: who's in?";
+    case "snap":
+      return "📸 Pitch Report";
+    case "file":
+      return `📄 ${(m.stamp as { name?: string } | null)?.name ?? "File"}`;
+    default:
+      return m.body ?? "";
+  }
+}
 
 // One message, drawn by its kind. Text gets a coloured bubble; photos, cards
 // and stickers stand on their own, with the time under them.
-export function MessageBubble({ m, mine, me, otherName, now, onLongPress }: Props) {
-  const time = m.pending ? "Sending..." : `${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
+export function MessageBubble({ m, mine, me, otherName, now, onLongPress, reply, onJumpToReply, reactions, onTapReaction }: Props) {
+  const time = m.pending
+    ? "Sending..."
+    : `${m.pinned_at ? "📌 " : ""}${m.disappears_at ? "⏱ " : ""}${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
 
   if (m.deleted_at) {
     return (
@@ -55,9 +93,7 @@ export function MessageBubble({ m, mine, me, otherName, now, onLongPress }: Prop
       case "video":
         return <VideoMessage m={m} />;
       case "gif":
-        return m.gif_url ? (
-          <Image source={{ uri: m.gif_url }} style={[styles.gif, gifSize(m)]} contentFit="cover" autoplay />
-        ) : null;
+        return m.gif_url ? <Image source={{ uri: m.gif_url }} style={[styles.gif, gifSize(m)]} contentFit="cover" autoplay /> : null;
       case "sticker":
         return m.sticker ? <StickerView id={m.sticker} size={120} /> : null;
       case "drawing":
@@ -85,18 +121,49 @@ export function MessageBubble({ m, mine, me, otherName, now, onLongPress }: Prop
 
   return (
     <View style={[styles.row, mine ? styles.right : styles.left]}>
-      <Pressable
-        onLongPress={() => !m.pending && onLongPress(m)}
-        delayLongPress={350}
-        style={[isText && styles.bubble, isText && (mine ? styles.mine : styles.theirs), m.pending && styles.pending]}
-      >
-        {content}
-        {/* captions under photos / videos */}
-        {!isText && m.body ? <Text style={[styles.caption]}>{m.body}</Text> : null}
-        <Text style={[styles.time, isText ? (mine ? styles.timeMine : styles.timeTheirs) : styles.timeLoose, !isText && mine && styles.alignRight]}>
-          {time}
-        </Text>
-      </Pressable>
+      <View style={mine ? styles.colRight : styles.colLeft}>
+        <Pressable
+          onLongPress={() => !m.pending && onLongPress(m)}
+          delayLongPress={350}
+          style={[isText && styles.bubble, isText && (mine ? styles.mine : styles.theirs), m.pending && styles.pending]}
+        >
+          {reply ? (
+            // the quoted message: tap to jump to it
+            <Pressable onPress={onJumpToReply} style={[styles.quote, isText && mine && styles.quoteMine]}>
+              <Text style={[styles.quoteWho, isText && mine && styles.quoteWhoMine]} numberOfLines={1}>
+                {reply.who}
+              </Text>
+              <Text style={[styles.quoteText, isText && mine && styles.quoteTextMine]} numberOfLines={2}>
+                {reply.text}
+              </Text>
+            </Pressable>
+          ) : null}
+          {content}
+          {/* captions under photos / videos */}
+          {!isText && m.body ? <Text style={[styles.caption]}>{m.body}</Text> : null}
+          <Text
+            style={[
+              styles.time,
+              isText ? (mine ? styles.timeMine : styles.timeTheirs) : styles.timeLoose,
+              !isText && mine && styles.alignRight,
+            ]}
+          >
+            {time}
+          </Text>
+        </Pressable>
+        {reactions && reactions.length ? (
+          <View style={[styles.reactions, mine ? styles.alignRight : null]}>
+            {reactions.map((r) => (
+              <Pressable key={r.emoji} onPress={() => onTapReaction?.(r.emoji)} style={[styles.reaction, r.mine && styles.reactionMine]}>
+                <Text style={styles.reactionText}>
+                  {r.emoji}
+                  {r.count > 1 ? ` ${r.count}` : ""}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -142,6 +209,66 @@ const styles = StyleSheet.create({
   },
   alignRight: {
     alignSelf: "flex-end",
+  },
+  colRight: {
+    alignItems: "flex-end",
+    maxWidth: "85%",
+  },
+  colLeft: {
+    alignItems: "flex-start",
+    maxWidth: "85%",
+  },
+  quote: {
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 3,
+    backgroundColor: colors.background,
+    borderRadius: radius.sm,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    marginBottom: 4,
+    maxWidth: 260,
+  },
+  quoteMine: {
+    backgroundColor: "rgba(0,0,0,0.12)",
+    borderLeftColor: colors.onAccent,
+  },
+  quoteWho: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  quoteWhoMine: {
+    color: colors.onAccent,
+  },
+  quoteText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+  },
+  quoteTextMine: {
+    color: colors.onAccent,
+    opacity: 0.8,
+  },
+  reactions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    marginTop: -4,
+  },
+  reaction: {
+    paddingVertical: 2,
+    paddingHorizontal: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  reactionMine: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSurface,
+  },
+  reactionText: {
+    fontSize: 13,
+    color: colors.text,
   },
   bubble: {
     maxWidth: 280,

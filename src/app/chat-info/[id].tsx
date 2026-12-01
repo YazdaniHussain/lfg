@@ -9,6 +9,8 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { Avatar } from "@/components/avatar";
 import { BackgroundPicker } from "@/components/chat/background-picker";
 import { bgLabel, ChatBackground } from "@/components/chat/chat-backgrounds";
+import { ChatLockGate } from "@/components/chat/chat-lock";
+import { ChatOptions } from "@/components/chat/chat-options";
 import { useMediaUrl } from "@/components/chat/media";
 import { SharedMedia } from "@/components/chat/shared-media";
 import { PressableScale } from "@/components/pressable-scale";
@@ -18,9 +20,17 @@ import {
   chatSearchRequests,
   fetchChatHeader,
   fetchChatMedia,
+  setChatArchived,
   setChatBackground,
+  setChatDisappearing,
+  setChatFavorite,
   setChatHidden,
+  setChatLocked,
+  setChatMuted,
   setChatNickname,
+  setChatPinned,
+  setChatReadReceipts,
+  unlockedChats,
   uploadChatMedia,
   useChat,
   useLiveConversation,
@@ -44,6 +54,8 @@ export default function ChatInfoScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bgPhoto = useMediaUrl(header?.bg_path ?? null);
+  const [now] = useState(() => Date.now());
+  const [unlocked, setUnlocked] = useState(() => unlockedChats.has(id));
 
   const load = useCallback(() => {
     fetchChatHeader(id)
@@ -86,10 +98,28 @@ export default function ChatInfoScreen() {
   if (header === undefined) return <ActivityIndicator color={colors.accent} style={styles.loading} />;
   if (!header) return <Text style={styles.error}>This chat isn&apos;t available.</Text>;
 
+  // Locked chat: the PIN first (its shared photos and files are here too).
+  if (header.locked && !unlocked) {
+    return (
+      <View style={styles.screen}>
+        <ChatLockGate
+          title={header.title}
+          onUnlocked={() => {
+            unlockedChats.add(id);
+            setUnlocked(true);
+          }}
+        />
+      </View>
+    );
+  }
+
   const isPlayer = header.other_kind === "player";
   const handle = header.other_username ? `@${header.other_username}` : null;
   // Under the big title: @username, and their real name if a nickname is shown.
-  const sub = [header.other_nickname ? header.other_name : null, handle ?? (header.turf_name ? `Turf owner · ${header.turf_name}` : "Turf owner")]
+  const sub = [
+    header.other_nickname ? header.other_name : null,
+    handle ?? (header.turf_name ? `Turf owner · ${header.turf_name}` : "Turf owner"),
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -148,6 +178,32 @@ export default function ChatInfoScreen() {
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
+        {/* Just-for-me settings (+ shared disappearing messages) */}
+        <Section title="This chat" delay={0}>
+          <ChatOptions
+            header={header}
+            busy={busy}
+            now={now}
+            onMute={(until) =>
+              run(async () => {
+                await setChatMuted(id, until);
+                refreshBadge();
+              })
+            }
+            onPin={(on) => run(() => setChatPinned(id, on))}
+            onFavorite={(on) => run(() => setChatFavorite(id, on))}
+            onArchive={(on) =>
+              run(async () => {
+                await setChatArchived(id, on);
+                refreshBadge();
+              })
+            }
+            onLock={(on) => run(() => setChatLocked(id, on))}
+            onReceipts={(on) => run(() => setChatReadReceipts(id, on))}
+            onDisappear={(seconds) => run(() => setChatDisappearing(id, seconds))}
+          />
+        </Section>
+
         {/* Nicknames (both people see them) */}
         <Section title="Nicknames" delay={1}>
           <NicknameRow
@@ -156,11 +212,19 @@ export default function ChatInfoScreen() {
             busy={busy}
             onSave={(nick) => run(() => setChatNickname(id, false, nick))}
           />
-          <NicknameRow label="For you" value={header.my_nickname} busy={busy} onSave={(nick) => run(() => setChatNickname(id, true, nick))} />
+          <NicknameRow
+            label="For you"
+            value={header.my_nickname}
+            busy={busy}
+            onSave={(nick) => run(() => setChatNickname(id, true, nick))}
+          />
           <Text style={styles.hint}>Nicknames show in this chat for both of you.</Text>
         </Section>
 
-        <Section title={header.bg_key ? `Background · ${bgLabel(header.bg_key)}` : header.bg_path ? "Background · Photo" : "Background"} delay={2}>
+        <Section
+          title={header.bg_key ? `Background · ${bgLabel(header.bg_key)}` : header.bg_path ? "Background · Photo" : "Background"}
+          delay={2}
+        >
           <BackgroundPicker
             current={header.bg_key}
             hasPhoto={!!header.bg_path}
@@ -200,7 +264,17 @@ function Section({ title, delay, children }: { title: string; delay: number; chi
 }
 
 // One nickname: shows it, tap Edit to change (empty = remove).
-function NicknameRow({ label, value, busy, onSave }: { label: string; value: string | null; busy: boolean; onSave: (nick: string) => void }) {
+function NicknameRow({
+  label,
+  value,
+  busy,
+  onSave,
+}: {
+  label: string;
+  value: string | null;
+  busy: boolean;
+  onSave: (nick: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(value ?? "");
   return (

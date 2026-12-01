@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, FlatList, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeInUp, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,7 +11,10 @@ import { ChatBackground } from "@/components/chat/chat-backgrounds";
 import { Composer } from "@/components/chat/composer";
 import { useMediaUrl } from "@/components/chat/media";
 import { MessageActions } from "@/components/chat/message-actions";
-import { MessageBubble } from "@/components/chat/message-bubble";
+import { ChatLockGate } from "@/components/chat/chat-lock";
+import { EmojiSheet } from "@/components/chat/emoji-sheet";
+import { MessageBubble, messageSnippet } from "@/components/chat/message-bubble";
+import { SwipeToReply } from "@/components/chat/swipe-to-reply";
 import { MoreMenu } from "@/components/more-menu";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
@@ -20,6 +23,12 @@ import { useCalls, type CallKind } from "@/lib/calls";
 import {
   chatSearchRequests,
   clearChatForMe,
+  fetchReactions,
+  pinMessage,
+  reactMessage,
+  unlockedChats,
+  useLiveReactions,
+  type Reaction,
   editChatMessage,
   fetchChatHeader,
   fetchChatMessages,
@@ -84,6 +93,11 @@ export default function ChatScreen() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null); // null = not searched yet
   const [highlight, setHighlight] = useState<string | null>(null); // the message we jumped to
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null); // swiped / "Reply"
+  const [pinIndex, setPinIndex] = useState(0); // which pinned message the bar shows
+  const [unlocked, setUnlocked] = useState(false); // a locked chat asks every time it's opened
+  const [emojiFor, setEmojiFor] = useState<ChatMessage | null>(null); // full emoji picker for this message
   const bgPhoto = useMediaUrl(header?.bg_path ?? null);
   const { startCall } = useCalls();
 
@@ -131,16 +145,38 @@ export default function ChatScreen() {
       setMessages((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       if (m.sender_id !== me) markRead();
     },
-    (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list)
+    (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list),
   );
   useLiveConversation(id, loadHeader); // they read it ("Seen"), accepted, blocked, new background...
+
+  // Locked chats: unlocking lasts while you're in this chat (its details page
+  // too). Leaving the chat, or the app going to the background, locks it again.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        unlockedChats.delete(id);
+        setUnlocked(false);
+      }
+    });
+    return () => {
+      sub.remove();
+      unlockedChats.delete(id);
+    };
+  }, [id]);
+
+  // Emoji reactions, live.
+  const loadReactions = useCallback(() => {
+    fetchReactions(id).then(setReactions);
+  }, [id]);
+  useEffect(loadReactions, [loadReactions]);
+  useLiveReactions(id, loadReactions);
 
   // Back from the details page: refresh, and open search if "Search" was tapped there.
   useFocusEffect(
     useCallback(() => {
       loadHeader();
       if (chatSearchRequests.delete(id)) setSearching(true);
-    }, [id, loadHeader])
+    }, [id, loadHeader]),
   );
 
   // Search as you type (a short pause first, so we don't ask on every letter).
@@ -161,8 +197,10 @@ export default function ChatScreen() {
     setHits(null);
   }
 
-  async function send(out: OutgoingMessage) {
+  async function send(original: OutgoingMessage) {
     setError(null);
+    const out = replyTo ? { ...original, reply_to: replyTo.id } : original;
+    setReplyTo(null);
     const temp: ChatMessage | null =
       out.kind === "text"
         ? {
@@ -184,6 +222,10 @@ export default function ChatScreen() {
             height: null,
             saved_by: null,
             saved_at: null,
+            reply_to: out.reply_to ?? null,
+            pinned_at: null,
+            pinned_by: null,
+            disappears_at: null,
             edited_at: null,
             deleted_at: null,
             created_at: new Date().toISOString(),
@@ -257,6 +299,40 @@ export default function ChatScreen() {
     return () => clearTimeout(t);
   }, [highlightIndex]);
 
+  // Reactions grouped per message: [{ emoji, count, mine }].
+  const reactionsByMessage = useMemo(() => {
+    const map = new Map<string, { emoji: string; count: number; mine: boolean }[]>();
+    for (const r of reactions) {
+      const list = map.get(r.message_id) ?? [];
+      const found = list.find((x) => x.emoji === r.emoji);
+      if (found) {
+        found.count++;
+        found.mine ||= r.user_id === me;
+      } else list.push({ emoji: r.emoji, count: 1, mine: r.user_id === me });
+      map.set(r.message_id, list);
+    }
+    return map;
+  }, [reactions, me]);
+  const myReactionOn = (messageId: string) => reactions.find((r) => r.message_id === messageId && r.user_id === me)?.emoji ?? null;
+
+  async function react(m: ChatMessage, emoji: string | null) {
+    await reactMessage(m.id, emoji);
+    loadReactions();
+  }
+
+  // Who wrote a message, for reply quotes.
+  const whoWrote = (m: ChatMessage) => (m.sender_id === me ? "You" : (header?.title ?? "Them"));
+  const byId = useMemo(() => new Map((messages ?? []).map((m) => [m.id, m])), [messages]);
+
+  // Pinned messages, newest pin first; the bar cycles through them.
+  const pinned = useMemo(
+    () => (messages ?? []).filter((m) => m.pinned_at && !m.deleted_at).sort((a, b) => (b.pinned_at ?? "").localeCompare(a.pinned_at ?? "")),
+    [messages],
+  );
+  const shownPin = pinned.length ? pinned[pinIndex % pinned.length] : null;
+
+  // A locked chat not yet opened with the PIN: show nothing of its messages.
+  const lockedNow = !!header?.locked && !unlocked;
   const blocked = header?.blocked_by_me || header?.blocked_me;
   const waiting = header?.status === "request" && header.i_started;
 
@@ -306,7 +382,11 @@ export default function ChatScreen() {
                     </Pressable>
                   </>
                 ) : null}
-                <Pressable onPress={() => (searching ? closeSearch() : setSearching(true))} hitSlop={10} accessibilityLabel="Search in chat">
+                <Pressable
+                  onPress={() => (searching ? closeSearch() : setSearching(true))}
+                  hitSlop={10}
+                  accessibilityLabel="Search in chat"
+                >
                   <MaterialCommunityIcons name={searching ? "close" : "magnify"} size={24} color={colors.text} />
                 </Pressable>
                 <MoreMenu
@@ -353,7 +433,7 @@ export default function ChatScreen() {
       {/* the shared background, behind everything */}
       {header ? <ChatBackground bgKey={header.bg_key} photoUrl={bgPhoto} /> : null}
 
-      {searching ? (
+      {searching && !lockedNow ? (
         <Animated.View entering={FadeInUp.duration(200)} style={styles.searchBar}>
           <MaterialCommunityIcons name="magnify" size={18} color={colors.textMuted} />
           <TextInput
@@ -370,7 +450,7 @@ export default function ChatScreen() {
           {hits ? <Text style={styles.searchCount}>{hits.length === 50 ? "50+" : hits.length}</Text> : null}
         </Animated.View>
       ) : null}
-      {searching && hits ? (
+      {searching && hits && !lockedNow ? (
         <Animated.View entering={FadeIn.duration(150)} style={styles.results}>
           <FlatList
             data={hits}
@@ -400,10 +480,42 @@ export default function ChatScreen() {
         </Animated.View>
       ) : null}
 
-      {!messages || header === undefined ? (
-        <View style={styles.centre}>
-          {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} />}
-        </View>
+      {shownPin && !lockedNow ? (
+        <Pressable
+          style={styles.pinBar}
+          onPress={() => {
+            jumpTo({ id: shownPin.id, sender_id: shownPin.sender_id, body: "", created_at: shownPin.created_at });
+            setPinIndex((i) => i + 1); // next tap shows the next pin
+          }}
+        >
+          <MaterialCommunityIcons name="pin" size={18} color={colors.accent} />
+          <View style={styles.flex1}>
+            <Text style={styles.pinLabel}>
+              {pinned.length > 1 ? `Pinned ${(pinIndex % pinned.length) + 1}/${pinned.length}` : "Pinned"}
+            </Text>
+            <Text style={styles.pinText} numberOfLines={1}>
+              {messageSnippet(shownPin)}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+      {header?.disappear_seconds ? (
+        <Text style={styles.disappearNote}>
+          ⏱ Disappearing messages:{" "}
+          {header.disappear_seconds === 86400 ? "24 hours" : header.disappear_seconds === 604800 ? "7 days" : "90 days"}
+        </Text>
+      ) : null}
+
+      {header?.locked && !unlocked ? (
+        <ChatLockGate
+          title={header.title}
+          onUnlocked={() => {
+            unlockedChats.add(id);
+            setUnlocked(true);
+          }}
+        />
+      ) : !messages || header === undefined ? (
+        <View style={styles.centre}>{error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.accent} />}</View>
       ) : !header ? (
         <View style={styles.centre}>
           <Text style={styles.error}>This chat isn&apos;t available.</Text>
@@ -436,7 +548,33 @@ export default function ChatScreen() {
                 layout={LinearTransition.duration(200)}
                 style={item.key === highlight && styles.highlight}
               >
-                <MessageBubble m={item.msg} mine={item.mine} me={me} otherName={header?.title ?? "them"} now={now} onLongPress={setSelected} />
+                <SwipeToReply
+                  enabled={!item.msg.deleted_at && item.msg.kind !== "event" && !item.msg.pending}
+                  onReply={() => setReplyTo(item.msg)}
+                >
+                  <MessageBubble
+                    m={item.msg}
+                    mine={item.mine}
+                    me={me}
+                    otherName={header?.title ?? "them"}
+                    now={now}
+                    onLongPress={setSelected}
+                    reply={
+                      item.msg.reply_to
+                        ? (() => {
+                            const r = byId.get(item.msg.reply_to);
+                            return r ? { who: whoWrote(r), text: messageSnippet(r) } : { who: "Reply", text: "Original message" };
+                          })()
+                        : null
+                    }
+                    onJumpToReply={() => {
+                      const r = item.msg.reply_to ? byId.get(item.msg.reply_to) : null;
+                      if (r) jumpTo({ id: r.id, sender_id: r.sender_id, body: "", created_at: r.created_at });
+                    }}
+                    reactions={reactionsByMessage.get(item.msg.id)}
+                    onTapReaction={(emoji) => react(item.msg, myReactionOn(item.msg.id) === emoji ? null : emoji)}
+                  />
+                </SwipeToReply>
                 {item.seen ? <Text style={styles.seen}>Seen</Text> : null}
               </Animated.View>
             )
@@ -463,10 +601,26 @@ export default function ChatScreen() {
             <PressableScale style={styles.reqGhost} onPress={() => setChatBlocked(id, true).then(() => router.back())}>
               <Text style={styles.reqDanger}>Block</Text>
             </PressableScale>
-            <PressableScale style={styles.reqGhost} onPress={() => respondChatRequest(id, false).then(() => { refreshBadge(); router.back(); })}>
+            <PressableScale
+              style={styles.reqGhost}
+              onPress={() =>
+                respondChatRequest(id, false).then(() => {
+                  refreshBadge();
+                  router.back();
+                })
+              }
+            >
               <Text style={styles.reqDanger}>Delete</Text>
             </PressableScale>
-            <PressableScale style={styles.reqAccept} onPress={() => respondChatRequest(id, true).then(() => { refreshBadge(); loadHeader(); })}>
+            <PressableScale
+              style={styles.reqAccept}
+              onPress={() =>
+                respondChatRequest(id, true).then(() => {
+                  refreshBadge();
+                  loadHeader();
+                })
+              }
+            >
               <Text style={styles.reqAcceptText}>Accept</Text>
             </PressableScale>
           </View>
@@ -477,7 +631,7 @@ export default function ChatScreen() {
             {header?.blocked_by_me ? "You blocked this account. Unblock it from ⋯ to chat." : "You can't message this account."}
           </Text>
         </View>
-      ) : header ? (
+      ) : header && (!header.locked || unlocked) ? (
         <>
           {waiting ? <Text style={styles.waiting}>Sent as a message request. They&apos;ll see it in Requests.</Text> : null}
           <Composer
@@ -489,6 +643,8 @@ export default function ChatScreen() {
             onSend={send}
             bottomSpace={bottomSpace}
             resume={resume}
+            replying={replyTo ? { who: whoWrote(replyTo), text: messageSnippet(replyTo) } : null}
+            onCancelReply={() => setReplyTo(null)}
           />
         </>
       ) : null}
@@ -507,6 +663,39 @@ export default function ChatScreen() {
           await unsendChatMessage(m.id);
           setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, deleted_at: new Date().toISOString() } : x)) ?? list);
           loadHeader();
+        }}
+        myReaction={selected ? myReactionOn(selected.id) : null}
+        info={
+          selected
+            ? {
+                seen:
+                  selected.sender_id !== me
+                    ? "theirs"
+                    : !header?.receipts_shown
+                      ? "off"
+                      : header.other_read_at && header.other_read_at >= selected.created_at
+                        ? "seen"
+                        : "sent",
+                reactions: reactions
+                  .filter((r) => r.message_id === selected.id)
+                  .map((r) => ({ emoji: r.emoji, who: r.user_id === me ? "You" : (header?.title ?? "Them") })),
+              }
+            : null
+        }
+        onReact={react}
+        onMoreEmojis={setEmojiFor}
+        onReply={setReplyTo}
+        onPin={async (m, pin) => {
+          await pinMessage(m.id, pin);
+          setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, pinned_at: pin ? new Date().toISOString() : null } : x)) ?? list);
+        }}
+      />
+      <EmojiSheet
+        open={emojiFor !== null}
+        onClose={() => setEmojiFor(null)}
+        onPick={(emoji) => {
+          if (emojiFor) react(emojiFor, emoji).catch(() => undefined);
+          setEmojiFor(null);
         }}
       />
     </KeyboardAvoidingView>
@@ -536,6 +725,35 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 }
 
 const styles = StyleSheet.create({
+  flex1: {
+    flex: 1,
+  },
+  pinBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.card,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+  },
+  pinLabel: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  pinText: {
+    color: colors.text,
+    fontSize: fontSize.sm,
+  },
+  disappearNote: {
+    alignSelf: "center",
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 6,
+  },
   callError: {
     flexDirection: "row",
     alignItems: "center",

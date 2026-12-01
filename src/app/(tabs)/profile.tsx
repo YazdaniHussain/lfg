@@ -286,7 +286,7 @@ export default function ProfileScreen() {
         onSignOut={handleSignOut}
         onSwitchAccount={() => setSwitcherOpen(true)}
         onAppIcon={() => router.push("/app-icon")}
-        onHiddenChats={() => router.push("/hidden-chats")}
+        onChatSettings={() => router.push("/chat-settings")}
       />
       <AccountSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </ScrollView>

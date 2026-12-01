@@ -22,11 +22,11 @@ type Props = {
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onAppIcon: () => void;
-  onHiddenChats: () => void;
+  onChatSettings: () => void;
 };
 
 // The ☰ menu on the Profile tab: drops down under the top bar on the right.
-// Edit profile, View my profile, Stats sticker, Private account, Hidden chats, App icon,
+// Edit profile, View my profile, Stats sticker, Private account, Chat settings, App icon,
 // Switch account, Log out.
 export function ProfileMenu(props: Props) {
   const headerHeight = useHeaderHeight();
@@ -70,7 +70,7 @@ export function ProfileMenu(props: Props) {
                   </View>
                 </>
               ) : null}
-              <Item icon="eye-off-outline" label="Hidden chats" onPress={go(props.onHiddenChats)} />
+              <Item icon="message-cog-outline" label="Chat settings" onPress={go(props.onChatSettings)} />
               <Item icon="palette-swatch-outline" label="App icon" onPress={go(props.onAppIcon)} />
               <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
               <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />

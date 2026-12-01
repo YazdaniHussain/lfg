@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchChats, useChat, type ChatSummary } from "@/lib/chat";
 import { timeAgo } from "@/lib/notification-types";
 
-type Filter = "all" | "turfs" | "people" | "requests";
+type Filter = "all" | "favourites" | "turfs" | "people" | "requests";
 
 // The Chats tab (players and owners): official turf chats + everyday chats
 // with friends, and message requests, like Instagram.
@@ -54,18 +54,22 @@ export function ChatsScreen() {
   }
 
   const all = chats ?? [];
-  const inbox = all.filter((c) => !c.is_request);
+  const archivedCount = all.filter((c) => c.archived).length;
+  const inbox = all.filter((c) => !c.is_request && !c.archived);
   const shown =
     filter === "requests"
       ? all.filter((c) => c.is_request)
-      : filter === "turfs"
-        ? inbox.filter((c) => c.turf_name)
-        : filter === "people"
-          ? inbox.filter((c) => !c.turf_name)
-          : inbox;
+      : filter === "favourites"
+        ? inbox.filter((c) => c.favorite)
+        : filter === "turfs"
+          ? inbox.filter((c) => c.turf_name)
+          : filter === "people"
+            ? inbox.filter((c) => !c.turf_name)
+            : inbox;
 
   const FILTERS: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
+    { value: "favourites", label: "★" },
     { value: "turfs", label: "Turfs" },
     { value: "people", label: "People" },
     { value: "requests", label: requests ? `Requests ${requests}` : "Requests" },
@@ -87,7 +91,11 @@ export function ChatsScreen() {
       </View>
 
       {!chats ? (
-        error ? <Text style={styles.error}>{error}</Text> : <SkeletonList count={6} />
+        error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : (
+          <SkeletonList count={6} />
+        )
       ) : (
         <FlatList
           key={filter}
@@ -105,7 +113,11 @@ export function ChatsScreen() {
               <EmptyState icon="soccer-field" title="No turf chats" text="Open a turf and tap Message to ask the owner anything." />
             ) : (
               <View>
-                <EmptyState icon="message-text-outline" title="No chats yet" text="Message a friend, share your booking pass or start a Huddle." />
+                <EmptyState
+                  icon="message-text-outline"
+                  title="No chats yet"
+                  text="Message a friend, share your booking pass or start a Huddle."
+                />
                 <View style={styles.cta}>
                   <PrimaryButton title="New message" onPress={() => router.push("/new-chat")} />
                 </View>
@@ -114,13 +126,28 @@ export function ChatsScreen() {
           }
           ListHeaderComponent={
             // Hidden chats with new messages: a quiet row, no names or previews.
-            hiddenUnread > 0 && filter !== "requests" ? (
-              <PressableScale style={styles.hiddenRow} onPress={() => router.push("/hidden-chats")}>
-                <MaterialCommunityIcons name="lock-outline" size={18} color={colors.accent} />
-                <Text style={styles.hiddenText}>Hidden chats</Text>
-                <Text style={styles.hiddenNew}>{hiddenUnread} new</Text>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
-              </PressableScale>
+            filter === "all" && (hiddenUnread > 0 || archivedCount > 0) ? (
+              <View>
+                {archivedCount > 0 ? (
+                  <PressableScale
+                    style={styles.hiddenRow}
+                    onPress={() => router.push({ pathname: "/hidden-chats", params: { list: "archived" } })}
+                  >
+                    <MaterialCommunityIcons name="archive-outline" size={18} color={colors.accent} />
+                    <Text style={styles.hiddenText}>Archived</Text>
+                    <Text style={styles.hiddenNew}>{archivedCount}</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
+                  </PressableScale>
+                ) : null}
+                {hiddenUnread > 0 ? (
+                  <PressableScale style={styles.hiddenRow} onPress={() => router.push("/hidden-chats")}>
+                    <MaterialCommunityIcons name="lock-outline" size={18} color={colors.accent} />
+                    <Text style={styles.hiddenText}>Hidden chats</Text>
+                    <Text style={styles.hiddenNew}>{hiddenUnread} new</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textMuted} />
+                  </PressableScale>
+                ) : null}
+              </View>
             ) : undefined
           }
           renderItem={({ item, index }) => (
@@ -137,13 +164,18 @@ export function ChatsScreen() {
 // One chat in a list (also used by Hidden chats).
 export function ChatRow({ item }: { item: ChatSummary }) {
   return (
-    <PressableScale style={[styles.row, item.unread > 0 && styles.rowUnread]} onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}>
+    <PressableScale
+      style={[styles.row, item.unread > 0 && styles.rowUnread]}
+      onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}
+    >
       <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
       <View style={styles.flex1}>
         <View style={styles.topLine}>
           <Text style={[styles.title, item.unread > 0 && styles.titleUnread]} numberOfLines={1}>
             {item.title}
           </Text>
+          {item.muted ? <MaterialCommunityIcons name="bell-off-outline" size={14} color={colors.textMuted} /> : null}
+          {item.pinned ? <MaterialCommunityIcons name="pin" size={14} color={colors.accent} /> : null}
           {item.last_message_at ? <Text style={styles.time}>{timeAgo(item.last_message_at)}</Text> : null}
         </View>
         {item.turf_name ? (
@@ -161,7 +193,7 @@ export function ChatRow({ item }: { item: ChatSummary }) {
         </Text>
       </View>
       {item.unread > 0 ? (
-        <View style={styles.badge}>
+        <View style={[styles.badge, item.muted && styles.badgeMuted]}>
           <Text style={styles.badgeText}>{item.unread > 9 ? "9+" : item.unread}</Text>
         </View>
       ) : null}
@@ -307,6 +339,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
+  },
+  badgeMuted: {
+    backgroundColor: colors.textMuted,
   },
   badgeText: {
     color: colors.onAccent,

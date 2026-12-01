@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 
 import { Appear } from "@/components/appear";
 import { BookingConfirmed } from "@/components/booking/booking-confirmed";
-import { FAKE_PAYMENT_MS, PaymentProgress } from "@/components/booking/payment-progress";
+import { PaymentProgress } from "@/components/booking/payment-progress";
 import { PriceBreakdown } from "@/components/booking/price-breakdown";
 import { SpotsStepper } from "@/components/booking/spots-stepper";
 import { VisibilityChoice, type GroupPrivacy } from "@/components/booking/visibility-choice";
@@ -78,7 +78,6 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
   async function pay() {
     setPayError(null);
     setPhase("paying");
-    await new Promise((resolve) => setTimeout(resolve, FAKE_PAYMENT_MS)); // simulated payment
     try {
       const made = await bookSlots({
         slotIds: hours!.map((h) => h.id),
@@ -86,7 +85,7 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
         genderRule: isOpen ? genderRule : "all",
         openSpots: isOpen ? openSpots : 0,
         joinPrice: isOpen ? joinPrice : 0,
-      });
+      }, `${turf.name} · ${hours!.length} hours`);
       setBookings(made);
       setPhase("done");
     } catch (e) {

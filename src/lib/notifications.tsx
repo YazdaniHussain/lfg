@@ -39,6 +39,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [latest, setLatest] = useState<AppNotification | null>(null);
   const [banner, setBanner] = useState<AppNotification | null>(null);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Profile switch (Chat settings): no pop-up banners when turned off.
+  const { profile } = useAuth();
+  const bannersOn = useRef(true);
+  useEffect(() => {
+    bannersOn.current = profile?.notifications_on !== false;
+  }, [profile]);
 
   useEffect(() => {
     if (!userId) return;
@@ -61,6 +67,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           const item = payload.new as AppNotification;
           setCounter((c) => ({ userId, count: (c.userId === userId ? c.count : 0) + 1 }));
           setLatest(item);
+          if (!bannersOn.current) return; // still counted on the bell, just no pop-up
           setBanner(item);
           if (bannerTimer.current) clearTimeout(bannerTimer.current);
           bannerTimer.current = setTimeout(() => setBanner(null), BANNER_MS);

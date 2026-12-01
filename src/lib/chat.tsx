@@ -51,6 +51,10 @@ export type ChatMessage = {
   stamp: SnapStamp | PhotoStickerStyle | FileInfo | null; // snap stamp, a photo sticker's look, or a file's name
   saved_by: string | null; // a Pitch Report someone saved (then it never disappears)
   saved_at: string | null;
+  reply_to: string | null; // 046: the message this one replies to
+  pinned_at: string | null; // pinned for both people
+  pinned_by: string | null;
+  disappears_at: string | null; // disappearing messages: gone after this
   width: number | null;
   height: number | null;
   edited_at: string | null;
@@ -73,6 +77,11 @@ export type ChatSummary = {
   unread: number;
   blocked_by_me: boolean;
   blocked_me: boolean;
+  pinned: boolean; // 046: my settings for this chat
+  archived: boolean;
+  favorite: boolean;
+  locked: boolean; // the list shows no preview
+  muted: boolean;
 };
 
 export type ChatHeader = {
@@ -94,7 +103,17 @@ export type ChatHeader = {
   bg_key: string | null; // shared background, e.g. "aura:orbit"
   bg_path: string | null; // or a shared background photo (chat-media)
   hidden: boolean; // I hid this chat
+  muted_until: string | null; // 046: just mine
+  pinned: boolean;
+  archived: boolean;
+  favorite: boolean;
+  locked: boolean;
+  my_receipts: boolean | null; // null = my profile setting
+  receipts_shown: boolean; // "Seen" is on in this chat (both allow it)
+  disappear_seconds: number | null; // shared: 86400 / 604800 / 7776000
 };
+
+export type Reaction = { message_id: string; user_id: string; emoji: string };
 
 const rpc = async <T,>(name: string, args?: Record<string, unknown>): Promise<T> => {
   const { data, error } = await supabase.rpc(name, args);
@@ -148,6 +167,7 @@ export type OutgoingMessage = {
   huddle_id?: string;
   expires_at?: string;
   stamp?: SnapStamp | PhotoStickerStyle | FileInfo;
+  reply_to?: string; // replying to this message
   width?: number;
   height?: number;
 };
@@ -168,6 +188,7 @@ export function sendChatMessage(conversationId: string, m: OutgoingMessage): Pro
     p_huddle_id: m.huddle_id ?? null,
     p_expires_at: m.expires_at ?? null,
     p_stamp: m.stamp ?? null,
+    p_reply_to: m.reply_to ?? null,
   });
 }
 
@@ -189,6 +210,55 @@ export const setChatBackground = (id: string, bg: { key: string; label: string }
     p_path: bg && "path" in bg ? bg.path : null,
   });
 export const setChatHidden = (id: string, hidden: boolean) => rpc<void>("set_chat_hidden", { p_conversation_id: id, p_hidden: hidden });
+// ---------- 046: reactions, pins, my chat settings, chat lock ----------
+export const fetchReactions = (conversationId: string) =>
+  supabase
+    .from("message_reactions")
+    .select("message_id, user_id, emoji")
+    .eq("conversation_id", conversationId)
+    .then(({ data }) => (data ?? []) as Reaction[]);
+export const reactMessage = (id: string, emoji: string | null) => rpc<void>("react_message", { p_message_id: id, p_emoji: emoji });
+export const pinMessage = (id: string, pin: boolean) => rpc<void>("pin_message", { p_message_id: id, p_pin: pin });
+export const setChatMuted = (id: string, until: string | null) => rpc<void>("set_chat_muted", { p_conversation_id: id, p_until: until });
+export const setChatPinned = (id: string, on: boolean) => rpc<void>("set_chat_pinned", { p_conversation_id: id, p_pinned: on });
+export const setChatArchived = (id: string, on: boolean) => rpc<void>("set_chat_archived", { p_conversation_id: id, p_archived: on });
+export const setChatFavorite = (id: string, on: boolean) => rpc<void>("set_chat_favorite", { p_conversation_id: id, p_favorite: on });
+export const setChatLocked = (id: string, on: boolean) => rpc<void>("set_chat_locked", { p_conversation_id: id, p_locked: on });
+export const setChatReadReceipts = (id: string, on: boolean | null) =>
+  rpc<void>("set_chat_read_receipts", { p_conversation_id: id, p_on: on });
+export const setChatDisappearing = (id: string, seconds: number | null) =>
+  rpc<void>("set_chat_disappearing", { p_conversation_id: id, p_seconds: seconds });
+export const setMyChatSettings = (s: { readReceipts?: boolean; notificationsOn?: boolean }) =>
+  rpc<void>("set_my_chat_settings", { p_read_receipts: s.readReceipts ?? null, p_notifications_on: s.notificationsOn ?? null });
+export const hasChatPin = () => rpc<boolean>("has_chat_pin");
+export const setChatPin = (oldPin: string, newPin: string) => rpc<void>("set_chat_pin", { p_old: oldPin, p_new: newPin });
+export const checkChatPin = (pin: string) => rpc<boolean>("check_chat_pin", { p_pin: pin });
+export const resetChatPin = () => rpc<void>("reset_chat_pin");
+
+// Reactions in one chat, live (someone reacts, changes or removes one).
+export function useLiveReactions(conversationId: string | undefined, onChange: () => void) {
+  const channelId = useId();
+  const cb = useRef(onChange);
+  useEffect(() => {
+    cb.current = onChange;
+  }, [onChange]);
+  useEffect(() => {
+    if (!conversationId) return;
+    const channel = supabase
+      .channel(`reactions:${conversationId}:${channelId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` }, () =>
+        cb.current()
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [conversationId, channelId]);
+}
+
+// Chats unlocked with the PIN / fingerprint during this app session.
+export const unlockedChats = new Set<string>();
+
 export const setChatBlocked = (id: string, block: boolean) => rpc<void>("set_chat_blocked", { p_conversation_id: id, p_block: block });
 
 // Delete for everyone: the database wipes the message and hands back the

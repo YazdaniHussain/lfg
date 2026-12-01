@@ -33,10 +33,12 @@ type Props = {
   onSend: (m: OutgoingMessage) => Promise<void>; // the chat screen sends (+ shows it straight away)
   bottomSpace: number; // room for the phone's navigation bar
   resume?: CaptureKind; // Android closed the app while the camera was open: finish sending that photo
+  replying?: { who: string; text: string } | null; // the message being replied to
+  onCancelReply?: () => void;
 };
 
 // The bottom of a chat: text box, send, and "+" for everything else.
-export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit, onSend, bottomSpace, resume }: Props) {
+export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit, onSend, bottomSpace, resume, replying, onCancelReply }: Props) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
   const [drawing, setDrawing] = useState(false);
@@ -198,6 +200,20 @@ export function Composer({ conversationId, me, editing, onCancelEdit, onSaveEdit
             }}
             hitSlop={10}
           >
+            <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
+          </Pressable>
+        </Animated.View>
+      ) : null}
+      {replying && !editing ? (
+        <Animated.View entering={SlideInDown.duration(180)} style={styles.replyBar}>
+          <MaterialCommunityIcons name="reply" size={18} color={colors.accent} />
+          <View style={styles.flex1}>
+            <Text style={styles.replyWho}>Replying to {replying.who}</Text>
+            <Text style={styles.replyText} numberOfLines={1}>
+              {replying.text}
+            </Text>
+          </View>
+          <Pressable onPress={onCancelReply} hitSlop={10} accessibilityLabel="Cancel reply">
             <MaterialCommunityIcons name="close" size={18} color={colors.textMuted} />
           </Pressable>
         </Animated.View>
@@ -408,6 +424,26 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: fontSize.sm,
     fontWeight: "700",
+  },
+  replyBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: spacing.sm,
+    borderLeftColor: colors.accent,
+    borderLeftWidth: 3,
+    backgroundColor: colors.card,
+    borderRadius: radius.sm,
+  },
+  replyWho: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  replyText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
   },
   error: {
     color: colors.danger,

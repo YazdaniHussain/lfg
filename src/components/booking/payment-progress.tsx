@@ -15,17 +15,15 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { tapLight } from "@/lib/haptics";
 import { formatRupees } from "@/lib/pricing";
 
-export const FAKE_PAYMENT_MS = 1000;
-
-// Full-screen "Processing payment..." with a bar that fills in 1 second
-// and a softly pulsing card icon. Payment is simulated (see CLAUDE.md).
+// Full-screen "Waiting for payment..." while Razorpay's checkout is open and
+// our server confirms it: a bar that keeps sliding and a softly pulsing icon.
 export function PaymentProgress({ amount }: { amount: number }) {
   const fill = useSharedValue(0);
   const pulse = useSharedValue(1);
 
   useEffect(() => {
     tapLight(); // phones: a small tap as payment starts
-    fill.set(withTiming(1, { duration: FAKE_PAYMENT_MS, easing: Easing.inOut(Easing.quad) }));
+    fill.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.quad) }), -1, true));
     pulse.set(withRepeat(withSequence(withTiming(1.12, { duration: 350 }), withTiming(1, { duration: 350 })), -1));
   }, [fill, pulse]);
 
@@ -37,12 +35,12 @@ export function PaymentProgress({ amount }: { amount: number }) {
       <Animated.View style={[styles.iconCircle, iconStyle]}>
         <MaterialCommunityIcons name="credit-card-fast-outline" size={44} color={colors.onAccent} />
       </Animated.View>
-      <Text style={styles.title}>Processing payment...</Text>
+      <Text style={styles.title}>Waiting for payment...</Text>
       <Text style={styles.amount}>{formatRupees(amount)}</Text>
       <View style={styles.track}>
         <Animated.View style={[styles.bar, barStyle]} />
       </View>
-      <Text style={styles.note}>Demo payment. No real money is charged.</Text>
+      <Text style={styles.note}>Secure payment by Razorpay (test mode: no real money). Don&apos;t close the app.</Text>
     </Animated.View>
   );
 }

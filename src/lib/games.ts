@@ -1,3 +1,4 @@
+import { sendRefundsNow } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
 
@@ -84,6 +85,7 @@ export function canCancel(game: MyGame, now = Date.now()): boolean {
 export async function cancelBooking(bookingId: string): Promise<"cancelled" | "game_cancelled"> {
   const { data, error } = await supabase.rpc("cancel_booking", { p_booking_id: bookingId });
   if (error) throw new Error(error.message);
+  sendRefundsNow(); // the refund (minus any fee) goes back through Razorpay
   return data as "cancelled" | "game_cancelled";
 }
 
