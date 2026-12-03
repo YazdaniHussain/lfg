@@ -41,6 +41,7 @@ import {
 } from "@/lib/story-layout";
 import {
   AUDIENCE_LABEL,
+  STORY_HOURS,
   deleteDraft,
   fetchDrafts,
   fetchMyStoryLists,
@@ -455,8 +456,8 @@ export default function NewStoryScreen() {
       {tool === "share" ? (
         <ShareSheet
           onClose={() => setTool(null)}
-          onShare={async (caption, audience, listId) => {
-            await postLayoutStory({ me, layout, caption, audience, listId, draftId });
+          onShare={async ({ caption, audience, listId, hours, liveComments }) => {
+            await postLayoutStory({ me, layout, caption, audience, listId, draftId, hours, liveComments });
             buzzSuccess();
             router.back();
           }}
@@ -474,19 +475,17 @@ function Tool({ icon, label, onPress }: { icon: IconName; label: string; onPress
   );
 }
 
-// Caption + who can see it, then Share.
-function ShareSheet({
-  onClose,
-  onShare,
-}: {
-  onClose: () => void;
-  onShare: (caption: string, audience: Audience, listId: string | null) => Promise<void>;
-}) {
+type ShareChoice = { caption: string; audience: Audience; listId: string | null; hours: number; liveComments: boolean };
+
+// Caption, who can see it, how long it stays up, live comments, then Share.
+function ShareSheet({ onClose, onShare }: { onClose: () => void; onShare: (choice: ShareChoice) => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [caption, setCaption] = useState("");
   const [audience, setAudience] = useState<Audience>("followers");
   const [lists, setLists] = useState<StoryList[]>([]);
   const [listId, setListId] = useState<string | null>(null);
+  const [hours, setHours] = useState(24);
+  const [liveComments, setLiveComments] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -506,7 +505,7 @@ function ShareSheet({
     setBusy(true);
     setError(null);
     try {
-      await onShare(caption, audience, listId);
+      await onShare({ caption, audience, listId, hours, liveComments });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't share your story.");
       setBusy(false);
@@ -550,10 +549,26 @@ function ShareSheet({
                   </Pressable>
                 </View>
               ) : (
-                <Text style={styles.hint}>
-                  {audience === "followers" ? "Everyone who follows you." : "Only people you follow."} Gone after 24 hours.
-                </Text>
+                <Text style={styles.hint}>{audience === "followers" ? "Everyone who follows you." : "Only people you follow."}</Text>
               )}
+              {/* how long it stays up + live comments, in one small row each */}
+              <View style={styles.smallRow}>
+                <MaterialCommunityIcons name="timer-outline" size={16} color={colors.textMuted} />
+                {STORY_HOURS.map((h) => (
+                  <Pressable key={h} onPress={() => setHours(h)} style={[styles.mini, hours === h && styles.miniOn]} hitSlop={4}>
+                    <Text style={[styles.miniText, hours === h && styles.miniTextOn]}>{h}h</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable onPress={() => setLiveComments((v) => !v)} style={styles.smallRow} accessibilityRole="switch">
+                <MaterialCommunityIcons
+                  name={liveComments ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"}
+                  size={18}
+                  color={liveComments ? colors.accent : colors.textMuted}
+                />
+                <Text style={styles.miniLabel}>Live comments</Text>
+                <Text style={styles.hint}>· comments float over your story</Text>
+              </Pressable>
               {error ? <Text style={styles.error}>{error}</Text> : null}
               <Pressable style={styles.post} onPress={share} disabled={busy}>
                 {busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.postText}>Share story</Text>}
@@ -800,6 +815,37 @@ const styles = StyleSheet.create({
   },
   segmentTextOn: {
     color: colors.onAccent,
+  },
+  smallRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  mini: {
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  miniOn: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  miniText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  miniTextOn: {
+    color: colors.onAccent,
+    fontWeight: "900",
+  },
+  miniLabel: {
+    color: colors.text,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
   },
   lists: {
     flexDirection: "row",

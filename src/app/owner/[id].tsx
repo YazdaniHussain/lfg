@@ -9,6 +9,8 @@ import { MessageButton } from "@/components/chat/chat-buttons";
 import { Avatar } from "@/components/avatar";
 import { PressableScale } from "@/components/pressable-scale";
 import { Stars } from "@/components/stars";
+import { UserPosts } from "@/components/feed/posts-section";
+import { StoryRing, useStoryRing } from "@/components/stories/story-ring";
 import { SPORT_ICONS, SPORT_LABELS } from "@/constants/sports";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchOwnerProfile, type OwnerProfile } from "@/lib/owner-profile";
@@ -23,6 +25,7 @@ export default function OwnerProfileScreen() {
   const [owner, setOwner] = useState<OwnerProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const story = useStoryRing({ userId: id }); // their story, if I may watch it
 
   useEffect(() => {
     fetchOwnerProfile(id)
@@ -46,9 +49,15 @@ export default function OwnerProfileScreen() {
       <Stack.Screen options={{ title: owner.name }} />
 
       <Appear index={0} style={styles.header}>
-        <View style={styles.avatarRing}>
-          <Avatar path={owner.avatar_path} name={owner.name} size={96} />
-        </View>
+        {story ? (
+          <StoryRing row={story} size={104}>
+            <Avatar path={owner.avatar_path} name={owner.name} size={96} />
+          </StoryRing>
+        ) : (
+          <View style={styles.avatarRing}>
+            <Avatar path={owner.avatar_path} name={owner.name} size={96} />
+          </View>
+        )}
         <Text style={styles.name}>{owner.name}</Text>
         <View style={styles.badgeRow}>
           <View style={styles.rolePill}>
@@ -115,6 +124,12 @@ export default function OwnerProfileScreen() {
             })}
           </View>
         )}
+      </Appear>
+
+      {/* Their posts. */}
+      <Appear index={4} style={styles.section}>
+        <Text style={styles.sectionTitle}>Posts</Text>
+        <UserPosts userId={owner.id} isMe={owner.is_me} />
       </Appear>
     </ScrollView>
   );

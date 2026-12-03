@@ -11,6 +11,8 @@ import { MessageButton } from "@/components/chat/chat-buttons";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { RequirePlayer } from "@/components/require-player";
+import { IconTabs, UserPosts } from "@/components/feed/posts-section";
+import { StoryRing, useStoryRing } from "@/components/stories/story-ring";
 import { ProfilePhotos } from "@/components/reviews/profile-photos";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchPublicProfile, type PublicProfile } from "@/lib/profiles";
@@ -21,7 +23,7 @@ const AVATAR = 96;
 export default function ProfilePageScreen() {
   const { username } = useLocalSearchParams<{ username: string }>();
   return (
-    <RequirePlayer action="view profiles">
+    <RequirePlayer action="view profiles" allowOwners>
       <ProfilePage username={username} />
     </RequirePlayer>
   );
@@ -31,6 +33,8 @@ function ProfilePage({ username }: { username: string }) {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const story = useStoryRing({ username }); // their story, if I may watch it
+  const [grid, setGrid] = useState<"posts" | "photos">("posts");
 
   useEffect(() => {
     fetchPublicProfile(username)
@@ -58,7 +62,9 @@ function ProfilePage({ username }: { username: string }) {
       <Stack.Screen options={{ title: `@${profile.username}` }} />
 
       <View style={styles.header}>
-        <HaloAvatar profile={profile} />
+        <StoryRing row={story} size={AVATAR + 20}>
+          <HaloAvatar profile={profile} />
+        </StoryRing>
         <Appear index={1} style={styles.headerText}>
           <Text style={styles.username}>@{profile.username}</Text>
           {profile.member_since ? <Text style={styles.muted}>On LFG since {profile.member_since}</Text> : null}
@@ -92,7 +98,7 @@ function ProfilePage({ username }: { username: string }) {
       {profile.is_me ? (
         <Appear index={2} style={styles.meRow}>
           <Text style={styles.muted}>
-            {profile.is_private ? "Only you see this. Others see \"This account is private\"." : "This is how other players see you."}
+            {profile.is_private ? 'Only you see this. Others see "This account is private".' : "This is how other players see you."}
           </Text>
           <SmallButton title="Edit profile" onPress={() => router.push("/edit-profile")} />
         </Appear>
@@ -108,8 +114,20 @@ function ProfilePage({ username }: { username: string }) {
         <StatsCard stats={profile.stats} aboutSomeoneElse={!profile.is_me} />
       ) : null}
 
+      {/* Posts | Turf photos. A private account's posts: only for its followers. */}
+      {!hidden || profile.i_follow ? (
+        <IconTabs
+          value={grid}
+          onChange={setGrid}
+          options={[
+            { value: "posts", icon: "grid", label: "Posts" },
+            { value: "photos", icon: "star-outline", label: "Turf photos" },
+          ]}
+        />
+      ) : null}
+      {grid === "posts" && (!hidden || profile.i_follow) ? <UserPosts username={profile.username} isMe={profile.is_me} /> : null}
       {/* Turf photos from this player's reviews, each tagged with its turf. */}
-      {!hidden && profile.photos ? (
+      {grid === "photos" && !hidden && profile.photos ? (
         <ProfilePhotos photos={profile.photos} isMe={profile.is_me} username={profile.username} />
       ) : null}
     </ScrollView>

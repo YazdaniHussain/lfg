@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient as SvgGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from "react-native-svg";
 
+import { ColorBoxSheet, RainbowDot } from "@/components/color-box";
+import { BrushStroke, SizeSlider, strokeTouched, ToolPicker, type Tool } from "@/components/draw/brushes";
 import { StyleBar } from "@/components/stickers/styled/style-bar";
-import { BackgroundView, strokePath } from "@/components/stories/story-canvas";
+import { BackgroundView } from "@/components/stories/story-canvas";
 import { noFocusRing, radius, spacing } from "@/constants/theme";
 import { photoColors, type PhotoColors } from "@/lib/photo-colors";
 import type { StickerStyleId } from "@/lib/sticker-styles";
@@ -256,14 +258,16 @@ function hsl(h: number, sat: number, light: number) {
 
 // ---------- drawing ----------
 const PEN_COLORS = ["#FFFFFF", "#0B0B0B", "#C6FF00", "#FF4FD8", "#3DF2FF", "#FFE14D", "#FF3B4E", "#7A5CFF"];
-const PEN_SIZES = [6, 14, 28];
 
-// Draw with a finger over the whole story. Undo / Done.
+// Draw with a finger over the whole story: Pen / Arrow / Highlighter / Glow /
+// Eraser, a size slider, any colour, Undo / Done.
 export function DrawLayer({ width, strokes, onDone }: { width: number; strokes: Stroke[]; onDone: (strokes: Stroke[]) => void }) {
   const H = width * (DRAW_H / 1000);
   const [lines, setLines] = useState<Stroke[]>(strokes);
   const [color, setColor] = useState(PEN_COLORS[2]);
-  const [size, setSize] = useState(PEN_SIZES[1]);
+  const [size, setSize] = useState(14);
+  const [tool, setTool] = useState<Tool>("pen");
+  const [picking, setPicking] = useState(false); // the "any colour" box
   const current = useRef<number[] | null>(null); // collects points while drawing
   const [live, setLive] = useState<number[] | null>(null); // the same points, to show
 
@@ -276,61 +280,76 @@ export function DrawLayer({ width, strokes, onDone }: { width: number; strokes: 
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderGrant={(e) => {
-          current.current = toPoint(e.nativeEvent.locationX, e.nativeEvent.locationY);
+          const p = toPoint(e.nativeEvent.locationX, e.nativeEvent.locationY);
+          if (tool === "eraser") {
+            setLines((l) => l.filter((s) => !strokeTouched(s, p[0], p[1], size * 1.5)));
+            return;
+          }
+          current.current = p;
           setLive(current.current);
         }}
         onResponderMove={(e) => {
+          const p = toPoint(e.nativeEvent.locationX, e.nativeEvent.locationY);
+          if (tool === "eraser") {
+            setLines((l) => l.filter((s) => !strokeTouched(s, p[0], p[1], size * 1.5)));
+            return;
+          }
           if (!current.current) return;
-          current.current = [...current.current, ...toPoint(e.nativeEvent.locationX, e.nativeEvent.locationY)];
+          current.current = [...current.current, ...p];
           setLive(current.current);
         }}
         onResponderRelease={() => {
           const pts = current.current;
           current.current = null;
           setLive(null);
-          if (pts) setLines((l) => [...l, { color, width: size, points: pts }]);
+          if (pts && tool !== "eraser") setLines((l) => [...l, { color, width: size, points: pts, brush: tool }]);
         }}
       >
         <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 1000 ${DRAW_H}`} pointerEvents="none">
           {lines.map((s, i) => (
-            <Path
-              key={i}
-              d={strokePath(s.points)}
-              stroke={s.color}
-              strokeWidth={s.width}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
+            <BrushStroke key={i} s={s} />
           ))}
-          {live ? (
-            <Path d={strokePath(live)} stroke={color} strokeWidth={size} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          ) : null}
+          {live ? <BrushStroke s={{ color, width: size, points: live, brush: tool === "eraser" ? "pen" : tool }} /> : null}
         </Svg>
       </View>
       <View style={styles.drawBar}>
         <Pressable onPress={() => setLines((l) => l.slice(0, -1))} hitSlop={8}>
           <MaterialCommunityIcons name="undo" size={26} color="#FFFFFF" />
         </Pressable>
-        {PEN_SIZES.map((s) => (
-          <Pressable key={s} onPress={() => setSize(s)} style={[styles.sizeBtn, size === s && styles.sizeBtnOn]}>
-            <View style={{ width: s / 2 + 4, height: s / 2 + 4, borderRadius: 20, backgroundColor: color }} />
-          </Pressable>
-        ))}
+        <SizeSlider value={size} min={4} max={80} color={tool === "eraser" ? "#FFFFFF" : color} onChange={setSize} />
         <Pressable onPress={() => onDone(lines)} style={styles.doneBtn}>
           <Text style={styles.doneText}>Done</Text>
         </Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.penColors} contentContainerStyle={styles.chips}>
-        {PEN_COLORS.map((c) => (
-          <Pressable key={c} onPress={() => setColor(c)} style={[styles.dot, { backgroundColor: c }, color === c && styles.dotOn]} />
+        {/* a colour picked from the box shows first; hold any dot (or tap the rainbow) for every colour */}
+        {(PEN_COLORS.includes(color) ? PEN_COLORS : [color, ...PEN_COLORS]).map((c) => (
+          <Pressable
+            key={c}
+            onPress={() => setColor(c)}
+            onLongPress={() => setPicking(true)}
+            style={[styles.dot, { backgroundColor: c }, color === c && styles.dotOn]}
+          />
         ))}
+        <RainbowDot onPress={() => setPicking(true)} size={30} />
       </ScrollView>
+      <View style={styles.toolRow}>
+        <ToolPicker tool={tool} onTool={setTool} color={color} />
+      </View>
+      <ColorBoxSheet open={picking} onClose={() => setPicking(false)} onPick={setColor} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  toolRow: {
+    position: "absolute",
+    alignSelf: "center",
+    bottom: 66, // just above the colours
+    padding: 4,
+    borderRadius: 22,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
   textScreen: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.72)",

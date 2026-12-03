@@ -47,9 +47,10 @@ export type Story = {
   likes: number | null; // mine only
   layout: Layout | null; // 052: stories made in the editor
   media_paths: string[];
+  live_comments: boolean; // 054: comments float over the story
 };
 
-export type ArchivedStory = Omit<Story, "seen" | "liked"> & { views: number; likes: number };
+export type ArchivedStory = Omit<Story, "seen" | "liked" | "live_comments"> & { views: number; likes: number };
 export type Draft = { id: string; layout: Layout; media_paths: string[]; updated_at: string; expires_at: string };
 
 export type StoryComment = {
@@ -61,7 +62,14 @@ export type StoryComment = {
   created_at: string;
   mine: boolean;
 };
-export type StoryViewer = { user_id: string; name: string; avatar_path: string | null; viewed_at: string; liked: boolean };
+export type StoryViewer = {
+  user_id: string;
+  name: string;
+  avatar_path: string | null;
+  viewed_at: string;
+  liked: boolean;
+  commented: boolean;
+};
 export type StoryList = { id: string; name: string; members: number; usernames: string[] };
 
 export const fetchStoryFeed = () => rpc<FeedRow[]>("get_story_feed").then((r) => r ?? []);
@@ -70,6 +78,9 @@ export const markStoryViewed = (id: string) => rpc<void>("mark_story_viewed", { 
 export const likeStory = (id: string, like: boolean) => rpc<void>("like_story", { p_story_id: id, p_like: like });
 export const commentStory = (id: string, body: string) => rpc<void>("comment_story", { p_story_id: id, p_body: body });
 export const fetchStoryComments = (id: string) => rpc<StoryComment[]>("get_story_comments", { p_story_id: id }).then((r) => r ?? []);
+// 054: a private reply goes to your chat with the story's owner.
+export const replyStory = (id: string, body: string) => rpc<void>("reply_story", { p_story_id: id, p_body: body });
+export const setStoryLiveComments = (id: string, on: boolean) => rpc<void>("set_story_live_comments", { p_story_id: id, p_on: on });
 export const deleteStoryComment = (id: string) => rpc<void>("delete_story_comment", { p_comment_id: id });
 export const fetchStoryViewers = (id: string) => rpc<StoryViewer[]>("get_story_viewers", { p_story_id: id }).then((r) => r ?? []);
 export const fetchMyStoryLists = () => rpc<StoryList[]>("get_my_story_lists").then((r) => r ?? []);
@@ -158,6 +169,15 @@ export function useStoryUrl(path: string | null) {
   return path ? url : null;
 }
 
+// How long a story stays up (24 hours is the most).
+export const STORY_HOURS = [1, 3, 6, 8, 12, 24];
+
+// "Ends in 5h" / "Ends in 40m"
+export function endsIn(expiresAt: string) {
+  const mins = Math.max(0, Math.round((new Date(expiresAt).getTime() - Date.now()) / 60000));
+  return mins >= 60 ? `Ends in ${Math.round(mins / 60)}h` : `Ends in ${mins}m`;
+}
+
 export const AUDIENCE_LABEL: Record<Audience, string> = {
   followers: "All followers",
   following: "People I follow",
@@ -215,6 +235,8 @@ export async function postLayoutStory(p: {
   audience: Audience;
   listId: string | null;
   draftId: string | null;
+  hours: number; // 1-24
+  liveComments: boolean;
 }): Promise<string> {
   const layout = await uploadLayout(p.me, p.layout);
   return rpc<string>("post_story_layout", {
@@ -225,6 +247,8 @@ export async function postLayoutStory(p: {
     p_audience: p.audience,
     p_list_id: p.audience === "list" ? p.listId : null,
     p_draft_id: p.draftId,
+    p_hours: p.hours,
+    p_live_comments: p.liveComments,
   });
 }
 

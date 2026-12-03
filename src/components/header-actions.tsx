@@ -3,26 +3,25 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { BellButton } from "@/components/bell-button";
+import { useAuth } from "@/lib/auth";
 import { colors, spacing } from "@/constants/theme";
 
 type Props = {
-  showSearch: boolean; // players: the "find players" icon
   onMenu?: () => void; // Profile tab: the ☰ menu button, after the bell
 };
 
-// Top-right of every tab: (players) a search icon, the notification bell and,
-// on the Profile tab, the ☰ menu. (Chats have their own tab.)
-export function HeaderActions({ showSearch, onMenu }: Props) {
+// Top-right of every tab: find players, (owners) the feed of posts (players
+// have a Posts tab), the notification bell and, on the Profile tab, the ☰ menu.
+export function HeaderActions({ onMenu }: Props) {
+  const isOwner = useAuth().profile?.role === "owner";
   return (
     <View style={styles.row}>
-      {showSearch ? (
-        <Pressable
-          onPress={() => router.push("/search")}
-          hitSlop={10}
-          style={styles.icon}
-          accessibilityLabel="Find players"
-        >
-          <MaterialCommunityIcons name="account-search-outline" size={24} color={colors.text} />
+      <Pressable onPress={() => router.push("/search")} hitSlop={10} style={styles.icon} accessibilityLabel="Find players">
+        <MaterialCommunityIcons name="account-search-outline" size={24} color={colors.text} />
+      </Pressable>
+      {isOwner ? (
+        <Pressable onPress={() => router.push("/feed")} hitSlop={10} style={styles.icon} accessibilityLabel="Feed">
+          <MaterialCommunityIcons name="image-multiple-outline" size={23} color={colors.text} />
         </Pressable>
       ) : null}
       <BellButton />

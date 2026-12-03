@@ -7,7 +7,7 @@ import { Platform } from "react-native";
 
 import type { StickerStyleId } from "@/lib/sticker-styles";
 
-export type Stroke = { color: string; width: number; points: number[] }; // x,y,x,y... (x 0..1000, y 0..1778)
+export type Stroke = { color: string; width: number; points: number[]; brush?: "pen" | "arrow" | "highlighter" | "glow" }; // x,y,x,y... (x 0..1000, y 0..1778)
 
 export type Background =
   | { kind: "color"; color: string }

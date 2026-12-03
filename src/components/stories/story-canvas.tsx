@@ -4,7 +4,7 @@ import { useEffect, useId } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { BgArt, parseBgKey } from "@/components/chat/chat-backgrounds";
 import {
@@ -22,6 +22,7 @@ import {
 import { useStoryUrl } from "@/lib/stories";
 import type { StickerStyleId } from "@/lib/sticker-styles";
 import { StyleWash } from "@/components/chat/snap-filters";
+import { BrushStroke } from "@/components/draw/brushes";
 import { StyleBackdrop, StyleDecor, StyledText } from "@/components/stories/story-style";
 
 type Props = {
@@ -331,7 +332,8 @@ function VideoPiece({ uri, paused }: { uri: string; paused?: boolean }) {
     if (paused) player.pause();
     else player.play();
   }, [paused, player]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+  // textureView (Android): drawn like a normal view, so live comments can blend with it
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} surfaceType="textureView" />;
 }
 
 export function Drawing({ strokes }: { strokes: Stroke[] }) {
@@ -339,26 +341,10 @@ export function Drawing({ strokes }: { strokes: Stroke[] }) {
   return (
     <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 1000 ${DRAW_H}`} pointerEvents="none">
       {strokes.map((s, i) => (
-        <Path
-          key={i}
-          d={strokePath(s.points)}
-          stroke={s.color}
-          strokeWidth={s.width}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
+        <BrushStroke key={i} s={s} />
       ))}
     </Svg>
   );
-}
-
-export function strokePath(points: number[]) {
-  if (points.length < 2) return "";
-  let d = `M${points[0]} ${points[1]}`;
-  for (let i = 2; i < points.length; i += 2) d += ` L${points[i]} ${points[i + 1]}`;
-  if (points.length === 2) d += ` L${points[0] + 0.1} ${points[1]}`; // a dot
-  return d;
 }
 
 const styles = StyleSheet.create({

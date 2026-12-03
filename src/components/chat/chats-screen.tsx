@@ -1,11 +1,13 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
 import { Avatar } from "@/components/avatar";
 import { ChatRowActions } from "@/components/chat/chat-row-actions";
+import { FavRowBackdrop } from "@/components/chat/fav-row-themes";
+import { FavAvatarRing, FavStar } from "@/components/chat/fav-star";
 import { StoriesBar } from "@/components/stories/stories-bar";
 import { EmptyState } from "@/components/empty-state";
 import { PrimaryButton } from "@/components/form/primary-button";
@@ -17,7 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchChats, useChat, type ChatSummary } from "@/lib/chat";
 import { timeAgo } from "@/lib/notification-types";
 
-type Filter = "all" | "favourites" | "groups" | "turfs" | "people" | "requests";
+type Filter = "all" | "favourites" | "groups" | "turfs" | "requests";
 
 // The Chats tab (players and owners): official turf chats + everyday chats
 // with friends, and message requests, like Instagram.
@@ -68,16 +70,14 @@ export function ChatsScreen() {
           ? inbox.filter((c) => c.other_kind === "group")
           : filter === "turfs"
             ? inbox.filter((c) => c.turf_name)
-            : filter === "people"
-              ? inbox.filter((c) => !c.turf_name && c.other_kind !== "group")
-              : inbox;
+            : inbox;
 
+  // Short enough to fit on one line: All · ★ (favourites) · Groups · Turfs · Requests.
   const FILTERS: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "favourites", label: "★" },
     { value: "groups", label: "Groups" },
     { value: "turfs", label: "Turfs" },
-    { value: "people", label: "People" },
     { value: "requests", label: requests ? `Requests ${requests}` : "Requests" },
   ];
 
@@ -85,16 +85,17 @@ export function ChatsScreen() {
     <View style={styles.screen}>
       {/* stories: yours first, then people you follow */}
       <StoriesBar />
+      {/* one line: the filters slide sideways, New message stays at the end */}
       <View style={styles.top}>
-        <View style={styles.filters}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filters} contentContainerStyle={styles.filterRow}>
           {FILTERS.map((f) => (
             <PressableScale key={f.value} onPress={() => setFilter(f.value)} style={[styles.chip, filter === f.value && styles.chipOn]}>
               <Text style={[styles.chipText, filter === f.value && styles.chipTextOn]}>{f.label}</Text>
             </PressableScale>
           ))}
-        </View>
+        </ScrollView>
         <PressableScale onPress={() => router.push("/new-chat")} style={styles.newButton} accessibilityLabel="New message">
-          <MaterialCommunityIcons name="pencil-plus-outline" size={22} color={colors.onAccent} />
+          <MaterialCommunityIcons name="pencil-plus-outline" size={18} color={colors.onAccent} />
         </PressableScale>
       </View>
 
@@ -175,12 +176,20 @@ export function ChatsScreen() {
 export function ChatRow({ item, onLongPress }: { item: ChatSummary; onLongPress?: (c: ChatSummary) => void }) {
   return (
     <PressableScale
-      style={[styles.row, item.unread > 0 && styles.rowUnread]}
+      style={[styles.row, item.unread > 0 && styles.rowUnread, item.favorite && styles.rowFav]}
       onPress={() => router.push({ pathname: "/chat/[id]", params: { id: item.id } })}
       onLongPress={onLongPress ? () => onLongPress(item) : undefined}
       delayLongPress={350}
     >
-      <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
+      {/* favourites: the app icon's style behind the row, with a shimmer */}
+      {item.favorite ? <FavRowBackdrop /> : null}
+      {item.favorite ? (
+        <FavAvatarRing size={52}>
+          <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
+        </FavAvatarRing>
+      ) : (
+        <Avatar path={item.avatar_path} name={item.title.replace(/^@/, "")} size={52} />
+      )}
       <View style={styles.flex1}>
         <View style={styles.topLine}>
           <Text style={[styles.title, item.unread > 0 && styles.titleUnread]} numberOfLines={1}>
@@ -204,6 +213,8 @@ export function ChatRow({ item, onLongPress }: { item: ChatSummary; onLongPress?
           {item.last_message}
         </Text>
       </View>
+      {/* favourites: a star on the right (its look follows your app icon) */}
+      {item.favorite ? <FavStar size={18} /> : null}
       {item.unread > 0 ? (
         <View style={[styles.badge, item.muted && styles.badgeMuted]}>
           <Text style={styles.badgeText}>{item.unread > 9 ? "9+" : item.unread}</Text>
@@ -245,17 +256,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.lg,
+    paddingTop: spacing.xs,
   },
   filters: {
     flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexGrow: 1,
+  },
+  filterRow: {
     gap: spacing.xs,
+    alignItems: "center",
   },
   chip: {
-    paddingVertical: 6,
+    paddingVertical: 5,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderColor: colors.border,
@@ -275,15 +289,16 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   newButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   list: {
     padding: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.sm,
   },
   cta: {
@@ -298,6 +313,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.lg,
     padding: spacing.md,
+  },
+  rowFav: {
+    borderColor: colors.accent,
+    borderWidth: 1.5,
   },
   rowUnread: {
     borderColor: colors.accent,

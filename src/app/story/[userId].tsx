@@ -8,7 +8,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +19,9 @@ import Animated, {
   cancelAnimation,
   Easing,
   FadeIn,
+  FadeInDown,
+  FadeOut,
+  LinearTransition,
   SlideInDown,
   useAnimatedStyle,
   useSharedValue,
@@ -32,19 +34,21 @@ import { Avatar } from "@/components/avatar";
 import { StoryCanvas } from "@/components/stories/story-canvas";
 import { CANVAS_RATIO } from "@/lib/story-layout";
 import { fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
-import { openChatWithPlayer, sendChatMessage } from "@/lib/chat";
 import { buzzSuccess, tapLight } from "@/lib/haptics";
 import { timeAgo } from "@/lib/notification-types";
 import {
   commentStory,
   deleteStory,
   deleteStoryComment,
+  endsIn,
   fetchStoryComments,
   fetchStoryFeed,
   fetchStoryViewers,
   fetchUserStories,
   likeStory,
   markStoryViewed,
+  replyStory,
+  setStoryLiveComments,
   useStoryUrl,
   type Story,
   type StoryComment,
@@ -56,7 +60,8 @@ const LIME = "#C6FF00";
 
 // Watch one person's stories: progress bars, tap right / left for next /
 // back, hold to pause. Others: reply privately, like, comment. Yours: who
-// viewed and liked, comments, delete. After the last story, the next person.
+// viewed (likers first) and comments in one sheet, live comments, delete.
+// After the last story, the next person.
 export default function StoryScreen() {
   const p = useLocalSearchParams<{ userId: string; name?: string; avatar?: string; next?: string }>();
   const insets = useSafeAreaInsets();
@@ -64,11 +69,12 @@ export default function StoryScreen() {
   const [stories, setStories] = useState<Story[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [held, setHeld] = useState(false); // finger down
-  const [sheet, setSheet] = useState<null | "comments" | "viewers" | "menu">(null);
+  const [sheet, setSheet] = useState<null | "comments" | "activity" | "menu">(null);
   const [typing, setTyping] = useState(false);
   const [reply, setReply] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // media loaded
+  const [barH, setBarH] = useState(90); // the bottom bar's height (live comments sit above it)
   const isMine = owner.name === "Your story";
   const story = stories?.[idx] ?? null;
   const paused = held || sheet !== null || typing || !ready;
@@ -153,14 +159,21 @@ export default function StoryScreen() {
     setReply("");
     setTyping(false);
     try {
-      const conv = await openChatWithPlayer(owner.name.replace(/^@/, ""));
-      await sendChatMessage(conv, { kind: "text", body: `↩️ Replied to your story: ${text}` });
+      await replyStory(story.id, text);
       buzzSuccess();
       setNote("Sent to your chat");
       setTimeout(() => setNote(null), 1800);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Couldn't send.");
     }
+  }
+
+  async function toggleLive() {
+    if (!story) return;
+    const on = !story.live_comments;
+    setStories((list) => list?.map((s) => (s.id === story.id ? { ...s, live_comments: on } : s)) ?? list);
+    setSheet(null);
+    await setStoryLiveComments(story.id, on).catch(() => undefined);
   }
 
   if (!stories || !story) {
@@ -172,7 +185,8 @@ export default function StoryScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    // "padding" on both phones: the keyboard pushes the bottom bar (reply box) up
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       {/* the photo / video; tap left = back, right = next, hold = pause */}
       <Pressable
         style={StyleSheet.absoluteFill}
@@ -183,6 +197,8 @@ export default function StoryScreen() {
       >
         <StoryMedia key={story.id} story={story} paused={paused} onReady={() => setReady(true)} />
       </Pressable>
+
+      {story.live_comments && !typing ? <LiveComments key={story.id} storyId={story.id} bottom={barH} /> : null}
 
       {/* progress bars + who */}
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -198,7 +214,10 @@ export default function StoryScreen() {
           <Text style={styles.whoName} numberOfLines={1}>
             {owner.name}
           </Text>
-          <Text style={styles.whoTime}>{timeAgo(story.created_at)}</Text>
+          <Text style={styles.whoTime}>
+            {timeAgo(story.created_at)}
+            {isMine ? ` · ${endsIn(story.expires_at)}` : ""}
+          </Text>
           {isMine ? (
             <Text style={styles.audience}>
               · {story.audience === "list" ? (story.list_name ?? "List") : story.audience === "following" ? "People I follow" : "Followers"}
@@ -216,8 +235,12 @@ export default function StoryScreen() {
         </View>
       </View>
 
-      {/* caption + actions */}
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]} pointerEvents="box-none">
+      {/* caption + actions: in the normal flow at the bottom, so the keyboard lifts them */}
+      <View
+        style={[styles.bottom, { paddingBottom: typing ? spacing.sm : insets.bottom + spacing.md }]}
+        pointerEvents="box-none"
+        onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+      >
         {story.caption ? (
           <Animated.View entering={FadeIn.duration(200)} style={styles.caption}>
             <Text style={styles.captionText}>{story.caption}</Text>
@@ -226,34 +249,35 @@ export default function StoryScreen() {
         {note ? <Text style={styles.note}>{note}</Text> : null}
         {isMine ? (
           <View style={styles.actions}>
-            <Pressable style={styles.pill} onPress={() => setSheet("viewers")}>
-              <MaterialCommunityIcons name="eye-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.pillText}>
-                {story.views ?? 0} · ❤️ {story.likes ?? 0}
-              </Text>
-            </Pressable>
-            <Pressable style={styles.pill} onPress={() => setSheet("comments")}>
-              <MaterialCommunityIcons name="comment-outline" size={18} color="#FFFFFF" />
+            {/* one small pill: views · likes · comments, opens the activity sheet */}
+            <Pressable style={styles.pill} onPress={() => setSheet("activity")} accessibilityLabel="Viewers and comments">
+              <MaterialCommunityIcons name="eye-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.pillText}>{story.views ?? 0}</Text>
+              <MaterialCommunityIcons name="heart" size={15} color="#FF3B6B" />
+              <Text style={styles.pillText}>{story.likes ?? 0}</Text>
+              <MaterialCommunityIcons name="comment-outline" size={15} color="#FFFFFF" />
               <Text style={styles.pillText}>{story.comments}</Text>
             </Pressable>
+            {story.live_comments ? (
+              <Animated.View entering={ZoomIn.duration(200)} style={styles.liveBadge}>
+                <Text style={styles.liveBadgeText}>LIVE COMMENTS</Text>
+              </Animated.View>
+            ) : null}
           </View>
         ) : (
           <View style={styles.actions}>
-            {owner.name.startsWith("@") ? (
-              <TextInput
-                value={reply}
-                onChangeText={setReply}
-                onFocus={() => setTyping(true)}
-                onBlur={() => setTyping(false)}
-                onSubmitEditing={sendReply}
-                placeholder="Reply privately..."
-                placeholderTextColor="rgba(255,255,255,0.7)"
-                returnKeyType="send"
-                style={[styles.replyInput, noFocusRing]}
-              />
-            ) : (
-              <View style={styles.flex1} />
-            )}
+            <TextInput
+              value={reply}
+              onChangeText={setReply}
+              onFocus={() => setTyping(true)}
+              onBlur={() => setTyping(false)}
+              onSubmitEditing={sendReply}
+              placeholder="Reply privately..."
+              placeholderTextColor="rgba(255,255,255,0.7)"
+              returnKeyType="send"
+              maxLength={500}
+              style={[styles.replyInput, noFocusRing]}
+            />
             {reply.trim() ? (
               <Pressable onPress={sendReply} hitSlop={8} accessibilityLabel="Send reply">
                 <MaterialCommunityIcons name="send" size={26} color={LIME} />
@@ -286,10 +310,18 @@ export default function StoryScreen() {
           onCount={(n) => setStories((l) => l?.map((s) => (s.id === story.id ? { ...s, comments: n } : s)) ?? l)}
         />
       </Sheet>
-      <Sheet open={sheet === "viewers"} onClose={() => setSheet(null)} title="Viewers">
-        <Viewers storyId={story.id} />
+      <Sheet open={sheet === "activity"} onClose={() => setSheet(null)} title="Activity">
+        <Activity story={story} onCount={(n) => setStories((l) => l?.map((s) => (s.id === story.id ? { ...s, comments: n } : s)) ?? l)} />
       </Sheet>
       <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title="Your story">
+        <Pressable style={styles.menuItem} onPress={toggleLive}>
+          <MaterialCommunityIcons
+            name={story.live_comments ? "comment-off-outline" : "comment-text-multiple-outline"}
+            size={22}
+            color="#FFFFFF"
+          />
+          <Text style={styles.menuText}>{story.live_comments ? "Turn off live comments" : "Show comments live on the story"}</Text>
+        </Pressable>
         <Pressable
           style={styles.menuItem}
           onPress={async () => {
@@ -357,14 +389,17 @@ function StoryVideo({ url, paused, onReady }: { url: string; paused: boolean; on
     if (paused) player.pause();
     else player.play();
   }, [paused, player]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />;
+  // textureView (Android): drawn like a normal view, so live comments can blend with it
+  return (
+    <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} surfaceType="textureView" />
+  );
 }
 
 function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <KeyboardAvoidingView style={styles.flex1} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose}>
           <Animated.View entering={SlideInDown.duration(220)} style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
             <Pressable>
@@ -375,6 +410,118 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
         </Pressable>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+// Mine: Viewers (likers first) | Comments, on one small sliding bar.
+function Activity({ story, onCount }: { story: Story; onCount: (n: number) => void }) {
+  const [tab, setTab] = useState<"viewers" | "comments">("viewers");
+  return (
+    <View style={styles.gap}>
+      <MiniTabs
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "viewers", label: `Viewers · ${story.views ?? 0}` },
+          { value: "comments", label: `Comments · ${story.comments}` },
+        ]}
+      />
+      {tab === "viewers" ? (
+        <Viewers storyId={story.id} onShowComments={() => setTab("comments")} />
+      ) : (
+        <Comments storyId={story.id} canModerate onCount={onCount} />
+      )}
+    </View>
+  );
+}
+
+// A slim dark bar; a pill slides under the chosen tab.
+function MiniTabs<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  const [width, setWidth] = useState(0);
+  const one = options.length ? width / options.length : 0;
+  const x = useSharedValue(0);
+  const index = options.findIndex((o) => o.value === value);
+  useEffect(() => {
+    x.set(withTiming(index * one, { duration: 220, easing: Easing.out(Easing.cubic) }));
+  }, [index, one, x]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  return (
+    <View style={styles.tabs} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.tabPill, { width: one }, pill]} />
+      {options.map((o) => (
+        <Pressable key={o.value} style={styles.tab} onPress={() => onChange(o.value)}>
+          <Text style={[styles.tabText, o.value === value && styles.tabTextOn]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const LIVE_ROW = 40; // height of one live comment line
+const LIVE_SHOWN = 4; // how many float at once
+
+// Comments floating over the story, like a live stream. They play in one by
+// one (the newest few), and new ones arrive every 5 seconds.
+// The colour trick: each line uses mixBlendMode "difference" = white minus the
+// picture behind it, so every pixel of every letter is the opposite colour of
+// what's under it (dark on light, light on dark). For that, the lines must be
+// direct children of the screen (a fragment), next to the photo.
+function LiveComments({ storyId, bottom }: { storyId: string; bottom: number }) {
+  const [all, setAll] = useState<StoryComment[]>([]);
+  const [shown, setShown] = useState(-1); // how many have floated in (-1 = not loaded)
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      fetchStoryComments(storyId)
+        .then((rows) => {
+          if (!alive) return;
+          setAll(rows);
+          // first load: skip old ones, play only the last few
+          setShown((n) => (n < 0 ? Math.max(0, rows.length - LIVE_SHOWN - 2) : n));
+        })
+        .catch(() => undefined);
+    load();
+    const t = setInterval(load, 5000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [storyId]);
+
+  // one more comment floats in every 0.9 s until all have
+  useEffect(() => {
+    if (shown < 0 || shown >= all.length) return;
+    const t = setTimeout(() => setShown((n) => n + 1), 900);
+    return () => clearTimeout(t);
+  }, [shown, all.length]);
+
+  const visible = all.slice(Math.max(0, shown - LIVE_SHOWN), Math.max(0, shown));
+  return (
+    <>
+      {visible.map((c, i) => (
+        <Animated.View
+          key={c.id}
+          entering={FadeInDown.duration(260)}
+          exiting={FadeOut.duration(200)}
+          layout={LinearTransition.duration(260)}
+          pointerEvents="none"
+          style={[styles.live, { bottom: bottom + spacing.sm + (visible.length - 1 - i) * LIVE_ROW }]}
+        >
+          <Text style={styles.liveText} numberOfLines={2}>
+            <Text style={styles.liveName}>{c.name}</Text> {c.body}
+          </Text>
+        </Animated.View>
+      ))}
+    </>
   );
 }
 
@@ -453,7 +600,7 @@ function Comments({ storyId, canModerate, onCount }: { storyId: string; canModer
   );
 }
 
-function Viewers({ storyId }: { storyId: string }) {
+function Viewers({ storyId, onShowComments }: { storyId: string; onShowComments: () => void }) {
   const [list, setList] = useState<StoryViewer[] | null>(null);
   useEffect(() => {
     fetchStoryViewers(storyId)
@@ -474,6 +621,11 @@ function Viewers({ storyId }: { storyId: string }) {
             <Text style={styles.personName}>{item.name}</Text>
             <Text style={styles.muted}>{timeAgo(item.viewed_at)}</Text>
           </View>
+          {item.commented ? (
+            <Pressable onPress={onShowComments} hitSlop={8} accessibilityLabel="See comments">
+              <MaterialCommunityIcons name="comment-text-outline" size={19} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
           {item.liked ? <MaterialCommunityIcons name="heart" size={20} color="#FF3B6B" /> : null}
         </View>
       )}
@@ -484,6 +636,7 @@ function Viewers({ storyId }: { storyId: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    justifyContent: "flex-end", // the bottom bar sits at the bottom
     backgroundColor: "#000000",
   },
   center: {
@@ -542,10 +695,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   bottom: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingHorizontal: spacing.md,
     gap: spacing.sm,
   },
@@ -593,7 +742,7 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: "rgba(0,0,0,0.55)",
     borderRadius: radius.pill,
     paddingVertical: spacing.sm,
@@ -602,6 +751,68 @@ const styles = StyleSheet.create({
   pillText: {
     color: "#FFFFFF",
     fontWeight: "800",
+  },
+  liveBadge: {
+    backgroundColor: "#FF3B6B",
+    borderRadius: radius.pill,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  liveBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  live: {
+    position: "absolute",
+    left: spacing.md,
+    right: 72,
+    height: LIVE_ROW,
+    justifyContent: "flex-end",
+    mixBlendMode: "difference",
+  },
+  liveText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  liveName: {
+    fontWeight: "900",
+  },
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderRadius: radius.pill,
+    padding: 0,
+    height: 32,
+  },
+  tabPill: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabText: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  tabTextOn: {
+    color: "#FFFFFF",
+    fontWeight: "900",
+  },
+  menuText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: fontSize.md,
   },
   backdrop: {
     flex: 1,

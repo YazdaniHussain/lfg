@@ -72,7 +72,7 @@ function Claim({ code }: { code: string }) {
     if (preview.i_am_in) {
       return (
         <Message text="You're already in this game.">
-          <PrimaryButton title="Open My games" onPress={() => router.replace("/my-games")} />
+          <PrimaryButton title="Open My games" onPress={() => router.replace("/games")} />
         </Message>
       );
     }
@@ -92,11 +92,7 @@ function Claim({ code }: { code: string }) {
 
       <Appear index={1} style={styles.card}>
         <Text style={styles.cardLabel}>PLAYERS IN THIS BOOKING</Text>
-        <PlayerDots
-          players={preview.players}
-          joined={joined}
-          highlight={claimedBookingId ? preview.joined : null}
-        />
+        <PlayerDots players={preview.players} joined={joined} highlight={claimedBookingId ? preview.joined : null} />
         <Text style={styles.muted}>
           {joined} of {preview.players} on LFG
           {!claimedBookingId && openSpots > 0 ? ` · ${openSpots} still open` : ""}
@@ -107,9 +103,7 @@ function Claim({ code }: { code: string }) {
       {claimedBookingId ? (
         <Animated.View entering={FadeIn.delay(300).duration(300)} style={styles.section}>
           <Text style={styles.done}>You&apos;re in! 🎉</Text>
-          <Text style={styles.mutedCentre}>
-            It&apos;s in your My games now, and you&apos;ll hear if it&apos;s cancelled.
-          </Text>
+          <Text style={styles.mutedCentre}>It&apos;s in your My games now, and you&apos;ll hear if it&apos;s cancelled.</Text>
           <PrimaryButton
             title="Open my pass"
             onPress={() => router.replace({ pathname: "/pass/[bookingId]", params: { bookingId: claimedBookingId } })}

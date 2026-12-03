@@ -20,7 +20,7 @@ export function StoriesBar() {
       fetchStoryFeed()
         .then(setFeed)
         .catch(() => setFeed([]));
-    }, []),
+    }, [])
   );
 
   const mine = feed.find((f) => f.is_me);
@@ -40,7 +40,7 @@ export function StoriesBar() {
     });
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bar} contentContainerStyle={styles.row}>
       {/* Your story */}
       <Animated.View entering={ZoomIn.duration(250)} style={styles.item}>
         <Pressable
@@ -85,6 +85,9 @@ export function StoriesBar() {
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    flexGrow: 0, // only as tall as the rings (it used to stretch when the chat list was short)
+  },
   row: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,

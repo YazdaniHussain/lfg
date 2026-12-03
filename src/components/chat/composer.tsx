@@ -2,21 +2,33 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentRef } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { Easing, FadeIn, SlideInDown } from "react-native-reanimated";
 
-import { DrawingCanvas } from "@/components/chat/drawing";
 import { GifPicker } from "@/components/chat/gif-picker";
 import { PhotoStickerMaker } from "@/components/chat/photo-sticker";
+import { OrbitMenu } from "@/components/chat/plus-menu";
 import { PollMaker } from "@/components/chat/poll";
+import { ScheduledBar, SpecialMessageSheet } from "@/components/chat/special-message";
+import { currentLocation, GiftMaker } from "@/components/chat/chat-extras";
+import { VoiceRecorder } from "@/components/chat/voice";
 import { StickerPanel } from "@/components/chat/sticker-panel";
 import type { BarTheme } from "@/components/chat/girly-themes";
 import { InAppCamera, type Shot } from "@/components/chat/in-app-camera";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
-import { CHAT_FILE_TYPES, uploadChatMedia, type ChatMessage, type OutgoingMessage, type SnapStamp } from "@/lib/chat";
+import {
+  CHAT_FILE_TYPES,
+  scheduleGift,
+  sendChatExtra,
+  uploadChatMedia,
+  type ChatMessage,
+  type MessageEffect,
+  type OutgoingMessage,
+  type SnapStamp,
+} from "@/lib/chat";
 import { pitchReportStamp, shrinkPhoto } from "@/lib/chat-media-prep";
 import { clearPendingCapture, savePendingCapture, type CaptureKind } from "@/lib/pending-capture";
 import { fetchMyGames, groupOf, type MyGame } from "@/lib/games";
@@ -38,6 +50,8 @@ type Props = {
   replying?: { who: string; text: string } | null; // the message being replied to
   onCancelReply?: () => void;
   look?: BarTheme | null; // the chat theme's colours for this bar (null = the app's normal look)
+  onEffectSent?: (messageId: string, effect: MessageEffect) => void; // play it here straight away
+  onDraw?: () => void; // start live drawing over the chat
 };
 
 // The bottom of a chat: text box, send, and "+" for everything else.
@@ -53,13 +67,26 @@ export function Composer({
   replying,
   onCancelReply,
   look,
+  onEffectSent,
+  onDraw,
 }: Props) {
   const [text, setText] = useState("");
   const [panel, setPanel] = useState<Panel>(null);
-  const [drawing, setDrawing] = useState(false);
   const [camera, setCamera] = useState<null | "photo" | "snap">(null);
   const [makingSticker, setMakingSticker] = useState(false);
   const [makingPoll, setMakingPoll] = useState(false);
+  const [special, setSpecial] = useState(false); // the Special message sheet
+  const plusRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null); // the "+" centre on screen
+  function openOrbit() {
+    plusRef.current?.measureInWindow((x, y, w, h) => {
+      setAnchor({ x: x + w / 2, y: y + h / 2 });
+      setPanel("menu");
+    });
+  }
+  const [recording, setRecording] = useState(false); // the voice note recorder
+  const [wrapping, setWrapping] = useState(false); // the gift / letter / capsule / secret maker
+  const [scheduledVersion, setScheduledVersion] = useState(0);
   const [stamp, setStamp] = useState<SnapStamp | undefined>(undefined);
   const [uploading, setUploading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +217,20 @@ export function Composer({
     }
   }
 
+  // Where I am right now, as a little map card (only when I tap it).
+  async function shareLocation() {
+    setPanel(null);
+    setError(null);
+    setUploading("Finding where you are...");
+    try {
+      await sendChatExtra(conversationId, "location", await currentLocation());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't share your location.");
+    } finally {
+      setUploading(null);
+    }
+  }
+
   async function quick(m: OutgoingMessage) {
     setPanel(null);
     setError(null);
@@ -212,7 +253,7 @@ export function Composer({
       label: "Draw",
       onPress: () => {
         setPanel(null);
-        setDrawing(true);
+        onDraw?.(); // live drawing over the chat (both people see it)
       },
     },
     { icon: "camera-iris", label: "Pitch Report", onPress: () => openCamera("snap") },
@@ -233,6 +274,31 @@ export function Composer({
       },
     },
     { icon: "ticket-confirmation-outline", label: "My booking", onPress: () => setPanel("booking") },
+    {
+      icon: "microphone-outline",
+      label: "Voice",
+      onPress: () => {
+        setPanel(null);
+        setRecording(true);
+      },
+    },
+    { icon: "map-marker-outline", label: "Location", onPress: shareLocation },
+    {
+      icon: "gift-outline",
+      label: "Gift",
+      onPress: () => {
+        setPanel(null);
+        setWrapping(true);
+      },
+    },
+    {
+      icon: "star-shooting-outline",
+      label: "Special",
+      onPress: () => {
+        setPanel(null);
+        setSpecial(true);
+      },
+    },
   ];
   const MENU = ALL_ITEMS;
 
@@ -276,16 +342,21 @@ export function Composer({
         </View>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {/* your scheduled messages in this chat (only you see them) */}
+      <ScheduledBar conversationId={conversationId} version={scheduledVersion} look={look} />
 
       <View style={styles.row}>
         {!editing ? (
-          <PressableScale
-            onPress={() => setPanel("menu")}
-            style={[styles.plus, look && { borderColor: look.accent, backgroundColor: look.field }]}
-            accessibilityLabel="Send something else"
-          >
-            <MaterialCommunityIcons name="plus" size={24} color={look ? look.accent : colors.accent} />
-          </PressableScale>
+          // (wrapped in a plain View so its spot on screen can be measured for the orbit menu)
+          <View ref={plusRef} collapsable={false}>
+            <PressableScale
+              onPress={openOrbit}
+              style={[styles.plus, look && { borderColor: look.accent, backgroundColor: look.field }]}
+              accessibilityLabel="Send something else"
+            >
+              <MaterialCommunityIcons name="plus" size={24} color={look ? look.accent : colors.accent} />
+            </PressableScale>
+          </View>
         ) : null}
         <TextInput
           value={text}
@@ -298,6 +369,8 @@ export function Composer({
         />
         <PressableScale
           onPress={sendText}
+          onLongPress={editing ? undefined : () => setSpecial(true)} // hold Send: effects + schedule
+          delayLongPress={350}
           disabled={!text.trim()}
           style={[styles.send, look && { backgroundColor: look.accent }, !text.trim() && styles.sendOff]}
           accessibilityLabel="Send"
@@ -307,27 +380,23 @@ export function Composer({
       </View>
 
       {/* "+" sheet: the menu, or the GIF / sticker / booking pickers */}
-      <Modal visible={panel !== null} transparent animationType="none" statusBarTranslucent onRequestClose={() => setPanel(null)}>
+      {/* "+": the options fan out of the button in orbits */}
+      <OrbitMenu open={panel === "menu"} anchor={anchor} items={MENU} onClose={() => setPanel((p) => (p === "menu" ? null : p))} />
+
+      <Modal
+        visible={panel !== null && panel !== "menu"}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={() => setPanel(null)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setPanel(null)}>
           <Animated.View
             entering={SlideInDown.duration(240).easing(Easing.out(Easing.cubic))}
             style={[styles.sheet, { paddingBottom: spacing.lg + bottomSpace }]}
           >
             <Pressable>
-              {panel === "menu" ? (
-                <View style={styles.grid}>
-                  {MENU.map((item, i) => (
-                    <Animated.View key={item.label} entering={FadeIn.delay(i * 25).duration(180)} style={styles.cell}>
-                      <PressableScale onPress={item.onPress} style={styles.cellButton}>
-                        <View style={styles.cellIcon}>
-                          <MaterialCommunityIcons name={item.icon} size={26} color={colors.accent} />
-                        </View>
-                        <Text style={styles.cellText}>{item.label}</Text>
-                      </PressableScale>
-                    </Animated.View>
-                  ))}
-                </View>
-              ) : panel === "gif" ? (
+              {panel === "gif" ? (
                 <GifPicker onPick={(g) => quick({ kind: "gif", gif_url: g.url, width: g.width, height: g.height })} />
               ) : panel === "sticker" ? (
                 <StickerPanel
@@ -345,6 +414,45 @@ export function Composer({
           </Animated.View>
         </Pressable>
       </Modal>
+
+      <VoiceRecorder
+        open={recording}
+        bottomSpace={bottomSpace}
+        onClose={() => setRecording(false)}
+        onSend={async (uri, durationMs, type) => {
+          const path = await uploadChatMedia(conversationId, me, uri, type);
+          await sendChatExtra(conversationId, "voice", { duration_ms: Math.round(durationMs) }, { mediaPath: path });
+        }}
+      />
+      <GiftMaker
+        open={wrapping}
+        bottomSpace={bottomSpace}
+        onClose={() => setWrapping(false)}
+        onSend={async (stamp, body, sendAt) => {
+          if (sendAt) {
+            await scheduleGift(conversationId, body, stamp, sendAt); // arrives later
+            setScheduledVersion((v) => v + 1);
+            return;
+          }
+          await sendChatExtra(conversationId, "gift", stamp, { giftBody: body });
+        }}
+      />
+
+      {special ? (
+        <SpecialMessageSheet
+          open
+          conversationId={conversationId}
+          initialText={text}
+          bottomSpace={bottomSpace}
+          onClose={() => setSpecial(false)}
+          onDone={({ effect, scheduled, id }) => {
+            setSpecial(false);
+            setText("");
+            if (scheduled) setScheduledVersion((v) => v + 1);
+            else if (effect && id) onEffectSent?.(id, effect);
+          }}
+        />
+      ) : null}
 
       <PollMaker open={makingPoll} conversationId={conversationId} onClose={() => setMakingPoll(false)} bottomSpace={bottomSpace} />
 
@@ -374,15 +482,6 @@ export function Composer({
           const kind = camera === "snap" ? "snap" : "photo";
           setCamera(null);
           handleAsset(kind, shot, kind === "snap" ? filter : undefined);
-        }}
-      />
-
-      <DrawingCanvas
-        open={drawing}
-        onClose={() => setDrawing(false)}
-        onSend={(strokes) => {
-          setDrawing(false);
-          quick({ kind: "drawing", drawing: { strokes } });
         }}
       />
     </View>

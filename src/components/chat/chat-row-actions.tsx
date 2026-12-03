@@ -7,13 +7,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { clearChatForMe, fetchMyChatPrefs, setChatCallsMuted, setChatMuted, setChatPinned, type ChatSummary } from "@/lib/chat";
+import {
+  clearChatForMe,
+  fetchMyChatPrefs,
+  setChatCallsMuted,
+  setChatFavorite,
+  setChatMuted,
+  setChatPinned,
+  type ChatSummary,
+} from "@/lib/chat";
 import { buzzSuccess } from "@/lib/haptics";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-// Long-press a chat in the Chats list: Pin / Unpin, Mute / Unmute messages,
-// Mute / Unmute calls (one-to-one chats), Delete chat (just for you).
+// Long-press a chat in the Chats list: Pin / Unpin, Add to / Remove from
+// favourites (the ★ filter), Mute / Unmute messages, Mute / Unmute calls
+// (one-to-one chats), Delete chat (just for you).
 export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary | null; onClose: () => void; onChanged: () => void }) {
   const insets = useSafeAreaInsets();
   const [prefs, setPrefs] = useState<{ muted_until: string | null; calls_muted: boolean } | null | undefined>(undefined);
@@ -78,7 +87,8 @@ export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary
               <Animated.View entering={FadeIn.duration(150)} style={styles.ask}>
                 <Text style={styles.askTitle}>Delete this chat?</Text>
                 <Text style={styles.askText}>
-                  It disappears from your list and its messages are cleared for you. {isGroup ? "You stay in the group." : "They keep their copy."}
+                  It disappears from your list and its messages are cleared for you.{" "}
+                  {isGroup ? "You stay in the group." : "They keep their copy."}
                 </Text>
                 <View style={styles.askRow}>
                   <Pressable style={styles.cancel} onPress={() => setAsking(false)}>
@@ -95,6 +105,11 @@ export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary
                   icon={chat.pinned ? "pin-off-outline" : "pin-outline"}
                   label={chat.pinned ? "Unpin chat" : "Pin chat"}
                   onPress={() => run(() => setChatPinned(chat.id, !chat.pinned))}
+                />
+                <Item
+                  icon={chat.favorite ? "star-off-outline" : "star-outline"}
+                  label={chat.favorite ? "Remove from favourites" : "Add to favourites"}
+                  onPress={() => run(() => setChatFavorite(chat.id, !chat.favorite))}
                 />
                 <Item
                   icon={chat.muted ? "bell-outline" : "bell-off-outline"}

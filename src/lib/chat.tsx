@@ -25,9 +25,12 @@ export type MessageKind =
   | "photo_sticker"
   | "file"
   | "event" // a small centred line: "@riya set the chat background"
-  | "poll"; // 048
+  | "poll" // 048
+  | "voice" // 058: voice note
+  | "location" // 058
+  | "gift"; // 058: wrapped message (box, letter, time capsule, secret)
 
-export type Stroke = { color: string; width: number; points: number[] }; // points: x,y,x,y... in 0..1000
+export type Stroke = { color: string; width: number; points: number[]; brush?: "pen" | "arrow" | "highlighter" | "glow" }; // points: x,y,x,y... in 0..1000
 // filter = the Pitch Report filter it was taken with ("chrome", "acid", ...), redrawn by the app.
 export type SnapStamp = { turf: string | null; time: string; sky: string; filter?: string };
 // A shared document (042): its name, size in bytes and type.
@@ -49,7 +52,7 @@ export type ChatMessage = {
   tournament_id: string | null;
   huddle_id: string | null;
   expires_at: string | null;
-  stamp: SnapStamp | PhotoStickerStyle | FileInfo | null; // snap stamp, a photo sticker's look, or a file's name
+  stamp: SnapStamp | PhotoStickerStyle | FileInfo | VoiceStamp | LocationStamp | GiftStamp | null; // depends on the kind
   saved_by: string | null; // a Pitch Report someone saved (then it never disappears)
   saved_at: string | null;
   reply_to: string | null; // 046: the message this one replies to
@@ -57,6 +60,10 @@ export type ChatMessage = {
   pinned_by: string | null;
   disappears_at: string | null; // disappearing messages: gone after this
   poll_id: string | null; // 048: kind "poll"
+  effect?: MessageEffect | null; // 057: plays full screen when it arrives
+  bubble?: BubbleStyle | null; // 061: glow / hearts / tulips / fire / cake
+  opened_at?: string | null; // 058: a gift was opened (first time)
+  opened_by?: string | null;
   width: number | null;
   height: number | null;
   edited_at: string | null;
@@ -157,7 +164,7 @@ export const fetchChatMessagesSince = (id: string, since: string) =>
 export const fetchChatMedia = (id: string) => rpc<ChatMessage[]>("get_chat_media", { p_conversation_id: id }).then((r) => r ?? []);
 export const bookingShareLeft = (code: string) =>
   rpc<{ players: number; shared_with: number; left_to_share: number }[]>("booking_share_left", { p_code: code }).then(
-    (r) => r?.[0] ?? null,
+    (r) => r?.[0] ?? null
   );
 
 // ---------- writing ----------
@@ -228,6 +235,87 @@ export const pinMessage = (id: string, pin: boolean) => rpc<void>("pin_message",
 export const setChatMuted = (id: string, until: string | null) => rpc<void>("set_chat_muted", { p_conversation_id: id, p_until: until });
 export const setChatPinned = (id: string, on: boolean) => rpc<void>("set_chat_pinned", { p_conversation_id: id, p_pinned: on });
 export const setChatArchived = (id: string, on: boolean) => rpc<void>("set_chat_archived", { p_conversation_id: id, p_archived: on });
+// ---------- 057: special messages (effects + scheduled) ----------
+export type MessageEffect = "confetti" | "love" | "fire" | "balls" | "sparkles";
+export const MESSAGE_EFFECTS: { id: MessageEffect; emoji: string; label: string }[] = [
+  { id: "confetti", emoji: "🎉", label: "Confetti" },
+  { id: "love", emoji: "💖", label: "Love" },
+  { id: "fire", emoji: "🔥", label: "Fire" },
+  { id: "balls", emoji: "⚽", label: "Game on" },
+  { id: "sparkles", emoji: "✨", label: "Sparkles" },
+];
+// 061: how a text message's bubble looks (for good).
+export type BubbleStyle = "glow" | "hearts" | "tulips" | "fire" | "cake";
+export const BUBBLE_STYLES: { id: BubbleStyle; emoji: string; label: string }[] = [
+  { id: "glow", emoji: "💡", label: "Glow" },
+  { id: "hearts", emoji: "💕", label: "Hearts" },
+  { id: "tulips", emoji: "🌷", label: "Tulips" },
+  { id: "fire", emoji: "🔥", label: "Fire" },
+  { id: "cake", emoji: "🎂", label: "Cake" },
+];
+export type ScheduledMessage = {
+  id: string;
+  kind: "text" | "gift"; // 062: gifts can be scheduled too
+  gift_style: GiftStyle | null;
+  body: string;
+  effect: MessageEffect | null;
+  send_at: string;
+  status: "pending" | "failed";
+  error: string | null;
+};
+
+export const sendEffectMessage = (conversationId: string, body: string, effect: MessageEffect | null, bubble: BubbleStyle | null = null) =>
+  rpc<ChatMessage>("send_effect_message", {
+    p_conversation_id: conversationId,
+    p_body: body,
+    p_effect: effect,
+    p_reply_to: null,
+    p_bubble: bubble,
+  });
+export const scheduleMessage = (
+  conversationId: string,
+  body: string,
+  effect: MessageEffect | null,
+  sendAt: Date,
+  bubble: BubbleStyle | null = null
+) =>
+  rpc<string>("schedule_message", {
+    p_conversation_id: conversationId,
+    p_body: body,
+    p_effect: effect,
+    p_send_at: sendAt.toISOString(),
+    p_bubble: bubble,
+  });
+export const fetchScheduledMessages = (conversationId: string) =>
+  rpc<ScheduledMessage[]>("get_scheduled_messages", { p_conversation_id: conversationId }).then((r) => r ?? []);
+export const cancelScheduledMessage = (id: string) => rpc<void>("cancel_scheduled_message", { p_id: id });
+// 062: a wrapped gift that arrives later.
+export const scheduleGift = (conversationId: string, body: string, stamp: GiftStamp, sendAt: Date) =>
+  rpc<string>("schedule_gift", { p_conversation_id: conversationId, p_body: body, p_stamp: stamp, p_send_at: sendAt.toISOString() });
+
+// ---------- 058: voice notes, location, wrapped messages ----------
+export type GiftStyle = "box" | "letter" | "capsule" | "secret" | "bouquet" | "cake";
+export type GiftStamp = { style: GiftStyle; wrap: string; unlock_at?: string | null };
+export type VoiceStamp = { duration_ms: number };
+export type LocationStamp = { lat: number; lng: number; label?: string | null };
+
+export const VOICE_TYPES: Record<string, string> = { "audio/mp4": "m4a", "audio/webm": "webm" };
+
+export const sendChatExtra = (
+  conversationId: string,
+  kind: "voice" | "location" | "gift",
+  stamp: VoiceStamp | LocationStamp | GiftStamp,
+  extra: { mediaPath?: string; giftBody?: string } = {}
+) =>
+  rpc<ChatMessage>("send_chat_extra", {
+    p_conversation_id: conversationId,
+    p_kind: kind,
+    p_media_path: extra.mediaPath ?? null,
+    p_stamp: stamp,
+    p_gift_body: extra.giftBody ?? null,
+  });
+export const openGift = (messageId: string) => rpc<string>("open_gift", { p_message_id: messageId });
+
 export const setChatFavorite = (id: string, on: boolean) => rpc<void>("set_chat_favorite", { p_conversation_id: id, p_favorite: on });
 export const setChatLocked = (id: string, on: boolean) => rpc<void>("set_chat_locked", { p_conversation_id: id, p_locked: on });
 export const setChatReadReceipts = (id: string, on: boolean | null) =>
@@ -255,7 +343,7 @@ export function useLiveReactions(conversationId: string | undefined, onChange: (
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "message_reactions", filter: `conversation_id=eq.${conversationId}` },
-        () => cb.current(),
+        () => cb.current()
       )
       .subscribe();
     return () => {
@@ -276,7 +364,7 @@ export async function fetchMyChatPrefs(id: string) {
 }
 export const fetchBlockedChats = () =>
   rpc<{ id: string; other_id: string; title: string; username: string | null; avatar_path: string | null }[]>("get_blocked_chats").then(
-    (r) => r ?? [],
+    (r) => r ?? []
   );
 
 export const setChatBlocked = (id: string, block: boolean) => rpc<void>("set_chat_blocked", { p_conversation_id: id, p_block: block });
@@ -312,7 +400,7 @@ export const CHAT_FILE_TYPES: Record<string, string> = {
 // people in that chat, and only into their own subfolder. The random name
 // means the real file name is never part of the link.
 export async function uploadChatMedia(conversationId: string, me: string, uri: string, contentType: string): Promise<string> {
-  const ext = CHAT_FILE_TYPES[contentType];
+  const ext = CHAT_FILE_TYPES[contentType] ?? VOICE_TYPES[contentType];
   if (!ext) throw new Error("That kind of file can't be sent here.");
   const path = `${conversationId}/${me}/${randomUUID()}.${ext}`;
   const bytes = await readFileBytes(uri);
@@ -346,7 +434,7 @@ export async function chatFileLink(path: string, name: string): Promise<string> 
 export function useLiveMessages(
   conversationId: string | undefined,
   onInsert: (m: ChatMessage) => void,
-  onUpdate: (m: ChatMessage) => void,
+  onUpdate: (m: ChatMessage) => void
 ) {
   const channelId = useId();
   const ins = useRef(onInsert);
@@ -382,7 +470,7 @@ export function useLiveConversation(conversationId: string | undefined, onChange
     const channel = supabase
       .channel(`conv:${conversationId}:${channelId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}` }, () =>
-        cb.current(),
+        cb.current()
       )
       .subscribe();
     return () => {

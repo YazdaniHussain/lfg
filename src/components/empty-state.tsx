@@ -15,8 +15,9 @@ export function EmptyState(props: {
   title: string;
   text?: string;
   action?: { label: string; onPress: () => void };
+  secondary?: { label: string; onPress: () => void }; // a second, grey button
 }) {
-  const { icon, title, text, action } = props;
+  const { icon, title, text, action, secondary } = props;
   return (
     <Appear index={0} style={styles.box}>
       <View style={styles.iconCircle}>
@@ -24,9 +25,10 @@ export function EmptyState(props: {
       </View>
       <Text style={styles.title}>{title}</Text>
       {text ? <Text style={styles.text}>{text}</Text> : null}
-      {action ? (
+      {action || secondary ? (
         <View style={styles.action}>
-          <SmallButton title={action.label} accent onPress={action.onPress} />
+          {action ? <SmallButton title={action.label} accent onPress={action.onPress} /> : null}
+          {secondary ? <SmallButton title={secondary.label} onPress={secondary.onPress} /> : null}
         </View>
       ) : null}
     </Appear>
@@ -61,6 +63,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   action: {
-    marginTop: spacing.sm,
+    flexDirection: "row", // SmallButton stretches sideways (flex: 1), so give it a row
+    alignSelf: "stretch",
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
 });

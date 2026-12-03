@@ -14,6 +14,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import Animated, { Easing, FadeIn, FadeInUp, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,6 +22,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar } from "@/components/avatar";
 import { ChatBackground } from "@/components/chat/chat-backgrounds";
 import { Composer } from "@/components/chat/composer";
+import { DoodleLayer, DoodleSpace } from "@/components/chat/doodle-layer";
+import { FavStar } from "@/components/chat/fav-star";
+import { MessageEffectOverlay } from "@/components/chat/message-effect";
 import { useMediaUrl } from "@/components/chat/media";
 import { MessageActions } from "@/components/chat/message-actions";
 import { ChatLockGate } from "@/components/chat/chat-lock";
@@ -60,6 +64,7 @@ import {
   type ChatHeader,
   type ChatMessage,
   type OutgoingMessage,
+  type MessageEffect,
 } from "@/lib/chat";
 import { formatClock, formatDay, formatShortStart } from "@/lib/time";
 
@@ -71,6 +76,9 @@ const IST = 5.5 * 3600 * 1000;
 const dayKey = (iso: string) => new Date(new Date(iso).getTime() + IST).toISOString().slice(0, 10);
 
 // One chat with one person: live, no phone numbers anywhere.
+
+// Message effects already played on this phone (so each plays once).
+const playedEffects = new Set<string>();
 export default function ChatScreen() {
   // resume: back from a camera that Android closed the app for (finish sending it)
   const { id, resume } = useLocalSearchParams<{ id: string; resume?: "photo" | "video" | "snap" }>();
@@ -97,6 +105,19 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [together, setTogether] = useState<Together | null>(null);
   const [selected, setSelected] = useState<ChatMessage | null>(null); // long-pressed
+  const { height: windowHeight } = useWindowDimensions();
+  const [doodling, setDoodling] = useState(false); // drawing over the chat
+  const [doodleSpace, setDoodleSpace] = useState(0); // blank room under the messages while drawing
+  const startDoodle = () => {
+    list.current?.scrollToOffset({ offset: 0, animated: true }); // back to the newest messages
+    setDoodleSpace(Math.round(windowHeight * 0.35));
+    setDoodling(true);
+  };
+  const endDoodle = () => {
+    setDoodling(false);
+    setDoodleSpace(0);
+  };
+  const [playing, setPlaying] = useState<{ id: string; effect: MessageEffect } | null>(null); // a message effect on screen
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date().getTime());
@@ -152,17 +173,36 @@ export default function ChatScreen() {
       .then((rows) => {
         setMessages(rows);
         markRead();
+        // opened the chat: play the newest effect someone sent in the last 10 minutes (once)
+        const fresh = rows.filter(
+          (r) => r.effect && r.sender_id !== me && !playedEffects.has(r.id) && Date.now() - new Date(r.created_at).getTime() < 600000
+        );
+        rows.forEach((r) => r.effect && playedEffects.add(r.id));
+        const last = fresh[fresh.length - 1];
+        if (last?.effect) setPlaying({ id: last.id, effect: last.effect });
       })
       .catch((e: Error) => setError(e.message));
-  }, [id, loadHeader, markRead]);
+  }, [id, loadHeader, markRead, me]);
 
+  // A message with an effect arrived (the effect comes with the message or a
+  // moment later as an update): play it once.
+  const maybePlay = (m: ChatMessage) => {
+    if (m.effect && m.sender_id !== me && !playedEffects.has(m.id)) {
+      playedEffects.add(m.id);
+      setPlaying({ id: m.id, effect: m.effect });
+    }
+  };
   useLiveMessages(
     id,
     (m) => {
       setMessages((list) => (list && !list.some((x) => x.id === m.id) ? [...list, m] : list));
       if (m.sender_id !== me) markRead();
+      maybePlay(m);
     },
-    (m) => setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list)
+    (m) => {
+      setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, ...m } : x)) ?? list);
+      maybePlay(m);
+    }
   );
   useLiveConversation(id, loadHeader); // they read it ("Seen"), accepted, blocked, new background...
 
@@ -398,11 +438,17 @@ export default function ChatScreen() {
           headerTitle: () =>
             header ? (
               <Pressable onPress={openDetails} style={styles.headerTitle} accessibilityLabel="Chat details">
-                <Avatar path={header.avatar_path} name={header.title.replace(/^@/, "")} size={32} />
+                {/* a favourite gets a thin ring in the theme's colour around the photo */}
+                <View style={header.favorite ? [styles.favRing, bar && { borderColor: bar.accent }] : null}>
+                  <Avatar path={header.avatar_path} name={header.title.replace(/^@/, "")} size={32} />
+                </View>
                 <View>
-                  <Text style={[styles.headerName, { color: barFg }]} numberOfLines={1}>
-                    {header.title}
-                  </Text>
+                  <View style={styles.nameRow}>
+                    <Text style={[styles.headerName, { color: barFg }]} numberOfLines={1}>
+                      {header.title}
+                    </Text>
+                    {header.favorite ? <FavStar size={15} /> : null}
+                  </View>
                   <Text style={[styles.headerSub, bar && { color: bar.muted }]} numberOfLines={1}>
                     {headerSub}
                   </Text>
@@ -563,69 +609,86 @@ export default function ChatScreen() {
           <Text style={styles.error}>This chat isn&apos;t available.</Text>
         </View>
       ) : (
-        <FlatList
-          ref={list}
-          inverted
-          data={rows}
-          onScrollToIndexFailed={(info) => {
-            // rows have different heights: get close first, then aim again
-            list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-            setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 150);
-          }}
-          keyExtractor={(r) => r.key}
-          contentContainerStyle={styles.list}
-          ListFooterComponent={
-            // (inverted: the footer shows at the TOP)
-            <View style={styles.privacy}>
-              <MaterialCommunityIcons name="shield-lock-outline" size={14} color={colors.textMuted} />
-              <Text style={styles.privacyText}>Chats never show phone numbers or emails.</Text>
-            </View>
-          }
-          renderItem={({ item }) =>
-            item.kind === "day" ? (
-              <Text style={[styles.day, bubble && { backgroundColor: bubble.theirs.bg, color: bubble.theirs.text }]}>{item.label}</Text>
-            ) : (
-              <Animated.View
-                entering={FadeInUp.duration(220).easing(Easing.out(Easing.cubic))}
-                layout={LinearTransition.duration(200)}
-                style={item.key === highlight && styles.highlight}
-              >
-                <SwipeToReply
-                  enabled={!item.msg.deleted_at && item.msg.kind !== "event" && !item.msg.pending}
-                  onReply={() => setReplyTo(item.msg)}
+        <View style={styles.listBox}>
+          <FlatList
+            ref={list}
+            inverted
+            scrollEnabled={!doodling} // drawing: the chat stays still under your finger
+            // (inverted: the header sits at the BOTTOM) empty room to draw in, pushing the messages up
+            ListHeaderComponent={<DoodleSpace height={doodleSpace} />}
+            data={rows}
+            onScrollToIndexFailed={(info) => {
+              // rows have different heights: get close first, then aim again
+              list.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+              setTimeout(() => list.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }), 150);
+            }}
+            keyExtractor={(r) => r.key}
+            contentContainerStyle={styles.list}
+            ListFooterComponent={
+              // (inverted: the footer shows at the TOP)
+              <View style={styles.privacy}>
+                <MaterialCommunityIcons name="shield-lock-outline" size={14} color={colors.textMuted} />
+                <Text style={styles.privacyText}>Chats never show phone numbers or emails.</Text>
+              </View>
+            }
+            renderItem={({ item }) =>
+              item.kind === "day" ? (
+                <Text style={[styles.day, bubble && { backgroundColor: bubble.theirs.bg, color: bubble.theirs.text }]}>{item.label}</Text>
+              ) : (
+                <Animated.View
+                  entering={FadeInUp.duration(220).easing(Easing.out(Easing.cubic))}
+                  layout={LinearTransition.duration(200)}
+                  style={item.key === highlight && styles.highlight}
                 >
-                  <MessageBubble
-                    m={item.msg}
-                    mine={item.mine}
-                    me={me}
-                    otherName={header?.title ?? "them"}
-                    now={now}
-                    onLongPress={setSelected}
-                    bubble={bubble}
-                    senderName={
-                      isGroup && !item.mine && item.msg.kind !== "event" ? (memberName.get(item.msg.sender_id) ?? "Member") : null
-                    }
-                    reply={
-                      item.msg.reply_to
-                        ? (() => {
-                            const r = byId.get(item.msg.reply_to);
-                            return r ? { who: whoWrote(r), text: messageSnippet(r) } : { who: "Reply", text: "Original message" };
-                          })()
-                        : null
-                    }
-                    onJumpToReply={() => {
-                      const r = item.msg.reply_to ? byId.get(item.msg.reply_to) : null;
-                      if (r) jumpTo({ id: r.id, sender_id: r.sender_id, body: "", created_at: r.created_at });
-                    }}
-                    reactions={reactionsByMessage.get(item.msg.id)}
-                    onTapReaction={(emoji) => react(item.msg, myReactionOn(item.msg.id) === emoji ? null : emoji)}
-                  />
-                </SwipeToReply>
-                {item.seen ? <Text style={[styles.seen, bar && { color: bar.fg }]}>Seen</Text> : null}
-              </Animated.View>
-            )
-          }
-        />
+                  <SwipeToReply
+                    enabled={!doodling && !item.msg.deleted_at && item.msg.kind !== "event" && !item.msg.pending}
+                    onReply={() => setReplyTo(item.msg)}
+                  >
+                    <MessageBubble
+                      m={item.msg}
+                      mine={item.mine}
+                      me={me}
+                      otherName={header?.title ?? "them"}
+                      now={now}
+                      onLongPress={doodling ? () => undefined : setSelected}
+                      bubble={bubble}
+                      onReplayEffect={(m) => m.effect && setPlaying({ id: m.id, effect: m.effect })}
+                      senderName={
+                        isGroup && !item.mine && item.msg.kind !== "event" ? (memberName.get(item.msg.sender_id) ?? "Member") : null
+                      }
+                      reply={
+                        item.msg.reply_to
+                          ? (() => {
+                              const r = byId.get(item.msg.reply_to);
+                              return r ? { who: whoWrote(r), text: messageSnippet(r) } : { who: "Reply", text: "Original message" };
+                            })()
+                          : null
+                      }
+                      onJumpToReply={() => {
+                        const r = item.msg.reply_to ? byId.get(item.msg.reply_to) : null;
+                        if (r) jumpTo({ id: r.id, sender_id: r.sender_id, body: "", created_at: r.created_at });
+                      }}
+                      reactions={reactionsByMessage.get(item.msg.id)}
+                      onTapReaction={(emoji) => react(item.msg, myReactionOn(item.msg.id) === emoji ? null : emoji)}
+                    />
+                  </SwipeToReply>
+                  {item.seen ? <Text style={[styles.seen, bar && { color: bar.fg }]}>Seen</Text> : null}
+                </Animated.View>
+              )
+            }
+          />
+          {/* the shared drawing layer over the messages (live for both people) */}
+          {!blocked ? (
+            <DoodleLayer
+              conversationId={id}
+              me={me}
+              drawing={doodling}
+              onStartDrawing={startDoodle}
+              onDone={endDoodle}
+              onMoreSpace={() => setDoodleSpace((h) => Math.min(h + Math.round(windowHeight * 0.25), windowHeight * 2))}
+            />
+          ) : null}
+        </View>
       )}
 
       {error && messages ? (
@@ -696,6 +759,11 @@ export default function ChatScreen() {
             replying={replyTo ? { who: whoWrote(replyTo), text: messageSnippet(replyTo) } : null}
             onCancelReply={() => setReplyTo(null)}
             look={bar}
+            onDraw={startDoodle}
+            onEffectSent={(mid, effect) => {
+              playedEffects.add(mid);
+              setPlaying({ id: mid, effect });
+            }}
           />
         </>
       ) : null}
@@ -745,6 +813,8 @@ export default function ChatScreen() {
           setMessages((list) => list?.map((x) => (x.id === m.id ? { ...x, pinned_at: pin ? new Date().toISOString() : null } : x)) ?? list);
         }}
       />
+      {/* a message effect playing over everything (taps go through) */}
+      {playing ? <MessageEffectOverlay key={playing.id} effect={playing.effect} seed={playing.id} onDone={() => setPlaying(null)} /> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -890,13 +960,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  listBox: {
+    flex: 1,
+  },
   headerTitle: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     maxWidth: 230,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    maxWidth: 180,
+  },
+  favRing: {
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    padding: 1.5,
+  },
   headerName: {
+    flexShrink: 1,
     color: colors.text,
     fontSize: fontSize.md,
     fontWeight: "900",

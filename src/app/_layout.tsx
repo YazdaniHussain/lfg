@@ -65,7 +65,7 @@ function RootNavigator() {
     if (!ready || !session || !pendingCapture) return;
     const timer = setTimeout(
       () => router.push({ pathname: "/chat/[id]", params: { id: pendingCapture.conversationId, resume: pendingCapture.kind } }),
-      300, // let the navigator finish mounting first
+      300 // let the navigator finish mounting first
     );
     return () => clearTimeout(timer);
   }, [ready, session, pendingCapture]);
@@ -136,6 +136,9 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="story/[userId]" options={{ headerShown: false, animation: "fade", presentation: "fullScreenModal" }} />
       <Stack.Screen name="story-lists" options={{ title: "Story lists" }} />
       <Stack.Screen name="story-archive" options={{ title: "My story archive" }} />
+      <Stack.Screen name="post/new" options={{ title: "New post", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="post/[id]" options={{ title: "Post", animation: "fade_from_bottom" }} />
+      <Stack.Screen name="feed" options={{ title: "Feed" }} />
       <Stack.Screen name="new-group" options={{ title: "New group", animation: "fade_from_bottom" }} />
       <Stack.Screen name="group-invite/[code]" options={{ title: "Group invite", animation: "fade_from_bottom" }} />
       <Stack.Screen name="pay" options={{ title: "Secure payment", headerShown: false, animation: "fade" }} />

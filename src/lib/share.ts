@@ -8,7 +8,7 @@ import type { Sport } from "@/lib/turfs";
 // Base address for links in shared messages: the live site from
 // EXPO_PUBLIC_SITE_URL in .env. Without it: the current web address when
 // running on web, or the local dev address.
-function webBaseUrl(): string {
+export function webBaseUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_SITE_URL;
   if (fromEnv) return fromEnv.replace(/\/$/, "");
   if (Platform.OS === "web" && typeof window !== "undefined") return window.location.origin;
@@ -38,8 +38,7 @@ export function joinShareText(params: {
   const sport = params.sports.map((s) => SPORT_LABELS[s]).join("/");
   const price = params.pricePerSpot > 0 ? `${formatRupees(params.pricePerSpot)} each` : "free to join";
   return (
-    `${spots} ${sport} at ${params.turfName}, ${formatShortStart(params.startsAt)}, ` +
-    `${price}. Join on LFG: ${joinLink(params.slotId)}`
+    `${spots} ${sport} at ${params.turfName}, ${formatShortStart(params.startsAt)}, ` + `${price}. Join on LFG: ${joinLink(params.slotId)}`
   );
 }
 

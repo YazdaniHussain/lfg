@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import type { ComponentProps } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
@@ -25,13 +25,22 @@ type Props = {
   onChatSettings: () => void;
   onBlocked: () => void;
   onStoryArchive: () => void;
+  onChangePhoto: () => void;
+  onNewPost: () => void;
+  onFeed: () => void;
+  onNewStory: () => void;
+  onStoryLists: () => void;
+  onHiddenChats: () => void;
+  onListTurf: () => void; // owners
 };
 
 // The ☰ menu on the Profile tab: drops down under the top bar on the right.
-// Edit profile, View my profile, Stats sticker, Private account, Chat settings, App icon,
-// Switch account, Log out.
+// Players and owners get the same menu; only what can't apply differs
+// (players: Stats sticker + Private account; owners: List a new turf).
+// It scrolls if the phone is short.
 export function ProfileMenu(props: Props) {
   const headerHeight = useHeaderHeight();
+  const { height } = useWindowDimensions();
   const { open, onClose, isOwner } = props;
 
   // Close the menu, then do the action (so the next screen opens cleanly).
@@ -46,44 +55,65 @@ export function ProfileMenu(props: Props) {
         {open ? (
           <Animated.View
             entering={FadeInDown.duration(180).easing(Easing.out(Easing.cubic))}
-            style={[styles.menu, { top: headerHeight - 4 }]}
+            style={[styles.menu, { top: headerHeight - 4, maxHeight: height - headerHeight - 24 }]}
           >
             {/* Taps inside the menu don't close it. */}
-            <Pressable>
-              <Item icon="account-edit-outline" label="Edit profile" onPress={go(props.onEditProfile)} />
-              <Item icon="account-eye-outline" label="View my profile" onPress={go(props.onViewProfile)} />
-              {!isOwner ? (
-                <>
-                  <Item icon="star-four-points-outline" label="Stats sticker" onPress={go(props.onStatsSticker)} />
-                  {/* Private account: switch right here, the menu stays open. */}
-                  <View style={styles.item}>
-                    <MaterialCommunityIcons name={props.isPrivate ? "lock-outline" : "lock-open-variant-outline"} size={20} color={colors.text} />
-                    <View style={styles.flex1}>
-                      <Text style={styles.itemText}>Private account</Text>
-                      <Text style={styles.itemHint}>{props.isPrivate ? "Only your username shows" : "Anyone can see your profile"}</Text>
+            <ScrollView bounces={false}>
+              <Pressable>
+                <Item icon="account-edit-outline" label="Edit profile" onPress={go(props.onEditProfile)} />
+                <Item icon="camera-outline" label="Change profile photo" onPress={go(props.onChangePhoto)} />
+                <Item icon="account-eye-outline" label="View my profile" onPress={go(props.onViewProfile)} />
+                {isOwner ? <Item icon="plus-box-outline" label="List a new turf" onPress={go(props.onListTurf)} /> : null}
+                {!isOwner ? (
+                  <>
+                    <Item icon="star-four-points-outline" label="Stats sticker" onPress={go(props.onStatsSticker)} />
+                    {/* Private account: switch right here, the menu stays open. */}
+                    <View style={styles.item}>
+                      <MaterialCommunityIcons
+                        name={props.isPrivate ? "lock-outline" : "lock-open-variant-outline"}
+                        size={20}
+                        color={colors.text}
+                      />
+                      <View style={styles.flex1}>
+                        <Text style={styles.itemText}>Private account</Text>
+                        <Text style={styles.itemHint}>{props.isPrivate ? "Only your username shows" : "Anyone can see your profile"}</Text>
+                      </View>
+                      <Switch
+                        value={props.isPrivate}
+                        onValueChange={props.onTogglePrivate}
+                        disabled={props.savingPrivacy}
+                        trackColor={{ false: colors.border, true: colors.accent }}
+                        thumbColor={colors.text}
+                      />
                     </View>
-                    <Switch
-                      value={props.isPrivate}
-                      onValueChange={props.onTogglePrivate}
-                      disabled={props.savingPrivacy}
-                      trackColor={{ false: colors.border, true: colors.accent }}
-                      thumbColor={colors.text}
-                    />
-                  </View>
-                </>
-              ) : null}
-              <Item icon="message-cog-outline" label="Chat settings" onPress={go(props.onChatSettings)} />
-              <Item icon="account-cancel-outline" label="Blocked accounts" onPress={go(props.onBlocked)} />
-              <Item icon="archive-clock-outline" label="Story archive" onPress={go(props.onStoryArchive)} />
-              <Item icon="palette-swatch-outline" label="App icon" onPress={go(props.onAppIcon)} />
-              <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
-              <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />
-            </Pressable>
+                  </>
+                ) : null}
+                <Label text="Posts & stories" />
+                <Item icon="plus-box-outline" label="New post" onPress={go(props.onNewPost)} />
+                {isOwner ? <Item icon="image-multiple-outline" label="Feed" onPress={go(props.onFeed)} /> : null}
+                <Item icon="plus-circle-outline" label="New story" onPress={go(props.onNewStory)} />
+                <Item icon="archive-clock-outline" label="Story archive" onPress={go(props.onStoryArchive)} />
+                <Item icon="account-group-outline" label="Story lists" onPress={go(props.onStoryLists)} />
+                <Label text="Chats" />
+                <Item icon="message-cog-outline" label="Chat settings" onPress={go(props.onChatSettings)} />
+                <Item icon="eye-off-outline" label="Hidden chats" onPress={go(props.onHiddenChats)} />
+                <Item icon="account-cancel-outline" label="Blocked accounts" onPress={go(props.onBlocked)} />
+                <Label text="App" />
+                <Item icon="palette-swatch-outline" label="App icon" onPress={go(props.onAppIcon)} />
+                <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
+                <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />
+              </Pressable>
+            </ScrollView>
           </Animated.View>
         ) : null}
       </Pressable>
     </Modal>
   );
+}
+
+// A small grey heading between groups.
+function Label({ text }: { text: string }) {
+  return <Text style={styles.label}>{text}</Text>;
 }
 
 function Item(props: { icon: IconName; label: string; onPress: () => void; danger?: boolean; busy?: boolean }) {
@@ -128,6 +158,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderBottomColor: colors.border,
     borderBottomWidth: 1,
+  },
+  label: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    paddingTop: spacing.sm,
+    paddingBottom: 2,
+    paddingHorizontal: spacing.lg,
   },
   itemPressed: {
     backgroundColor: colors.border,

@@ -75,9 +75,7 @@ export default function Home() {
       setOrigin({ lat, lng });
       setUsingFallback(false);
       setTurfs((list) =>
-        list
-          .map((item) => ({ ...item, km: distanceKm(lat, lng, item.turf.lat, item.turf.lng) }))
-          .sort((a, b) => a.km - b.km)
+        list.map((item) => ({ ...item, km: distanceKm(lat, lng, item.turf.lat, item.turf.lng) })).sort((a, b) => a.km - b.km)
       );
     }).then((s) => (cancelled ? s() : (stop = s)));
     return () => {
@@ -93,9 +91,7 @@ export default function Home() {
         const here = usingFallback ? meRef.current : null;
         if (here) {
           setTurfs(
-            items
-              .map((item) => ({ ...item, km: distanceKm(here.lat, here.lng, item.turf.lat, item.turf.lng) }))
-              .sort((a, b) => a.km - b.km)
+            items.map((item) => ({ ...item, km: distanceKm(here.lat, here.lng, item.turf.lat, item.turf.lng) })).sort((a, b) => a.km - b.km)
           );
           setUsingFallback(false);
           setOrigin(here);
@@ -117,7 +113,10 @@ export default function Home() {
   function refresh() {
     setRefreshing(true);
     setReloadCount((n) => n + 1);
-    if (isPlayer) fetchMyMapPlans().then(setPlans).catch(() => {});
+    if (isPlayer)
+      fetchMyMapPlans()
+        .then(setPlans)
+        .catch(() => {});
   }
 
   function retry() {
@@ -182,9 +181,7 @@ export default function Home() {
                 lat: turf.lat,
                 lng: turf.lng,
                 title: turf.name,
-                highlight: plan
-                  ? { kind: plan.kind, icon: SPORT_ICONS[plan.sport], label: formatShortStart(plan.startsAt) }
-                  : null,
+                highlight: plan ? { kind: plan.kind, icon: SPORT_ICONS[plan.sport], label: formatShortStart(plan.startsAt) } : null,
               };
             })}
             selectedId={selectedId}
@@ -249,7 +246,15 @@ export default function Home() {
   );
 }
 
-function LegendItem({ icon, label, color = colors.accent }: { icon: "circle" | "ticket-confirmation" | "trophy"; label: string; color?: string }) {
+function LegendItem({
+  icon,
+  label,
+  color = colors.accent,
+}: {
+  icon: "circle" | "ticket-confirmation" | "trophy";
+  label: string;
+  color?: string;
+}) {
   return (
     <View style={styles.legendItem}>
       <MaterialCommunityIcons name={icon} size={icon === "circle" ? 10 : 14} color={color} />

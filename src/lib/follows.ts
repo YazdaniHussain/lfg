@@ -36,9 +36,9 @@ export async function fetchMyFollowCounts(): Promise<FollowCounts> {
 export type FollowKind = "followers" | "following";
 // One row in a list: a player (ref = username) or a turf (ref = turf id).
 export type FollowRow = {
-  kind: "player" | "turf";
-  ref: string;
-  label: string; // "@arjun_7" or "Night Shift Turf"
+  kind: "player" | "turf" | "owner"; // owner: a turf owner following a player (055)
+  ref: string; // username, turf id or owner id
+  label: string; // "@arjun_7", "Night Shift Turf" or the owner's name
   avatar_path: string | null; // the player's avatar, or the turf's first photo
   is_private: boolean;
 };

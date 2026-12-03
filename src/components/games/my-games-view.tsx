@@ -29,7 +29,8 @@ function entryGroup(e: MyTournamentEntry, now: number): GameGroup {
   return new Date(e.tournament.ends_at).getTime() < now ? "past" : "upcoming";
 }
 
-export default function MyGamesScreen() {
+// The "My games" half of the Games tab.
+export function MyGamesView({ onTournaments }: { onTournaments: () => void }) {
   const { session } = useAuth();
   const [games, setGames] = useState<MyGame[]>([]);
   const [entries, setEntries] = useState<MyTournamentEntry[]>([]); // tournaments you registered for
@@ -119,7 +120,7 @@ export default function MyGamesScreen() {
             setRefreshing(true);
             load();
           })}
-          ListEmptyComponent={<EmptyGames tab={tab} />}
+          ListEmptyComponent={<EmptyGames tab={tab} onTournaments={onTournaments} />}
           renderItem={({ item, index }) => (
             <Appear index={index}>
               {item.kind === "tournament" ? (
@@ -141,7 +142,7 @@ export default function MyGamesScreen() {
 }
 
 // What each tab says when it's empty.
-function EmptyGames({ tab }: { tab: GameGroup }) {
+function EmptyGames({ tab, onTournaments }: { tab: GameGroup; onTournaments: () => void }) {
   if (tab === "upcoming") {
     return (
       <EmptyState
@@ -149,6 +150,7 @@ function EmptyGames({ tab }: { tab: GameGroup }) {
         title="No upcoming games"
         text="Book a slot or join an open game, and your pass shows up here."
         action={{ label: "Find a game", onPress: () => router.push("/find") }}
+        secondary={{ label: "See tournaments", onPress: onTournaments }}
       />
     );
   }

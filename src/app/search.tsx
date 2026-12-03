@@ -12,7 +12,7 @@ import { searchPlayers, type PlayerSearchResult } from "@/lib/profiles";
 
 export default function SearchScreen() {
   return (
-    <RequirePlayer action="search players">
+    <RequirePlayer action="search players" allowOwners>
       <Search />
     </RequirePlayer>
   );
@@ -96,7 +96,9 @@ function Search() {
         }
         renderItem={({ item, index }) => (
           <Animated.View
-            entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(250).easing(Easing.out(Easing.cubic))}
+            entering={FadeInDown.delay(Math.min(index, 8) * 40)
+              .duration(250)
+              .easing(Easing.out(Easing.cubic))}
           >
             <PressableScale
               style={styles.row}
@@ -104,9 +106,7 @@ function Search() {
             >
               <Avatar path={item.avatar_path} name={item.username} size={44} />
               <Text style={styles.username}>@{item.username}</Text>
-              {item.is_private ? (
-                <MaterialCommunityIcons name="lock-outline" size={18} color={colors.textMuted} />
-              ) : null}
+              {item.is_private ? <MaterialCommunityIcons name="lock-outline" size={18} color={colors.textMuted} /> : null}
               <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
             </PressableScale>
           </Animated.View>

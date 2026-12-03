@@ -33,7 +33,7 @@ export function TournamentStrip() {
     <View style={styles.wrap}>
       <View style={styles.head}>
         <Text style={styles.heading}>🏆 Tournaments</Text>
-        <PressableScale onPress={() => router.push("/tournaments")}>
+        <PressableScale onPress={() => router.push({ pathname: "/games", params: { view: "tournaments" } })}>
           <Text style={styles.seeAll}>See all</Text>
         </PressableScale>
       </View>
@@ -44,7 +44,9 @@ export function TournamentStrip() {
           return (
             <Animated.View
               key={t.id}
-              entering={FadeInRight.delay(Math.min(i, 6) * 70).duration(320).easing(Easing.out(Easing.cubic))}
+              entering={FadeInRight.delay(Math.min(i, 6) * 70)
+                .duration(320)
+                .easing(Easing.out(Easing.cubic))}
             >
               <PressableScale
                 style={[styles.card, hot && styles.cardHot]}

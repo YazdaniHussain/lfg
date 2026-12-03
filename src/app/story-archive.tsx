@@ -30,7 +30,7 @@ export default function StoryArchiveScreen() {
       fetchStoryArchive()
         .then(setStories)
         .catch(() => setStories([]));
-    }, []),
+    }, [])
   );
 
   if (!stories) return <ActivityIndicator color={colors.accent} style={styles.loading} />;
@@ -124,6 +124,7 @@ function ArchiveDetail({ story, onClose }: { story: ArchivedStory; onClose: () =
                   <Text style={styles.viewerName}>{v.name}</Text>
                   <Text style={styles.muted}>{timeAgo(v.viewed_at)}</Text>
                 </View>
+                {v.commented ? <MaterialCommunityIcons name="comment-text-outline" size={19} color={colors.textMuted} /> : null}
                 {v.liked ? <MaterialCommunityIcons name="heart" size={20} color="#FF3B6B" /> : null}
               </Animated.View>
             ))

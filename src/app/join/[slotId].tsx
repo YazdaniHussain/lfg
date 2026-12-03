@@ -14,13 +14,7 @@ import { RequirePlayer } from "@/components/require-player";
 import { ShareWhatsAppButton } from "@/components/share-whatsapp-button";
 import { WhosPlaying } from "@/components/whos-playing";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import {
-  fetchSlotForBooking,
-  hasMyBooking,
-  joinSlot,
-  type Booking,
-  type SlotForBooking,
-} from "@/lib/booking";
+import { fetchSlotForBooking, hasMyBooking, joinSlot, type Booking, type SlotForBooking } from "@/lib/booking";
 import { useLiveSlots } from "@/lib/live-slots";
 import { formatJoinPrice, formatRupees, playersNeeded } from "@/lib/pricing";
 import { joinShareText } from "@/lib/share";
@@ -143,29 +137,20 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
   if (alreadyIn) {
     return (
       <Message text="You're in this game. Your booking code is on your pass in My games.">
-        <PrimaryButton title="Open My games" onPress={() => router.push("/my-games")} />
-        {slot.visibility === "open" && spotsLeft > 0 ? (
-          <ShareWhatsAppButton text={shareText(spotsLeft)} />
-        ) : null}
+        <PrimaryButton title="Open My games" onPress={() => router.push("/games")} />
+        {slot.visibility === "open" && spotsLeft > 0 ? <ShareWhatsAppButton text={shareText(spotsLeft)} /> : null}
       </Message>
     );
   }
   if (slot.mode === null) {
     return (
       <Message text="Nobody has booked this slot yet.">
-        <PrimaryButton
-          title="Book it"
-          onPress={() => router.replace({ pathname: "/book/[slotId]", params: { slotId } })}
-        />
+        <PrimaryButton title="Book it" onPress={() => router.replace({ pathname: "/book/[slotId]", params: { slotId } })} />
       </Message>
     );
   }
   if (slot.visibility === "locked") {
-    return (
-      <Message
-        text={`${isGroup ? "Private group booking" : "Private game"}: ${slot.booked_count} playing. Nobody else can join.`}
-      />
-    );
+    return <Message text={`${isGroup ? "Private group booking" : "Private game"}: ${slot.booked_count} playing. Nobody else can join.`} />;
   }
   if (new Date(slot.starts_at) <= new Date()) {
     return <Message text="This game has already started." />;
@@ -189,11 +174,7 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
         <LiveSpotsLeft
           spotsLeft={spotsLeft}
           cap={capacity}
-          tags={[
-            isGroup ? "Group game" : "Individual spots",
-            formatJoinPrice(price),
-            GENDER_RULE_LABELS[slot.gender_rule],
-          ]}
+          tags={[isGroup ? "Group game" : "Individual spots", formatJoinPrice(price), GENDER_RULE_LABELS[slot.gender_rule]]}
         />
       </Appear>
 
@@ -224,13 +205,8 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
       ) : null}
 
       <Appear index={4} style={styles.section}>
-        <PrimaryButton
-          title={total > 0 ? `Pay ${formatRupees(total)} & join` : "Join for free"}
-          onPress={handlePay}
-        />
-        {total > 0 ? (
-          <Text style={styles.policy}>Free cancellation until 6 hours before the game. After that, a 15% fee.</Text>
-        ) : null}
+        <PrimaryButton title={total > 0 ? `Pay ${formatRupees(total)} & join` : "Join for free"} onPress={handlePay} />
+        {total > 0 ? <Text style={styles.policy}>Free cancellation until 6 hours before the game. After that, a 15% fee.</Text> : null}
         <ShareWhatsAppButton text={shareText(spotsLeft)} label="Share this game" />
       </Appear>
     </ScrollView>

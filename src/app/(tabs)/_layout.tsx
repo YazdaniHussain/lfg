@@ -35,7 +35,7 @@ export default function TabsLayout() {
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        headerRight: () => <HeaderActions showSearch={!isOwner} />,
+        headerRight: () => <HeaderActions />,
         tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
@@ -54,39 +54,22 @@ export default function TabsLayout() {
             tabBarIcon: tabIcon("home-variant"),
           }}
         />
-        <Tabs.Screen
-          name="tournaments"
-          options={{ title: "Tournaments", tabBarIcon: tabIcon("trophy-outline") }}
-        />
+        {/* My games + Tournaments in one tab */}
+        <Tabs.Screen name="games" options={{ title: "Games", tabBarIcon: tabIcon("calendar-star") }} />
         <Tabs.Screen name="chats" options={chatsTab} />
-        <Tabs.Screen
-          name="my-games"
-          options={{ title: "My games", tabBarIcon: tabIcon("calendar-check-outline") }}
-        />
+        <Tabs.Screen name="posts" options={{ title: "Posts", tabBarIcon: tabIcon("image-multiple-outline") }} />
       </Tabs.Protected>
 
       {/* Owner tabs */}
       <Tabs.Protected guard={isOwner}>
-        <Tabs.Screen
-          name="my-turfs"
-          options={{ title: "My turfs", tabBarIcon: tabIcon("soccer-field") }}
-        />
-        <Tabs.Screen
-          name="bookings"
-          options={{ title: "Bookings", tabBarIcon: tabIcon("clipboard-list-outline") }}
-        />
+        <Tabs.Screen name="my-turfs" options={{ title: "My turfs", tabBarIcon: tabIcon("soccer-field") }} />
+        <Tabs.Screen name="bookings" options={{ title: "Bookings", tabBarIcon: tabIcon("clipboard-list-outline") }} />
         <Tabs.Screen name="owner-chats" options={chatsTab} />
-        <Tabs.Screen
-          name="insights"
-          options={{ title: "Insights", tabBarIcon: tabIcon("chart-bar") }}
-        />
+        <Tabs.Screen name="insights" options={{ title: "Insights", tabBarIcon: tabIcon("chart-bar") }} />
       </Tabs.Protected>
 
       {/* Both roles */}
-      <Tabs.Screen
-        name="profile"
-        options={{ title: "Profile", tabBarIcon: tabIcon("account-circle-outline") }}
-      />
+      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: tabIcon("account-circle-outline") }} />
     </Tabs>
   );
 }

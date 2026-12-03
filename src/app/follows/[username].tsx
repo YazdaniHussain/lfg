@@ -29,12 +29,7 @@ export default function FollowsScreen() {
       </View>
     );
   }
-  return (
-    <Follows
-      username={username === "me" ? null : username}
-      initialKind={kind === "following" ? "following" : "followers"}
-    />
-  );
+  return <Follows username={username === "me" ? null : username} initialKind={kind === "following" ? "following" : "followers"} />;
 }
 
 // Followers or Following: players (open their profile) and turfs (open the turf).
@@ -59,6 +54,7 @@ function Follows({ username, initialKind }: { username: string | null; initialKi
 
   function open(row: FollowRow) {
     if (row.kind === "turf") router.push({ pathname: "/turf/[id]", params: { id: row.ref } });
+    else if (row.kind === "owner") router.push({ pathname: "/owner/[id]", params: { id: row.ref } });
     else router.push({ pathname: "/u/[username]", params: { username: row.ref } });
   }
 
@@ -92,7 +88,11 @@ function Follows({ username, initialKind }: { username: string | null; initialKi
             <EmptyState
               icon="account-group-outline"
               title={kind === "followers" ? "No followers yet" : "Not following anyone yet"}
-              text={kind === "followers" ? "Play games and share your stickers to get noticed." : "Follow players and turfs to hear about their games."}
+              text={
+                kind === "followers"
+                  ? "Play games and share your stickers to get noticed."
+                  : "Follow players and turfs to hear about their games."
+              }
             />
           }
           renderItem={({ item, index }) => (
@@ -107,13 +107,14 @@ function Follows({ username, initialKind }: { username: string | null; initialKi
                     </View>
                   )
                 ) : (
-                  <Avatar path={item.avatar_path} name={item.ref} size={44} />
+                  <Avatar path={item.avatar_path} name={item.kind === "owner" ? item.label : item.ref} size={44} />
                 )}
                 <View style={styles.flex1}>
                   <Text style={styles.name} numberOfLines={1}>
                     {item.label}
                   </Text>
                   {item.kind === "turf" ? <Text style={styles.tag}>Turf</Text> : null}
+                  {item.kind === "owner" ? <Text style={styles.tag}>Turf owner</Text> : null}
                 </View>
                 {item.is_private ? <MaterialCommunityIcons name="lock-outline" size={16} color={colors.textMuted} /> : null}
                 <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />

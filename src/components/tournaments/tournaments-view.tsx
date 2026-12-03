@@ -16,9 +16,9 @@ import type { Sport } from "@/lib/turfs";
 
 type Filter = Sport | "all";
 
-// Player tab: upcoming tournaments, soonest first. Spots left update live;
-// nearly full ones say "Filling fast".
-export default function TournamentsScreen() {
+// The "Tournaments" half of the Games tab: upcoming tournaments, soonest
+// first. Spots left update live; nearly full ones say "Filling fast".
+export function TournamentsView() {
   const { session } = useAuth();
   const [items, setItems] = useState<Tournament[] | null>(null);
   const [mine, setMine] = useState<Set<string>>(new Set()); // tournaments you're registered for
@@ -43,11 +43,7 @@ export default function TournamentsScreen() {
   useLiveTournaments(null, (u) => setItems((list) => list?.map((t) => (t.id === u.id ? { ...t, ...u } : t)) ?? null));
 
   if (!items) {
-    return (
-      <View style={styles.screen}>
-        {error ? <Text style={styles.error}>{error}</Text> : <SkeletonList count={3} />}
-      </View>
-    );
+    return <View style={styles.screen}>{error ? <Text style={styles.error}>{error}</Text> : <SkeletonList count={3} />}</View>;
   }
 
   const shown = items.filter((t) => filter === "all" || t.sport === filter);

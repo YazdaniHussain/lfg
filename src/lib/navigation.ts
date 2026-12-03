@@ -21,3 +21,14 @@ export async function openDirections(lat: number, lng: number): Promise<void> {
   }
   await Linking.openURL(url);
 }
+
+// Show a place (not directions): a shared chat location.
+export async function openPlace(lat: number, lng: number): Promise<void> {
+  const url =
+    Platform.OS === "ios" ? `https://maps.apple.com/?q=${lat},${lng}` : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  if (Platform.OS === "web") {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  await Linking.openURL(url);
+}

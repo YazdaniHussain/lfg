@@ -1,7 +1,11 @@
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { BubbleDecor, DECOR_ROOM, pickDecor } from "@/components/chat/bubble-decor";
+import { BUBBLE_ROOM, BubbleStyleLayer, CAKE_LOOK } from "@/components/chat/bubble-styles";
+import { GiftMessage, LocationMessage } from "@/components/chat/chat-extras";
+import { VoiceMessage } from "@/components/chat/voice";
 import { BookingCard, HuddleCard, TournamentCardMessage } from "@/components/chat/cards";
 import { DrawingView } from "@/components/chat/drawing";
 import { FileMessage, PhotoMessage, SnapMessage, useMediaUrl, VideoMessage } from "@/components/chat/media";
@@ -10,7 +14,8 @@ import { PollCard } from "@/components/chat/poll";
 import { StickerView } from "@/components/chat/sticker-pack";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { BubbleTheme } from "@/components/chat/style-backgrounds";
-import type { ChatMessage, PhotoStickerStyle } from "@/lib/chat";
+import { MESSAGE_EFFECTS, type ChatMessage, type PhotoStickerStyle } from "@/lib/chat";
+import { postIdInText } from "@/lib/feed-posts";
 import { formatClock } from "@/lib/time";
 
 type Props = {
@@ -26,6 +31,7 @@ type Props = {
   onTapReaction?: (emoji: string) => void; // tap a chip = add / remove that emoji
   senderName?: string | null; // groups: who wrote it (their messages only)
   bubble?: BubbleTheme | null; // the chat background's style: its own bubble colours
+  onReplayEffect?: (m: ChatMessage) => void; // 057: tap the effect chip to play it again
 };
 
 // A short text for any message (reply quotes, pinned bar).
@@ -53,6 +59,12 @@ export function messageSnippet(m: ChatMessage): string {
       return "Huddle: who's in?";
     case "snap":
       return "📸 Pitch Report";
+    case "voice":
+      return "🎤 Voice note";
+    case "location":
+      return "📍 Location";
+    case "gift":
+      return "🎁 A wrapped message";
     case "file":
       return `📄 ${(m.stamp as { name?: string } | null)?.name ?? "File"}`;
     case "poll":
@@ -77,11 +89,19 @@ export function MessageBubble({
   onTapReaction,
   senderName,
   bubble,
+  onReplayEffect,
 }: Props) {
   // a style background paints the text bubbles in its own colours
   const look = bubble ? (mine ? bubble.mine : bubble.theirs) : null;
-  const bubbleLook = look ? { backgroundColor: look.bg, borderColor: look.border ?? look.bg, borderWidth: look.border ? 1.5 : 0 } : null;
-  const textLook = look ? { color: look.text } : null;
+  // 061: a bubble style chosen when sending (the cake one has its own colours)
+  const bstyle = m.kind === "text" && !m.deleted_at ? (m.bubble ?? null) : null;
+  const bubbleLook =
+    bstyle === "cake"
+      ? CAKE_LOOK.bubble
+      : look
+        ? { backgroundColor: look.bg, borderColor: look.border ?? look.bg, borderWidth: look.border ? 1.5 : 0 }
+        : null;
+  const textLook = bstyle === "cake" ? CAKE_LOOK.text : look ? { color: look.text } : null;
   const time = m.pending
     ? "Sending..."
     : `${m.pinned_at ? "📌 " : ""}${m.disappears_at ? "⏱ " : ""}${formatClock(m.created_at)}${m.edited_at ? " · edited" : ""}`;
@@ -109,11 +129,47 @@ export function MessageBubble({
 
   const isText = m.kind === "text";
   // the background style's little sticker on some text messages (+ room for it in the row)
-  const decor = isText && bubble && !m.pending ? pickDecor(bubble.pieces, bubble.decorKey, m.id, mine) : null;
+  const decor = isText && bubble && !m.pending && !bstyle ? pickDecor(bubble.pieces, bubble.decorKey, m.id, mine) : null;
   const content = (() => {
     switch (m.kind) {
-      case "text":
-        return <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs, textLook]}>{m.body}</Text>;
+      case "text": {
+        const postId = postIdInText(m.body); // a shared LFG post: add a "View post" button
+        const effect = m.effect ? MESSAGE_EFFECTS.find((e) => e.id === m.effect) : null; // sent with an effect
+        const text = <Text style={[styles.body, mine ? styles.bodyMine : styles.bodyTheirs, textLook]}>{m.body}</Text>;
+        if (effect) {
+          return (
+            <View style={styles.postShare}>
+              {text}
+              <Pressable
+                onPress={() => onReplayEffect?.(m)}
+                style={[styles.postButton, textLook && { borderColor: textLook.color }]}
+                accessibilityLabel="Play the effect again"
+              >
+                <Text style={[styles.postButtonText, mine ? styles.bodyMine : styles.bodyTheirs, textLook]}>{effect.emoji} Replay</Text>
+              </Pressable>
+            </View>
+          );
+        }
+        if (!postId) return text;
+        return (
+          <View style={styles.postShare}>
+            {text}
+            <Pressable
+              onPress={() => router.push({ pathname: "/post/[id]", params: { id: postId } })}
+              style={[styles.postButton, textLook && { borderColor: textLook.color }]}
+              accessibilityLabel="View post"
+            >
+              <Text style={[styles.postButtonText, mine ? styles.bodyMine : styles.bodyTheirs, textLook]}>View post ›</Text>
+            </Pressable>
+          </View>
+        );
+      }
+      case "voice":
+        return <VoiceMessage m={m} mine={mine} />;
+      case "location":
+        return <LocationMessage m={m} mine={mine} />;
+      case "gift":
+        return <GiftMessage m={m} mine={mine} now={now} />;
       case "photo":
         return <PhotoMessage m={m} />;
       case "video":
@@ -148,7 +204,14 @@ export function MessageBubble({
   })();
 
   return (
-    <View style={[styles.row, mine ? styles.right : styles.left, decor && ("top" in decor.corner ? styles.roomTop : styles.roomBottom)]}>
+    <View
+      style={[
+        styles.row,
+        mine ? styles.right : styles.left,
+        decor && ("top" in decor.corner ? styles.roomTop : styles.roomBottom),
+        bstyle && { paddingTop: BUBBLE_ROOM[bstyle] },
+      ]}
+    >
       <View style={mine ? styles.colRight : styles.colLeft}>
         <Pressable
           onLongPress={() => !m.pending && onLongPress(m)}
@@ -160,6 +223,7 @@ export function MessageBubble({
             m.pending && styles.pending,
           ]}
         >
+          {bstyle ? <BubbleStyleLayer style={bstyle} mine={mine} /> : null}
           {senderName ? (
             <Text style={[styles.sender, isText && mine && styles.quoteWhoMine]} numberOfLines={1}>
               {senderName}
@@ -224,6 +288,21 @@ function gifSize(m: ChatMessage) {
 }
 
 const styles = StyleSheet.create({
+  postShare: {
+    gap: 6,
+  },
+  postButton: {
+    alignSelf: "flex-start",
+    borderWidth: 1.5,
+    borderColor: "rgba(127,127,127,0.6)",
+    borderRadius: radius.pill,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+  },
+  postButtonText: {
+    fontSize: fontSize.sm,
+    fontWeight: "800",
+  },
   row: {
     flexDirection: "row",
   },

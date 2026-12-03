@@ -13,6 +13,8 @@ import { limeRefresh } from "@/components/lime-refresh";
 import { PressableScale } from "@/components/pressable-scale";
 import { ProfileMenu } from "@/components/profile-menu";
 import { ProfilePhotos } from "@/components/reviews/profile-photos";
+import { StoryRing, useStoryRing } from "@/components/stories/story-ring";
+import { IconTabs, UserPosts } from "@/components/feed/posts-section";
 import { SmallButton } from "@/components/small-button";
 import { StatsCard } from "@/components/stats/stats-card";
 import { StatusPill } from "@/components/owner/status-pill";
@@ -42,15 +44,16 @@ export default function ProfileScreen() {
 
   const isOwner = profile?.role === "owner";
   const username = profile?.username ?? null;
+  const myStory = useStoryRing({ me: true }); // my live story, if any
+  const [gridPick, setGrid] = useState<"posts" | "photos" | "turfs" | null>(null);
+  const grid = gridPick ?? (isOwner ? "turfs" : "posts"); // owners start on their turfs
 
   // Top-right on this tab: search, bell and the ☰ menu.
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () => (
-        <HeaderActions showSearch={!isOwner} onMenu={session ? () => setMenuOpen(true) : undefined} />
-      ),
+      headerRight: () => <HeaderActions onMenu={session ? () => setMenuOpen(true) : undefined} />,
     });
-  }, [navigation, isOwner, session]);
+  }, [navigation, session]);
 
   const loadCounts = useCallback(() => {
     fetchMyFollowCounts()
@@ -100,14 +103,10 @@ export default function ProfileScreen() {
     if (!userId) return;
     const channel = supabase
       .channel(`profile-follows:${userId}:${channelId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
-        (payload) => {
-          const kind = (payload.new as { kind?: string }).kind;
-          if (kind === "new_follower" || kind === "turf_follower") loadCounts();
-        }
-      )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, (payload) => {
+        const kind = (payload.new as { kind?: string }).kind;
+        if (kind === "new_follower" || kind === "turf_follower") loadCounts();
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
@@ -179,18 +178,24 @@ export default function ProfileScreen() {
       contentContainerStyle={styles.content}
       refreshControl={session ? limeRefresh(refreshing, refresh) : undefined}
     >
-      {/* One row: photo (tap to change), then games / followers / following. */}
+      {/* One row: photo (tap to change; with a live story, tap to watch it), then the counts. */}
       <Appear index={0} style={styles.top}>
-        <PressableScale onPress={changeAvatar} disabled={uploading} accessibilityLabel="Change profile photo">
-          <Avatar path={profile?.avatar_path ?? null} name={profile?.full_name ?? "?"} size={84} />
-          <View style={styles.cameraBadge}>
-            {uploading ? (
-              <ActivityIndicator size="small" color={colors.onAccent} />
-            ) : (
-              <MaterialCommunityIcons name="camera" size={14} color={colors.onAccent} />
-            )}
-          </View>
-        </PressableScale>
+        {myStory ? (
+          <StoryRing row={myStory} size={84}>
+            <Avatar path={profile?.avatar_path ?? null} name={profile?.full_name ?? "?"} size={84} />
+          </StoryRing>
+        ) : (
+          <PressableScale onPress={changeAvatar} disabled={uploading} accessibilityLabel="Change profile photo">
+            <Avatar path={profile?.avatar_path ?? null} name={profile?.full_name ?? "?"} size={84} />
+            <View style={styles.cameraBadge}>
+              {uploading ? (
+                <ActivityIndicator size="small" color={colors.onAccent} />
+              ) : (
+                <MaterialCommunityIcons name="camera" size={14} color={colors.onAccent} />
+              )}
+            </View>
+          </PressableScale>
+        )}
 
         <View style={styles.counts}>
           {isOwner ? <Count value={follow?.turfs} label="Turfs" /> : <Count value={stats?.games_played} label="Games" />}
@@ -218,24 +223,35 @@ export default function ProfileScreen() {
       </Appear>
 
       {/* Players: the stats card (games, hours, favourite turf, streak). */}
-      {!isOwner ? (
-        stats ? (
-          <StatsCard stats={stats} />
-        ) : (
-          <ActivityIndicator color={colors.accent} style={styles.spinner} />
-        )
-      ) : null}
+      {!isOwner ? stats ? <StatsCard stats={stats} /> : <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
+
+      {/* The grid: Posts | Turf photos (players) or My turfs | Posts (owners). */}
+      <IconTabs
+        value={grid}
+        onChange={setGrid}
+        options={
+          isOwner
+            ? [
+                { value: "turfs", icon: "soccer-field", label: "My turfs" },
+                { value: "posts", icon: "grid", label: "Posts" },
+              ]
+            : [
+                { value: "posts", icon: "grid", label: "Posts" },
+                { value: "photos", icon: "star-outline", label: "Turf photos" },
+              ]
+        }
+      />
+      {grid === "posts" ? <UserPosts userId={myId} isMe /> : null}
 
       {/* Players: your turf photos from reviews, right here (tap to view or delete). */}
-      {!isOwner && username && photos ? (
+      {grid === "photos" && !isOwner && username && photos ? (
         // key: after a refresh the grid starts from the fresh list.
         <ProfilePhotos key={photos.map((ph) => ph.path).join(",")} photos={photos} isMe username={username} />
       ) : null}
 
       {/* Owners: their turfs, like a photo grid. Tap one to manage it. */}
-      {isOwner && myTurfs ? (
+      {grid === "turfs" && isOwner && myTurfs ? (
         <Appear index={2} style={styles.turfSection}>
-          <Text style={styles.sectionTitle}>My turfs</Text>
           {myTurfs.length === 0 ? (
             <Text style={styles.handle}>No turfs yet. List one from the My turfs tab.</Text>
           ) : (
@@ -289,6 +305,13 @@ export default function ProfileScreen() {
         onChatSettings={() => router.push("/chat-settings")}
         onBlocked={() => router.push("/blocked")}
         onStoryArchive={() => router.push("/story-archive")}
+        onChangePhoto={changeAvatar}
+        onNewPost={() => router.push("/post/new")}
+        onFeed={() => router.push("/feed")}
+        onNewStory={() => router.push("/story/new")}
+        onStoryLists={() => router.push("/story-lists")}
+        onHiddenChats={() => router.push("/hidden-chats")}
+        onListTurf={() => router.push("/list-turf")}
       />
       <AccountSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
     </ScrollView>

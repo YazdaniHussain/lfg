@@ -10,14 +10,16 @@ import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { bookingShareLeft, fetchChats, openChatWithPlayer, sendChatMessage, type ChatSummary } from "@/lib/chat";
+import { postLink } from "@/lib/feed-posts";
 import { buzzSuccess } from "@/lib/haptics";
 import { searchPlayers, type PlayerSearchResult } from "@/lib/profiles";
 
-// Share a booking pass (?code=LFG-7Q2K) or a tournament (?tournament=id) into
-// LFG chats. A booking for 6 players can go to at most 5 different people
+// Share a booking pass (?code=LFG-7Q2K), a tournament (?tournament=id) or a
+// post (?post=id&author=@arjun) into LFG chats. A post goes as a message with
+// its link; the chat shows a "View post" button under it. A booking for 6 players can go to at most 5 different people
 // (you're the 6th); the database checks this too.
 export default function ShareScreen() {
-  const { code, tournament } = useLocalSearchParams<{ code?: string; tournament?: string }>();
+  const { code, tournament, post, author } = useLocalSearchParams<{ code?: string; tournament?: string; post?: string; author?: string }>();
   const { profile } = useAuth();
   const [chats, setChats] = useState<ChatSummary[] | null>(null);
   const [left, setLeft] = useState<number | null>(null); // booking: how many more people
@@ -77,7 +79,14 @@ export default function ShareScreen() {
       for (const key of picked.keys()) {
         const [kind, value] = key.split(":");
         const chatId = kind === "chat" ? value : await openChatWithPlayer(value);
-        await sendChatMessage(chatId, code ? { kind: "booking", booking_code: code } : { kind: "tournament", tournament_id: tournament });
+        if (post)
+          await sendChatMessage(chatId, {
+            kind: "text",
+            body: `📸 ${author ?? "A"} post on LFG
+${postLink(post)}`,
+          });
+        else
+          await sendChatMessage(chatId, code ? { kind: "booking", booking_code: code } : { kind: "tournament", tournament_id: tournament });
       }
       buzzSuccess();
       setDone(true);
@@ -95,7 +104,11 @@ export default function ShareScreen() {
           <MaterialCommunityIcons name="check-circle" size={56} color={colors.accent} />
           <Text style={styles.doneTitle}>Shared!</Text>
           <Text style={styles.muted}>
-            {code ? "Your friends can tap Join with code in the chat." : "Your friends got the tournament in their chats."}
+            {code
+              ? "Your friends can tap Join with code in the chat."
+              : post
+                ? "Your friends got the post in their chats."
+                : "Your friends got the tournament in their chats."}
           </Text>
           <PrimaryButton title="Done" onPress={() => router.back()} />
         </Animated.View>
@@ -106,7 +119,7 @@ export default function ShareScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.info}>
-        <MaterialCommunityIcons name={code ? "ticket-confirmation" : "trophy"} size={22} color={colors.accent} />
+        <MaterialCommunityIcons name={code ? "ticket-confirmation" : post ? "image-multiple" : "trophy"} size={22} color={colors.accent} />
         <Text style={styles.infoText}>
           {code
             ? left === null
@@ -114,7 +127,9 @@ export default function ShareScreen() {
               : left === 0
                 ? `This booking is for ${players} players and has already been shared with ${players - 1} people.`
                 : `Booking ${code} is for ${players} players: you can share it with ${left} more ${left === 1 ? "person" : "people"}.`
-            : "Send this tournament to friends in LFG chats."}
+            : post
+              ? "Send this post to friends in LFG chats."
+              : "Send this tournament to friends in LFG chats."}
         </Text>
       </View>
 
@@ -134,7 +149,14 @@ export default function ShareScreen() {
         ? found.map((r) => {
             const key = `user:${r.username}`;
             return (
-              <Row key={key} title={`@${r.username}`} avatar={r.avatar_path} on={picked.has(key)} disabled={full && !picked.has(key)} onPress={() => toggle(key, `@${r.username}`)} />
+              <Row
+                key={key}
+                title={`@${r.username}`}
+                avatar={r.avatar_path}
+                on={picked.has(key)}
+                disabled={full && !picked.has(key)}
+                onPress={() => toggle(key, `@${r.username}`)}
+              />
             );
           })
         : null}
@@ -147,7 +169,16 @@ export default function ShareScreen() {
       ) : (
         chats.map((c) => {
           const key = `chat:${c.id}`;
-          return <Row key={key} title={c.title} avatar={c.avatar_path} on={picked.has(key)} disabled={full && !picked.has(key)} onPress={() => toggle(key, c.title)} />;
+          return (
+            <Row
+              key={key}
+              title={c.title}
+              avatar={c.avatar_path}
+              on={picked.has(key)}
+              disabled={full && !picked.has(key)}
+              onPress={() => toggle(key, c.title)}
+            />
+          );
         })
       )}
 
@@ -162,14 +193,30 @@ export default function ShareScreen() {
   );
 }
 
-function Row({ title, avatar, on, disabled, onPress }: { title: string; avatar: string | null; on: boolean; disabled: boolean; onPress: () => void }) {
+function Row({
+  title,
+  avatar,
+  on,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  avatar: string | null;
+  on: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
   return (
     <PressableScale style={[styles.row, on && styles.rowOn, disabled && styles.rowOff]} onPress={onPress} disabled={disabled}>
       <Avatar path={avatar} name={title.replace(/^@/, "")} size={38} />
       <Text style={styles.rowTitle} numberOfLines={1}>
         {title}
       </Text>
-      <MaterialCommunityIcons name={on ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"} size={22} color={on ? colors.accent : colors.textMuted} />
+      <MaterialCommunityIcons
+        name={on ? "checkbox-marked-circle" : "checkbox-blank-circle-outline"}
+        size={22}
+        color={on ? colors.accent : colors.textMuted}
+      />
     </PressableScale>
   );
 }

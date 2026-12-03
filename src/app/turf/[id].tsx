@@ -14,6 +14,7 @@ import { TurfReviews } from "@/components/reviews/turf-reviews";
 import { TurfUpdates } from "@/components/posts/turf-updates";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { OwnerLink } from "@/components/owner-link";
+import { TurfTaggedPosts } from "@/components/feed/posts-section";
 import { DocsCheckedBadge } from "@/components/owner/docs-badge";
 import { TurfFollowButton } from "@/components/turf-follow-button";
 import { SlotRow } from "@/components/slot-row";
@@ -61,9 +62,7 @@ export default function TurfScreen() {
       .then(setTournaments)
       .catch(() => setTournaments([]));
   }, [id]);
-  useLiveTournaments(`turf_id=eq.${id}`, (u) =>
-    setTournaments((list) => list.map((t) => (t.id === u.id ? { ...t, ...u } : t)))
-  );
+  useLiveTournaments(`turf_id=eq.${id}`, (u) => setTournaments((list) => list.map((t) => (t.id === u.id ? { ...t, ...u } : t))));
 
   // The owner's updates (newest first).
   const [posts, setPosts] = useState<TurfPost[]>([]);
@@ -191,11 +190,7 @@ export default function TurfScreen() {
             </View>
           ))}
           <View style={styles.tag}>
-            <MaterialCommunityIcons
-              name={turf.is_outdoor ? "weather-sunny" : "home-roof"}
-              size={16}
-              color={colors.textMuted}
-            />
+            <MaterialCommunityIcons name={turf.is_outdoor ? "weather-sunny" : "home-roof"} size={16} color={colors.textMuted} />
             <Text style={styles.tagText}>{turf.is_outdoor ? "Outdoor" : "Indoor"}</Text>
           </View>
           <View style={styles.tag}>
@@ -260,6 +255,11 @@ export default function TurfScreen() {
       {/* Ratings, "Players who played here" photos and the latest reviews. */}
       <Appear index={5}>
         <TurfReviews turfId={turf.id} ratingSum={turf.rating_sum} ratingCount={turf.rating_count} />
+      </Appear>
+
+      {/* Posts people tagged with this turf. */}
+      <Appear index={5} style={styles.section}>
+        <TurfTaggedPosts turfId={turf.id} turfName={turf.name} />
       </Appear>
 
       {/* The owner's updates: latest 2, "Show all" for the rest. */}

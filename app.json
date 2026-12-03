@@ -76,6 +76,12 @@
           "cameraPermission": "LFG uses the camera for video calls in chats.",
           "microphonePermission": "LFG uses the microphone for voice and video calls in chats."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "LFG uses the microphone to record voice notes you send in chats."
+        }
       ]
     ],
     "experiments": {
