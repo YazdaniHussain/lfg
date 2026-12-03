@@ -85,9 +85,9 @@ export default function FindScreen() {
   function openResult(r: FindResult) {
     if (r.slotIds.length > 1) {
       // 2-3 hours: the whole turf for all of them, booked together.
-      router.push({ pathname: "/book-hours", params: { slots: r.slotIds.join(","), players: String(players) } });
+      router.push({ pathname: "/book-hours", params: { slots: r.slotIds.join(","), players: String(players), sport } });
     } else if (r.action === "book") {
-      router.push({ pathname: "/book/[slotId]", params: { slotId: r.slot.id, players: String(players) } });
+      router.push({ pathname: "/book/[slotId]", params: { slotId: r.slot.id, players: String(players), sport } });
     } else if (r.action === "join") {
       router.push({ pathname: "/join/[slotId]", params: { slotId: r.slot.id, players: String(players) } });
     }
@@ -177,7 +177,9 @@ export default function FindScreen() {
         // key includes the filters, so changing any filter replays the slide-in.
         <Animated.View
           key={`${item.slot.id}-${sort}-${players}-${hours}`}
-          entering={FadeInDown.delay(Math.min(index, 8) * 40).duration(260).easing(Easing.out(Easing.cubic))}
+          entering={FadeInDown.delay(Math.min(index, 8) * 40)
+            .duration(260)
+            .easing(Easing.out(Easing.cubic))}
         >
           <ResultCard r={item} players={players} onPress={() => openResult(item)} />
         </Animated.View>
@@ -189,12 +191,14 @@ export default function FindScreen() {
 function ResultCard({ r, players, onPress }: { r: FindResult; players: number; onPress: () => void }) {
   const usable = r.action !== "none";
   return (
-    <PressableScale style={[styles.card, !usable && styles.cardOff, usable && r.fits && styles.cardFits]} onPress={onPress} disabled={!usable}>
+    <PressableScale
+      style={[styles.card, !usable && styles.cardOff, usable && r.fits && styles.cardFits]}
+      onPress={onPress}
+      disabled={!usable}
+    >
       <View style={styles.timeBox}>
         <Text style={styles.time}>{formatClock(r.slot.starts_at).replace(":00", "")}</Text>
-        {r.slotIds.length > 1 ? (
-          <Text style={styles.timeTo}>to {formatClock(r.endsAt).replace(":00", "")}</Text>
-        ) : null}
+        {r.slotIds.length > 1 ? <Text style={styles.timeTo}>to {formatClock(r.endsAt).replace(":00", "")}</Text> : null}
       </View>
       <View style={styles.flex1}>
         <Text style={styles.turf} numberOfLines={1}>
@@ -216,13 +220,15 @@ function ResultCard({ r, players, onPress }: { r: FindResult; players: number; o
       </View>
       {usable ? (
         <View style={[styles.fit, !r.fits && styles.fitNo]}>
-          <MaterialCommunityIcons name={r.fits ? "check-circle" : "alert-circle-outline"} size={14} color={r.fits ? colors.onAccent : colors.danger} />
+          <MaterialCommunityIcons
+            name={r.fits ? "check-circle" : "alert-circle-outline"}
+            size={14}
+            color={r.fits ? colors.onAccent : colors.danger}
+          />
           <Text style={[styles.fitText, !r.fits && styles.fitTextNo]}>
             {r.fits ? (players === 1 ? "Fits you" : `Fits ${players}`) : `Only ${r.spotsOpen}`}
           </Text>
-          {r.fits && r.perPerson > 0 && players > 1 ? (
-            <Text style={styles.fitSub}>{formatRupees(r.perPerson * players)}</Text>
-          ) : null}
+          {r.fits && r.perPerson > 0 && players > 1 ? <Text style={styles.fitSub}>{formatRupees(r.perPerson * players)}</Text> : null}
         </View>
       ) : null}
     </PressableScale>

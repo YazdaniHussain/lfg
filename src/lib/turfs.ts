@@ -2,16 +2,7 @@ import { distanceKm } from "@/lib/distance";
 import { getUserLocation } from "@/lib/location";
 import { supabase } from "@/lib/supabase";
 
-export type Sport =
-  | "cricket"
-  | "football"
-  | "badminton"
-  | "tennis"
-  | "pickleball"
-  | "basketball"
-  | "volleyball"
-  | "hockey"
-  | "kabaddi";
+export type Sport = "cricket" | "football" | "badminton" | "tennis" | "pickleball" | "basketball" | "volleyball" | "hockey" | "kabaddi";
 
 // Only the columns the list needs. (Players aren't allowed to read
 // licence or GSTIN columns at all, so we never use select("*") on turfs.)
@@ -35,10 +26,7 @@ export type TurfListItem = {
 };
 
 export async function fetchActiveTurfs(): Promise<TurfListItem[]> {
-  const { data, error } = await supabase
-    .from("turfs")
-    .select(TURF_LIST_COLUMNS)
-    .eq("status", "active");
+  const { data, error } = await supabase.from("turfs").select(TURF_LIST_COLUMNS).eq("status", "active");
 
   if (error) {
     throw new Error(error.message);
@@ -57,9 +45,7 @@ export async function fetchNearbyTurfs(): Promise<{
   // Ask for location and fetch turfs at the same time, not one after the other.
   const [location, turfs] = await Promise.all([getUserLocation(), fetchActiveTurfs()]);
 
-  const items = turfs
-    .map((turf) => ({ turf, km: distanceKm(location.lat, location.lng, turf.lat, turf.lng) }))
-    .sort((a, b) => a.km - b.km);
+  const items = turfs.map((turf) => ({ turf, km: distanceKm(location.lat, location.lng, turf.lat, turf.lng) })).sort((a, b) => a.km - b.km);
 
   return { items, usingFallback: location.isFallback, origin: { lat: location.lat, lng: location.lng } };
 }
@@ -68,7 +54,8 @@ export async function fetchNearbyTurfs(): Promise<{
 
 const TURF_DETAIL_COLUMNS =
   "id, name, address, sports, is_outdoor, lat, lng, length_m, width_m, area_sqm, max_players, " +
-  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count, owner_id, doc_check_status";
+  "price_per_person, price_per_hour, photo_paths, rating_sum, rating_count, owner_id, doc_check_status, " +
+  "turf_sports(sport, max_players, price_per_person)";
 
 export type TurfDetails = {
   id: string;
@@ -89,16 +76,12 @@ export type TurfDetails = {
   rating_count: number;
   owner_id: string | null; // null = a demo turf (no owner page)
   doc_check_status: "verified" | "mismatch" | "unreadable" | null; // only "verified" is shown (badge)
+  turf_sports: { sport: Sport; max_players: number; price_per_person: number }[] | null; // 063: rules per sport
 };
 
 // Returns null if the turf doesn't exist or isn't visible (e.g. hidden).
 export async function fetchTurfDetails(id: string): Promise<TurfDetails | null> {
-  const { data, error } = await supabase
-    .from("turfs")
-    .select(TURF_DETAIL_COLUMNS)
-    .eq("id", id)
-    .eq("status", "active")
-    .maybeSingle(); // 0 rows -> null instead of an error
+  const { data, error } = await supabase.from("turfs").select(TURF_DETAIL_COLUMNS).eq("id", id).eq("status", "active").maybeSingle(); // 0 rows -> null instead of an error
 
   if (error) {
     throw new Error(error.message);

@@ -3,6 +3,7 @@
 // Each returns a message, or null when the step is fine.
 
 import { playersNeeded } from "@/lib/pricing";
+import { draftsToRules, type RuleDrafts } from "@/lib/sport-rules";
 import type { Sport } from "@/lib/turfs";
 
 export type FormState = {
@@ -14,9 +15,10 @@ export type FormState = {
   lng: number | null;
   length: string; // text boxes hold text; converted to numbers on submit
   width: string;
-  maxPlayers: string;
+  maxPlayers: string; // (older single numbers; now worked out from sportRules)
   pricePerPerson: string;
   pricePerHour: string;
+  sportRules: RuleDrafts; // 063: players at once + price per person, per sport
   openHour: number;
   closeHour: number;
   licenceNumber: string;
@@ -26,8 +28,7 @@ export type FormState = {
 };
 
 const num = (text: string) => (text.trim() === "" ? NaN : Number(text));
-const between = (value: number, min: number, max: number) =>
-  Number.isFinite(value) && value >= min && value <= max;
+const between = (value: number, min: number, max: number) => Number.isFinite(value) && value >= min && value <= max;
 
 export function checkBasics(f: FormState): string | null {
   if (f.name.trim().length < 3 || f.name.trim().length > 60) return "Turf name must be 3 to 60 characters.";
@@ -46,19 +47,12 @@ export function checkPricing(f: FormState): string | null {
   if (!between(num(f.length), 5, 200) || !between(num(f.width), 5, 200)) {
     return "Length and width must be between 5 and 200 metres.";
   }
-  if (!Number.isInteger(num(f.maxPlayers)) || !between(num(f.maxPlayers), 2, 30)) {
-    return "Max players must be a whole number from 2 to 30.";
-  }
-  if (!Number.isInteger(num(f.pricePerPerson)) || !between(num(f.pricePerPerson), 1, 5000)) {
-    return "Price per person must be ₹1 to ₹5,000 (whole rupees).";
-  }
   if (!Number.isInteger(num(f.pricePerHour)) || !between(num(f.pricePerHour), 1, 50000)) {
     return "Price per hour must be ₹1 to ₹50,000 (whole rupees).";
   }
-  const fair = fairPriceCheck(f);
-  if (fair && !fair.ok) {
-    return `A full individual game (${fair.max} x ₹${fair.perPerson} = ₹${fair.full}) must earn at least your whole-turf price of ₹${fair.perHour}.`;
-  }
+  // 063: each sport's players and price (and the fair-price rule per sport)
+  const rules = draftsToRules(f.sports, f.sportRules, num(f.pricePerHour));
+  if ("error" in rules) return rules.error;
   if (f.closeHour <= f.openHour) return "Closing time must be after opening time.";
   return null;
 }

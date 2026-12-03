@@ -16,15 +16,9 @@ import { StepReview } from "@/components/list-turf/step-review";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { DocCheckPill } from "@/components/owner/docs-badge";
 import { useAuth } from "@/lib/auth";
-import {
-  docCheckMessage,
-  isPhotoLicence,
-  PDF_HINT,
-  PENDING_HINT,
-  runDocCheck,
-  type DocCheckResult,
-} from "@/lib/doc-check";
+import { docCheckMessage, isPhotoLicence, PDF_HINT, PENDING_HINT, runDocCheck, type DocCheckResult } from "@/lib/doc-check";
 import { submitTurf, SubmitTurfError } from "@/lib/owner";
+import { draftsToRules, saveTurfSports, turfLevelFrom } from "@/lib/sport-rules";
 import { STEP_CHECKS, type FormState } from "@/lib/turf-form";
 
 const STEPS = ["Basics", "Location", "Size & pricing", "Documents", "Review"];
@@ -40,6 +34,7 @@ const EMPTY_FORM: FormState = {
   width: "",
   maxPlayers: "",
   pricePerPerson: "",
+  sportRules: {},
   pricePerHour: "",
   openHour: 6,
   closeHour: 23,
@@ -120,6 +115,9 @@ export default function ListTurfScreen() {
         return;
       }
     }
+    const checked = draftsToRules(form.sports, form.sportRules, Number(form.pricePerHour));
+    if ("error" in checked) return;
+    const level = turfLevelFrom(checked.rules); // the turf's own numbers (largest limit, lowest price)
     setSubmitting(true);
     try {
       const turfId = await submitTurf({
@@ -131,8 +129,8 @@ export default function ListTurfScreen() {
         lng: form.lng!,
         lengthM: Number(form.length),
         widthM: Number(form.width),
-        maxPlayers: Number(form.maxPlayers),
-        pricePerPerson: Number(form.pricePerPerson),
+        maxPlayers: level.maxPlayers,
+        pricePerPerson: level.pricePerPerson,
         pricePerHour: Number(form.pricePerHour),
         openHour: form.openHour,
         closeHour: form.closeHour,
@@ -140,6 +138,9 @@ export default function ListTurfScreen() {
         licencePath: form.licencePath!,
         photoPaths: form.photoPaths,
       });
+      // 063: each sport's players and price (if this fails, the turf is still live:
+      // the database uses safe defaults and the owner can set them in Edit turf)
+      await saveTurfSports(turfId, checked.rules, Number(form.pricePerHour)).catch(() => undefined);
       setDone(true);
       if (isPhotoLicence(form.licencePath)) {
         setDocCheck("checking");
@@ -185,9 +186,7 @@ export default function ListTurfScreen() {
 
   const stepProps = { form, update };
   // Each step slides in from the side you're heading to (calm, timed slide).
-  const entering = (direction === "forward" ? SlideInRight : SlideInLeft)
-    .duration(SLIDE_MS)
-    .easing(Easing.out(Easing.cubic));
+  const entering = (direction === "forward" ? SlideInRight : SlideInLeft).duration(SLIDE_MS).easing(Easing.out(Easing.cubic));
 
   return (
     <FormScreen>

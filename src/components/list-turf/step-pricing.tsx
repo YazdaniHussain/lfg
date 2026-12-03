@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { TextField } from "@/components/form/text-field";
 import { HourStepper } from "@/components/list-turf/hour-stepper";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
-import { FairPriceBox } from "@/components/list-turf/fair-price-box";
+import { SportRulesEditor } from "@/components/owner/sport-rules-editor";
 import type { FormState } from "@/lib/turf-form";
 
 type Props = { form: FormState; update: (changes: Partial<FormState>) => void };
@@ -44,52 +44,25 @@ export function StepPricing({ form, update }: Props) {
       </View>
 
       <TextField
-        label="Max players (individual bookings)"
-        icon="account-group-outline"
-        value={form.maxPlayers}
-        onChangeText={(t) => update({ maxPlayers: t.replace(/\D/g, "") })}
+        label="₹ per hour (whole turf, any sport)"
+        icon="cash"
+        value={form.pricePerHour}
+        onChangeText={(t) => update({ pricePerHour: t.replace(/\D/g, "") })}
         keyboardType="number-pad"
-        placeholder="14"
+        placeholder="1200"
       />
-      <View style={styles.row}>
-        <View style={styles.half}>
-          <TextField
-            label="₹ per person"
-            value={form.pricePerPerson}
-            onChangeText={(t) => update({ pricePerPerson: t.replace(/\D/g, "") })}
-            keyboardType="number-pad"
-            placeholder="100"
-          />
-        </View>
-        <View style={styles.half}>
-          <TextField
-            label="₹ per hour (whole turf)"
-            value={form.pricePerHour}
-            onChangeText={(t) => update({ pricePerHour: t.replace(/\D/g, "") })}
-            keyboardType="number-pad"
-            placeholder="1200"
-          />
-        </View>
-      </View>
 
-      {/* Live fair-price check (same rule as the database). */}
-      <FairPriceBox prices={form} />
+      {/* 063: per sport: how many play at once + price per person (live fair-price check) */}
+      <SportRulesEditor
+        sports={form.sports}
+        drafts={form.sportRules}
+        pricePerHour={Number(form.pricePerHour) || 0}
+        onChange={(sportRules) => update({ sportRules })}
+      />
 
       <View style={styles.row}>
-        <HourStepper
-          label="Opens"
-          value={form.openHour}
-          min={0}
-          max={23}
-          onChange={(openHour) => update({ openHour })}
-        />
-        <HourStepper
-          label="Closes"
-          value={form.closeHour}
-          min={1}
-          max={24}
-          onChange={(closeHour) => update({ closeHour })}
-        />
+        <HourStepper label="Opens" value={form.openHour} min={0} max={23} onChange={(openHour) => update({ openHour })} />
+        <HourStepper label="Closes" value={form.closeHour} min={1} max={24} onChange={(closeHour) => update({ closeHour })} />
       </View>
     </View>
   );

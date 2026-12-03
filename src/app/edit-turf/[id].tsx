@@ -10,26 +10,26 @@ import { Appear } from "@/components/appear";
 import { FormScreen } from "@/components/form/form-screen";
 import { PrimaryButton } from "@/components/form/primary-button";
 import { TextField } from "@/components/form/text-field";
-import { FairPriceBox } from "@/components/list-turf/fair-price-box";
+import { SportRulesEditor } from "@/components/owner/sport-rules-editor";
 import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
 import { fetchTurfEditable, saveTurfEdits, type EditPhoto } from "@/lib/owner";
-import { fairPriceCheck } from "@/lib/turf-form";
-import { mediaUrl } from "@/lib/turfs";
+import { draftsToRules, fetchTurfSports, ruleFor, saveTurfSports, turfLevelFrom, type RuleDrafts } from "@/lib/sport-rules";
+import { mediaUrl, type Sport } from "@/lib/turfs";
 
 const MAX_PHOTOS = 3;
 const onlyDigits = (t: string) => t.replace(/\D/g, "");
 
-// Owner: change prices, max players and photos any time. Bookings already made
+// Owner: change prices, players per sport and photos any time. Bookings already made
 // keep the price they paid; new bookings use the new prices.
 export default function EditTurfScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useAuth();
 
   const [loading, setLoading] = useState(true);
-  const [maxPlayers, setMaxPlayers] = useState("");
-  const [pricePerPerson, setPricePerPerson] = useState("");
+  const [sports, setSports] = useState<Sport[]>([]);
+  const [drafts, setDrafts] = useState<RuleDrafts>({}); // 063: players + price per sport
   const [pricePerHour, setPricePerHour] = useState("");
   const [photos, setPhotos] = useState<EditPhoto[]>([]);
   const [originalPaths, setOriginalPaths] = useState<string[]>([]);
@@ -37,10 +37,16 @@ export default function EditTurfScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchTurfEditable(id)
-      .then((t) => {
-        setMaxPlayers(String(t.max_players));
-        setPricePerPerson(String(t.price_per_person));
+    Promise.all([fetchTurfEditable(id), fetchTurfSports(id).catch(() => [])])
+      .then(([t, rules]) => {
+        setSports(t.sports);
+        // each sport's saved rule (or the turf's own numbers within that sport's limit)
+        const start: RuleDrafts = {};
+        for (const sp of t.sports) {
+          const r = ruleFor({ ...t, turf_sports: rules }, sp);
+          start[sp] = { max: String(r.max_players), pp: String(r.price_per_person) };
+        }
+        setDrafts(start);
         setPricePerHour(String(t.price_per_hour));
         setPhotos(t.photo_paths.map((p) => ({ saved: p })));
         setOriginalPaths(t.photo_paths);
@@ -68,15 +74,10 @@ export default function EditTurfScreen() {
 
   // The same checks as the database, so most mistakes show before saving.
   function problem(): string | null {
-    const max = Number(maxPlayers);
-    const pp = Number(pricePerPerson);
     const ph = Number(pricePerHour);
-    if (!Number.isInteger(max) || max < 2 || max > 30) return "Max players must be a whole number from 2 to 30.";
-    if (!Number.isInteger(pp) || pp < 1 || pp > 5000) return "Price per person must be ₹1 to ₹5,000.";
     if (!Number.isInteger(ph) || ph < 1 || ph > 50000) return "Price per hour must be ₹1 to ₹50,000.";
-    if (!fairPriceCheck({ maxPlayers, pricePerPerson, pricePerHour })?.ok) {
-      return "A full individual game must earn at least your whole-turf price.";
-    }
+    const rules = draftsToRules(sports, drafts, ph);
+    if ("error" in rules) return rules.error;
     if (photos.length < 1) return "Keep at least 1 photo of the turf.";
     return null;
   }
@@ -88,14 +89,19 @@ export default function EditTurfScreen() {
       setError(found);
       return;
     }
+    const checked = draftsToRules(sports, drafts, Number(pricePerHour));
+    if ("error" in checked) return;
+    const level = turfLevelFrom(checked.rules); // the turf's own numbers (largest limit, lowest price)
     setSaving(true);
     setError(null);
     try {
+      // the rules per sport first (checked against the new hourly price), then the rest
+      await saveTurfSports(id, checked.rules, Number(pricePerHour));
       await saveTurfEdits({
         ownerId: session.user.id,
         turfId: id,
-        maxPlayers: Number(maxPlayers),
-        pricePerPerson: Number(pricePerPerson),
+        maxPlayers: level.maxPlayers,
+        pricePerPerson: level.pricePerPerson,
         pricePerHour: Number(pricePerHour),
         photos,
         originalPaths,
@@ -113,89 +119,75 @@ export default function EditTurfScreen() {
 
   return (
     <FormScreen contentStyle={styles.content}>
-        <Appear index={0} style={styles.section}>
-          <Text style={styles.heading}>Prices</Text>
-          <TextField
-            label="Max players (individual bookings)"
-            icon="account-group-outline"
-            value={maxPlayers}
-            onChangeText={(t) => setMaxPlayers(onlyDigits(t))}
-            keyboardType="number-pad"
-          />
-          <View style={styles.row}>
-            <View style={styles.half}>
-              <TextField
-                label="₹ per person"
-                value={pricePerPerson}
-                onChangeText={(t) => setPricePerPerson(onlyDigits(t))}
-                keyboardType="number-pad"
-              />
-            </View>
-            <View style={styles.half}>
-              <TextField
-                label="₹ per hour (whole turf)"
-                value={pricePerHour}
-                onChangeText={(t) => setPricePerHour(onlyDigits(t))}
-                keyboardType="number-pad"
-              />
-            </View>
-          </View>
-          <FairPriceBox prices={{ maxPlayers, pricePerPerson, pricePerHour }} />
-          <Text style={styles.note}>Bookings already made keep the price they paid. New bookings use these prices.</Text>
-        </Appear>
+      <Appear index={0} style={styles.section}>
+        <Text style={styles.heading}>Prices</Text>
+        <TextField
+          label="₹ per hour (whole turf, any sport)"
+          icon="cash"
+          value={pricePerHour}
+          onChangeText={(t) => setPricePerHour(onlyDigits(t))}
+          keyboardType="number-pad"
+        />
+        {/* 063: per sport: how many play at once + price per person */}
+        <SportRulesEditor sports={sports} drafts={drafts} pricePerHour={Number(pricePerHour) || 0} onChange={setDrafts} />
+        <Text style={styles.note}>Bookings already made keep the price they paid. New bookings use these prices.</Text>
+      </Appear>
 
-        <Appear index={1} style={styles.section}>
-          <Text style={styles.heading}>
-            Photos <Text style={styles.count}>({photos.length}/{MAX_PHOTOS})</Text>
+      <Appear index={1} style={styles.section}>
+        <Text style={styles.heading}>
+          Photos{" "}
+          <Text style={styles.count}>
+            ({photos.length}/{MAX_PHOTOS})
           </Text>
-          <Animated.View layout={LinearTransition.duration(220)} style={styles.photoRow}>
-            {photos.map((p) => {
-              const key = "saved" in p ? p.saved : p.key;
-              const uri = "saved" in p ? mediaUrl(p.saved) : p.picked.uri;
-              return (
-                <Animated.View
-                  key={key}
-                  entering={ZoomIn.duration(220).easing(Easing.out(Easing.cubic))}
-                  exiting={FadeOut.duration(150)}
-                  layout={LinearTransition.duration(220)}
-                  style={styles.photoBox}
+        </Text>
+        <Animated.View layout={LinearTransition.duration(220)} style={styles.photoRow}>
+          {photos.map((p) => {
+            const key = "saved" in p ? p.saved : p.key;
+            const uri = "saved" in p ? mediaUrl(p.saved) : p.picked.uri;
+            return (
+              <Animated.View
+                key={key}
+                entering={ZoomIn.duration(220).easing(Easing.out(Easing.cubic))}
+                exiting={FadeOut.duration(150)}
+                layout={LinearTransition.duration(220)}
+                style={styles.photoBox}
+              >
+                <Image source={{ uri }} style={styles.photo} contentFit="cover" />
+                {"picked" in p ? (
+                  <View style={styles.newTag}>
+                    <Text style={styles.newTagText}>NEW</Text>
+                  </View>
+                ) : null}
+                <PressableScale
+                  style={styles.remove}
+                  onPress={() => setPhotos((list) => list.filter((x) => x !== p))}
+                  accessibilityLabel="Remove photo"
                 >
-                  <Image source={{ uri }} style={styles.photo} contentFit="cover" />
-                  {"picked" in p ? (
-                    <View style={styles.newTag}>
-                      <Text style={styles.newTagText}>NEW</Text>
-                    </View>
-                  ) : null}
-                  <PressableScale
-                    style={styles.remove}
-                    onPress={() => setPhotos((list) => list.filter((x) => x !== p))}
-                    accessibilityLabel="Remove photo"
-                  >
-                    <MaterialCommunityIcons name="close" size={14} color={colors.text} />
-                  </PressableScale>
-                </Animated.View>
-              );
-            })}
-            {photos.length < MAX_PHOTOS ? (
-              <PressableScale style={[styles.photoBox, styles.addPhoto]} onPress={addPhotos}>
-                <MaterialCommunityIcons name="camera-plus-outline" size={26} color={colors.accent} />
-                <Text style={styles.addText}>Add</Text>
-              </PressableScale>
-            ) : null}
-          </Animated.View>
-          <Text style={styles.note}>New photos upload when you tap Save. Removed ones are deleted after saving.</Text>
-        </Appear>
+                  <MaterialCommunityIcons name="close" size={14} color={colors.text} />
+                </PressableScale>
+              </Animated.View>
+            );
+          })}
+          {photos.length < MAX_PHOTOS ? (
+            <PressableScale style={[styles.photoBox, styles.addPhoto]} onPress={addPhotos}>
+              <MaterialCommunityIcons name="camera-plus-outline" size={26} color={colors.accent} />
+              <Text style={styles.addText}>Add</Text>
+            </PressableScale>
+          ) : null}
+        </Animated.View>
+        <Text style={styles.note}>New photos upload when you tap Save. Removed ones are deleted after saving.</Text>
+      </Appear>
 
-        {error ? (
-          <Animated.Text entering={FadeIn.duration(200)} style={styles.error}>
-            {error}
-          </Animated.Text>
-        ) : null}
+      {error ? (
+        <Animated.Text entering={FadeIn.duration(200)} style={styles.error}>
+          {error}
+        </Animated.Text>
+      ) : null}
 
-        <Appear index={2}>
-          <PrimaryButton title="Save changes" onPress={save} loading={saving} />
-        </Appear>
-      </FormScreen>
+      <Appear index={2}>
+        <PrimaryButton title="Save changes" onPress={save} loading={saving} />
+      </Appear>
+    </FormScreen>
   );
 }
 

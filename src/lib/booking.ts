@@ -3,12 +3,13 @@ import { SLOT_COLUMNS, type BookingMode, type GenderRule, type Slot } from "@/li
 import { payFor } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import type { Sport } from "@/lib/turfs";
+import { TURF_SPORTS_COLUMNS, type SportRule } from "@/lib/sport-rules";
 
 export type { BookingMode, GenderRule };
 
 // A slot together with its turf's name, sports and prices.
 export type SlotForBooking = Slot & {
-  turf: TurfPrices & { id: string; name: string; sports: Sport[] };
+  turf: TurfPrices & { id: string; name: string; sports: Sport[]; turf_sports: SportRule[] | null };
 };
 
 // One request: the slot plus its turf (a join through slots.turf_id).
@@ -16,9 +17,7 @@ export type SlotForBooking = Slot & {
 export async function fetchSlotForBooking(slotId: string): Promise<SlotForBooking | null> {
   const { data, error } = await supabase
     .from("slots")
-    .select(
-      `${SLOT_COLUMNS}, turf:turfs(id, name, sports, max_players, price_per_person, price_per_hour)`
-    )
+    .select(`${SLOT_COLUMNS}, turf:turfs(id, name, sports, max_players, price_per_person, price_per_hour, ${TURF_SPORTS_COLUMNS})`)
     .eq("id", slotId)
     .maybeSingle();
 
@@ -54,6 +53,7 @@ export async function bookSlot(
     genderRule: GenderRule;
     openSpots: number; // group only: spots others can join (0 = private)
     joinPrice: number; // group only: what each joiner pays (0 = free)
+    sport: Sport; // 063: which sport this hour is for
   },
   description = "Turf booking"
 ): Promise<Booking> {
@@ -66,6 +66,7 @@ export async function bookSlot(
       gender_rule: params.genderRule,
       open_spots: params.openSpots,
       join_price: params.joinPrice,
+      sport: params.sport,
     },
     description
   );
@@ -82,6 +83,7 @@ export async function bookSlots(
     genderRule: GenderRule;
     openSpots: number; // 0 = private
     joinPrice: number;
+    sport: Sport; // 063
   },
   description = "Turf booking"
 ): Promise<Booking[]> {
@@ -93,6 +95,7 @@ export async function bookSlots(
       gender_rule: params.genderRule,
       open_spots: params.openSpots,
       join_price: params.joinPrice,
+      sport: params.sport,
     },
     description
   );
@@ -117,12 +120,7 @@ export async function joinSlot(slotId: string, spots: number, description = "Joi
 // Have I already got a confirmed booking in this slot? (Bookings are private:
 // the database only returns your own.)
 export async function hasMyBooking(slotId: string): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("bookings")
-    .select("id")
-    .eq("slot_id", slotId)
-    .eq("status", "confirmed")
-    .limit(1);
+  const { data, error } = await supabase.from("bookings").select("id").eq("slot_id", slotId).eq("status", "confirmed").limit(1);
   if (error) throw new Error(error.message);
   return (data ?? []).length > 0;
 }

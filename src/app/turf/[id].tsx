@@ -29,6 +29,7 @@ import { canSeeSlot, fetchClosedDays, fetchMySlotIds, fetchSlotsForDay, type Slo
 import { nextDays, type DayOption } from "@/lib/time";
 import { fetchTurfPosts, type TurfPost } from "@/lib/posts";
 import { fetchTournaments, useLiveTournaments, type Tournament } from "@/lib/tournaments";
+import { ruleFor } from "@/lib/sport-rules";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
 export default function TurfScreen() {
@@ -183,12 +184,18 @@ export default function TurfScreen() {
           </View>
         ) : null}
         <View style={styles.tagRow}>
-          {turf.sports.map((sport) => (
-            <View key={sport} style={styles.tag}>
-              <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={16} color={colors.accent} />
-              <Text style={styles.tagText}>{SPORT_LABELS[sport]}</Text>
-            </View>
-          ))}
+          {/* 063: each sport with its own limit and price */}
+          {turf.sports.map((sport) => {
+            const rule = ruleFor(turf, sport);
+            return (
+              <View key={sport} style={styles.tag}>
+                <MaterialCommunityIcons name={SPORT_ICONS[sport]} size={16} color={colors.accent} />
+                <Text style={styles.tagText}>
+                  {SPORT_LABELS[sport]} · up to {rule.max_players} · {formatRupees(rule.price_per_person)}
+                </Text>
+              </View>
+            );
+          })}
           <View style={styles.tag}>
             <MaterialCommunityIcons name={turf.is_outdoor ? "weather-sunny" : "home-roof"} size={16} color={colors.textMuted} />
             <Text style={styles.tagText}>{turf.is_outdoor ? "Outdoor" : "Indoor"}</Text>
@@ -205,7 +212,19 @@ export default function TurfScreen() {
       {/* Pricing: big bold numbers */}
       <Appear index={2} style={styles.statGrid}>
         {/* The two ways to book, side by side. */}
-        <Stat value={formatRupees(turf.price_per_person)} label={`per person · up to ${turf.max_players}`} highlight />
+        {turf.sports.length > 1 ? (
+          <Stat
+            value={formatRupees(Math.min(...turf.sports.map((s) => ruleFor(turf, s).price_per_person)))}
+            label="per person · from (see each sport)"
+            highlight
+          />
+        ) : (
+          <Stat
+            value={formatRupees(ruleFor(turf, turf.sports[0]).price_per_person)}
+            label={`per person · up to ${ruleFor(turf, turf.sports[0]).max_players}`}
+            highlight
+          />
+        )}
         <Stat value={formatRupees(turf.price_per_hour)} label="per hour · whole turf" />
       </Appear>
 

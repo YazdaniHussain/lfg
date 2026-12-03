@@ -13,6 +13,8 @@ import { VisibilityChoice, type GroupPrivacy } from "@/components/booking/visibi
 import { PrimaryButton } from "@/components/form/primary-button";
 import { SegmentedControl } from "@/components/form/segmented-control";
 import { RequirePlayer } from "@/components/require-player";
+import { SportChips } from "@/components/sport-chips";
+import { SPORT_LABELS } from "@/constants/sports";
 import { genderRuleHint, genderRulesFor } from "@/constants/slot-options";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
@@ -26,39 +28,35 @@ import {
   type SlotForBooking,
 } from "@/lib/booking";
 import { useLiveSlots } from "@/lib/live-slots";
-import {
-  formatJoinPrice,
-  formatRupees,
-  individualPrice,
-  MIN_PLAYERS_CUTOFF_MS,
-  playersNeeded,
-} from "@/lib/pricing";
+import { formatJoinPrice, formatRupees, individualPrice, MIN_PLAYERS_CUTOFF_MS, playersNeeded } from "@/lib/pricing";
 import { joinShareText } from "@/lib/share";
+import { withSport } from "@/lib/sport-rules";
+import type { Sport } from "@/lib/turfs";
 import { formatDay, formatTimeRange } from "@/lib/time";
 
 export default function BookScreen() {
   // players: from "Find a game" (how many of you), to start the counters there.
-  const { slotId, players } = useLocalSearchParams<{ slotId: string; players?: string }>();
+  // sport: from "Find a game" (the sport you searched for).
+  const { slotId, players, sport } = useLocalSearchParams<{ slotId: string; players?: string; sport?: string }>();
   return (
     <RequirePlayer action="book this slot">
-      <BookSlot slotId={slotId} startPlayers={Number(players) || null} />
+      <BookSlot slotId={slotId} startPlayers={Number(players) || null} startSport={(sport as Sport) || null} />
     </RequirePlayer>
   );
 }
 
 type Phase = "form" | "paying" | "done";
 
-const MAX_GROUP = 60; // same limit as book_slot
-const MAX_OPEN_SPOTS = 40;
 const JOIN_PRICE_CHOICES = [0, 50, 100, 150]; // one tap instead of typing
 
-function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: number | null }) {
+function BookSlot({ slotId, startPlayers, startSport }: { slotId: string; startPlayers: number | null; startSport: Sport | null }) {
   const { profile } = useAuth();
 
   const [slot, setSlot] = useState<SlotForBooking | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [sportPick, setSportPick] = useState<Sport | null>(startSport); // which sport this hour is for
   const [mode, setMode] = useState<BookingMode | null>(null);
   const [spots, setSpots] = useState(startPlayers ?? 1); // individual: spots for me (+ friends)
   const [groupSize, setGroupSize] = useState(startPlayers ?? 6); // group: people coming with me
@@ -105,15 +103,22 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
   // Fair booking rules (018): an individual game needs `needed` players to go
   // ahead or to be made private. Starting in under 3 hours = no time for others
   // to join, so you must book that many yourself.
-  const needed = playersNeeded(slot.turf);
+  // 063: the chosen sport's own limit and price (the turf "as badminton sees it")
+  const sport: Sport = sportPick && slot.turf.sports.includes(sportPick) ? sportPick : slot.turf.sports[0];
+  const turf = withSport(slot.turf, sport);
+  const needed = playersNeeded(turf);
   const startsSoon = new Date(slot.starts_at).getTime() - new Date().getTime() < MIN_PLAYERS_CUTOFF_MS;
   const minSpots = startsSoon ? needed : 1;
   const soloSpots = Math.max(spots, minSpots);
   const lockIt = mode === "individual" && soloPrivacy === "private" && soloSpots >= needed;
+  // whole turf: your group + open spots fit the sport's limit
+  const group = Math.min(groupSize, turf.max_players);
+  const openMax = turf.max_players - group;
+  const groupOpen = privacy === "open" && openMax > 0;
+  const open = Math.max(1, Math.min(openSpots, openMax));
 
-  const isOpen = (mode === "individual" && !lockIt) || (mode === "group" && privacy === "open");
-  const total =
-    mode === "individual" ? individualPrice(slot.turf, soloSpots) : mode === "group" ? slot.turf.price_per_hour : 0;
+  const isOpen = (mode === "individual" && !lockIt) || (mode === "group" && groupOpen);
+  const total = mode === "individual" ? individualPrice(turf, soloSpots) : mode === "group" ? turf.price_per_hour : 0;
 
   async function handlePay() {
     if (!slot || !mode) return;
@@ -122,14 +127,18 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
     // Razorpay payment; once it's confirmed, the server books it with the
     // same locked database function as before.
     try {
-      const result = await bookSlot({
-        slotId: slot.id,
-        mode,
-        players: mode === "individual" ? soloSpots : groupSize,
-        genderRule: isOpen ? genderRule : "all",
-        openSpots: mode === "group" && privacy === "open" ? openSpots : 0,
-        joinPrice: mode === "group" && privacy === "open" ? joinPrice : 0,
-      }, slot.turf.name);
+      const result = await bookSlot(
+        {
+          slotId: slot.id,
+          mode,
+          players: mode === "individual" ? soloSpots : group,
+          genderRule: isOpen ? genderRule : "all",
+          openSpots: mode === "group" && groupOpen ? open : 0,
+          joinPrice: mode === "group" && groupOpen ? joinPrice : 0,
+          sport,
+        },
+        slot.turf.name
+      );
       // Private individual game: lock it right after booking. If that fails the
       // game simply stays open (you can still lock it from your pass).
       if (lockIt) await setSlotLock(slot.id, true).catch(() => undefined);
@@ -152,15 +161,14 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
 
   if (phase === "done" && booking && mode) {
     // Room for others? Offer a WhatsApp invite.
-    const left =
-      mode === "individual" ? (lockIt ? 0 : slot.turf.max_players - soloSpots) : privacy === "open" ? openSpots : 0;
-    const pricePerSpot = mode === "individual" ? slot.turf.price_per_person : joinPrice;
+    const left = mode === "individual" ? (lockIt ? 0 : turf.max_players - soloSpots) : groupOpen ? open : 0;
+    const pricePerSpot = mode === "individual" ? turf.price_per_person : joinPrice;
     const shareText =
       isOpen && left > 0
         ? joinShareText({
             slotId: slot.id,
             spotsLeft: left,
-            sports: slot.turf.sports,
+            sports: [sport],
             turfName: slot.turf.name,
             startsAt: slot.starts_at,
             pricePerSpot,
@@ -169,7 +177,7 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
     const summary =
       mode === "individual"
         ? `${soloSpots} ${soloSpots === 1 ? "spot" : "spots"}${lockIt ? " · Private" : ""}`
-        : `Whole turf · ${groupSize} players · ${privacy === "open" ? `+${openSpots} open (${formatJoinPrice(joinPrice)})` : "Private"}`;
+        : `Whole turf · ${group} players · ${groupOpen ? `+${open} open (${formatJoinPrice(joinPrice)})` : "Private"}`;
     return (
       <>
         {header}
@@ -200,9 +208,20 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
         </Text>
       </Appear>
 
+      {/* 063: the sport for this hour (only asked when the turf has more than one) */}
+      {slot.turf.sports.length > 1 ? (
+        <Appear index={1} style={styles.section}>
+          <Text style={styles.heading}>Which sport?</Text>
+          <SportChips slide options={slot.turf.sports} selected={[sport]} onPress={(s) => s !== "all" && setSportPick(s)} />
+        </Appear>
+      ) : null}
+      <Text style={styles.limit}>
+        {SPORT_LABELS[sport]} here: up to {turf.max_players} players at once · {formatRupees(turf.price_per_person)}/person
+      </Text>
+
       <Appear index={1} style={styles.section}>
         <Text style={styles.heading}>How do you want to play?</Text>
-        <ModeChooser turf={slot.turf} value={mode} onChange={setMode} />
+        <ModeChooser key={sport} turf={turf} value={mode} onChange={setMode} />
       </Appear>
 
       {/* key={mode}: switching mode swaps the form below with a fresh fade-in. */}
@@ -211,11 +230,10 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
           <Text style={styles.heading}>How many spots?</Text>
           {startsSoon ? (
             <Text style={styles.soonNote}>
-              Starts in under 3 hours, so there&apos;s no time for others to join: book at least {needed} spots, or
-              the whole turf.
+              Starts in under 3 hours, so there&apos;s no time for others to join: book at least {needed} spots, or the whole turf.
             </Text>
           ) : null}
-          <SpotsStepper value={soloSpots} min={minSpots} max={slot.turf.max_players} onChange={setSpots} />
+          <SpotsStepper value={soloSpots} min={minSpots} max={turf.max_players} onChange={setSpots} />
           <NeededMeter count={soloSpots} needed={needed} startsAt={slot.starts_at} />
 
           {/* Lock it: only with the players needed (then it has paid at least the whole-turf price). */}
@@ -229,7 +247,7 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
             onChange={setSoloPrivacy}
             hint={
               soloSpots < needed
-                ? `Private needs ${needed} players: ${needed} x ${formatRupees(slot.turf.price_per_person)} = ${formatRupees(needed * slot.turf.price_per_person)}, at least the whole-turf price. Fewer people? Pick Whole turf.`
+                ? `Private needs ${needed} players: ${needed} x ${formatRupees(turf.price_per_person)} = ${formatRupees(needed * turf.price_per_person)}, at least the whole-turf price. Fewer people? Pick Whole turf.`
                 : lockIt
                   ? "Nobody else can join. You can reopen it from your pass."
                   : null
@@ -238,12 +256,8 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
 
           <PriceBreakdown
             total={total}
-            formula={`${soloSpots} x ${formatRupees(slot.turf.price_per_person)}`}
-            note={
-              lockIt
-                ? "Private: just your group."
-                : `Others can book the other ${slot.turf.max_players - soloSpots} spots.`
-            }
+            formula={`${soloSpots} x ${formatRupees(turf.price_per_person)}`}
+            note={lockIt ? "Private: just your group." : `Others can book the other ${turf.max_players - soloSpots} spots.`}
           />
         </Appear>
       ) : null}
@@ -251,24 +265,15 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
       {mode === "group" ? (
         <Appear key="group" index={0} style={styles.section}>
           <Text style={styles.heading}>Players in your group</Text>
-          <SpotsStepper
-            value={groupSize}
-            min={1}
-            max={MAX_GROUP}
-            onChange={setGroupSize}
-            caption="players coming"
-          />
+          <SpotsStepper value={group} min={1} max={turf.max_players} onChange={setGroupSize} caption="players coming" />
           <VisibilityChoice value={privacy} onChange={setPrivacy} />
+          {privacy === "open" && openMax === 0 ? (
+            <Text style={styles.soonNote}>Your group fills all {turf.max_players} places, so there&apos;s no room for others.</Text>
+          ) : null}
 
-          {privacy === "open" ? (
+          {groupOpen ? (
             <Appear index={0} style={styles.section}>
-              <SpotsStepper
-                value={openSpots}
-                min={1}
-                max={MAX_OPEN_SPOTS}
-                onChange={setOpenSpots}
-                caption="spots open to others"
-              />
+              <SpotsStepper value={open} min={1} max={openMax} onChange={setOpenSpots} caption="spots open to others" />
               <SegmentedControl
                 label="Each joiner pays"
                 options={JOIN_PRICE_CHOICES.map((p) => ({
@@ -284,7 +289,7 @@ function BookSlot({ slotId, startPlayers }: { slotId: string; startPlayers: numb
           <PriceBreakdown
             total={total}
             formula="Whole turf · 1 hour"
-            note="Bring as many people as you like."
+            note={`Up to ${turf.max_players} players for ${SPORT_LABELS[sport].toLowerCase()}.`}
           />
         </Appear>
       ) : null}
@@ -327,6 +332,11 @@ function Message({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  limit: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { Sport } from "@/lib/turfs";
 
 export type GenderRule = "all" | "men" | "women";
 export type BookingMode = "individual" | "group";
@@ -16,17 +17,14 @@ export type Slot = {
   host_id: string | null; // the first booker
   closed: boolean; // the owner closed the turf at this time (020)
   tournament_id: string | null; // reserved for a tournament (021)
+  sport: Sport | null; // 063: the sport this hour was booked for (set by the first booking)
 };
 
 export const SLOT_COLUMNS =
-  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id, closed, tournament_id";
+  "id, starts_at, ends_at, mode, booked_count, capacity, join_price, visibility, gender_rule, host_id, closed, tournament_id, sport";
 
 // Slots of one turf on one IST day, earliest first, skipping ones already started.
-export async function fetchSlotsForDay(
-  turfId: string,
-  dayStartIso: string,
-  dayEndIso: string
-): Promise<Slot[]> {
+export async function fetchSlotsForDay(turfId: string, dayStartIso: string, dayEndIso: string): Promise<Slot[]> {
   // For today, start from "now" so started slots are left out.
   const nowIso = new Date().toISOString();
   const fromIso = dayStartIso > nowIso ? dayStartIso : nowIso;
@@ -49,11 +47,7 @@ export async function fetchSlotsForDay(
 // Spots are private: the database only returns ones that are yours.
 export async function fetchMySlotIds(slotIds: string[]): Promise<Set<string>> {
   if (slotIds.length === 0) return new Set();
-  const { data, error } = await supabase
-    .from("spots")
-    .select("slot_id")
-    .in("slot_id", slotIds)
-    .eq("status", "active");
+  const { data, error } = await supabase.from("spots").select("slot_id").in("slot_id", slotIds).eq("status", "active");
   if (error) throw new Error(error.message);
   return new Set((data ?? []).map((row) => row.slot_id as string));
 }

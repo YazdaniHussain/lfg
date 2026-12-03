@@ -17,16 +17,20 @@ import { useAuth } from "@/lib/auth";
 import { bookSlots, fetchSlotForBooking, type Booking, type GenderRule, type SlotForBooking } from "@/lib/booking";
 import { formatJoinPrice, formatRupees } from "@/lib/pricing";
 import { joinShareText } from "@/lib/share";
+import { withSport } from "@/lib/sport-rules";
 import { formatDay, formatTimeRange } from "@/lib/time";
+import type { Sport } from "@/lib/turfs";
+import { SPORT_LABELS } from "@/constants/sports";
 
 const JOIN_PRICE_CHOICES = [0, 50, 100, 150];
 
 export default function BookHoursScreen() {
   // slots: the hours' ids from "Find a game"; players: how many of you.
-  const { slots, players } = useLocalSearchParams<{ slots: string; players?: string }>();
+  // sport: the sport searched for (063: its own player limit applies).
+  const { slots, players, sport } = useLocalSearchParams<{ slots: string; players?: string; sport?: string }>();
   return (
     <RequirePlayer action="book these hours">
-      <BookHours idsText={slots ?? ""} startPlayers={Number(players) || 6} />
+      <BookHours idsText={slots ?? ""} startPlayers={Number(players) || 6} startSport={(sport as Sport) || null} />
     </RequirePlayer>
   );
 }
@@ -34,7 +38,7 @@ export default function BookHoursScreen() {
 // The whole turf for 2-3 hours in a row. Booked in one go (all hours or none),
 // one booking code per hour.
 // idsText: "id1,id2" (one text value, so the effect below re-runs only if it changes).
-function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: number }) {
+function BookHours({ idsText, startPlayers, startSport }: { idsText: string; startPlayers: number; startSport: Sport | null }) {
   const { profile } = useAuth();
   const [hours, setHours] = useState<SlotForBooking[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -65,9 +69,14 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
 
   const first = hours[0];
   const last = hours[hours.length - 1];
-  const turf = first.turf;
+  const sport: Sport = startSport && first.turf.sports.includes(startSport) ? startSport : first.turf.sports[0];
+  const turf = withSport(first.turf, sport); // this sport's player limit
   const total = turf.price_per_hour * hours.length;
-  const isOpen = privacy === "open";
+  // your group + open spots fit the sport's limit
+  const group = Math.min(groupSize, turf.max_players);
+  const openMax = turf.max_players - group;
+  const isOpen = privacy === "open" && openMax > 0;
+  const open = Math.max(1, Math.min(openSpots, openMax));
   // One "slot" spanning all the hours, for the confirmation ticket.
   const span: SlotForBooking = { ...first, ends_at: last.ends_at };
 
@@ -79,13 +88,17 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
     setPayError(null);
     setPhase("paying");
     try {
-      const made = await bookSlots({
-        slotIds: hours!.map((h) => h.id),
-        players: groupSize,
-        genderRule: isOpen ? genderRule : "all",
-        openSpots: isOpen ? openSpots : 0,
-        joinPrice: isOpen ? joinPrice : 0,
-      }, `${turf.name} · ${hours!.length} hours`);
+      const made = await bookSlots(
+        {
+          slotIds: hours!.map((h) => h.id),
+          players: group,
+          genderRule: isOpen ? genderRule : "all",
+          openSpots: isOpen ? open : 0,
+          joinPrice: isOpen ? joinPrice : 0,
+          sport,
+        },
+        `${turf.name} · ${hours!.length} hours`
+      );
       setBookings(made);
       setPhase("done");
     } catch (e) {
@@ -96,7 +109,11 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
 
   const header = (
     <Stack.Screen
-      options={{ title: phase === "done" ? "Booked" : "Book hours", headerBackVisible: phase !== "paying", gestureEnabled: phase !== "paying" }}
+      options={{
+        title: phase === "done" ? "Booked" : "Book hours",
+        headerBackVisible: phase !== "paying",
+        gestureEnabled: phase !== "paying",
+      }}
     />
   );
 
@@ -113,8 +130,8 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
     const shareText = isOpen
       ? joinShareText({
           slotId: first.id,
-          spotsLeft: openSpots,
-          sports: turf.sports,
+          spotsLeft: open,
+          sports: [sport],
           turfName: turf.name,
           startsAt: first.starts_at,
           pricePerSpot: joinPrice,
@@ -126,7 +143,7 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
         <BookingConfirmed
           booking={bookings[0]}
           slot={span}
-          summary={`Whole turf · ${hours.length} hours · ${groupSize} players · codes ${bookings.map((b) => b.code).join(", ")}`}
+          summary={`Whole turf · ${hours.length} hours · ${group} players · codes ${bookings.map((b) => b.code).join(", ")}`}
           shareText={shareText}
         />
       </>
@@ -149,11 +166,17 @@ function BookHours({ idsText, startPlayers }: { idsText: string; startPlayers: n
 
       <Appear index={1} style={styles.section}>
         <Text style={styles.heading}>Players in your group</Text>
-        <SpotsStepper value={groupSize} min={1} max={60} onChange={setGroupSize} caption="players coming" />
+        <Text style={styles.muted}>
+          {SPORT_LABELS[sport]}: up to {turf.max_players} players at once here.
+        </Text>
+        <SpotsStepper value={group} min={1} max={turf.max_players} onChange={setGroupSize} caption="players coming" />
         <VisibilityChoice value={privacy} onChange={setPrivacy} />
+        {privacy === "open" && openMax === 0 ? (
+          <Text style={styles.muted}>Your group fills all {turf.max_players} places, so there&apos;s no room for others.</Text>
+        ) : null}
         {isOpen ? (
           <Appear index={0} style={styles.section}>
-            <SpotsStepper value={openSpots} min={1} max={40} onChange={setOpenSpots} caption="spots open to others (each hour)" />
+            <SpotsStepper value={open} min={1} max={openMax} onChange={setOpenSpots} caption="spots open to others (each hour)" />
             <SegmentedControl
               label="Each joiner pays (per hour)"
               options={JOIN_PRICE_CHOICES.map((p) => ({ value: String(p), label: p === 0 ? "Free" : formatRupees(p) }))}

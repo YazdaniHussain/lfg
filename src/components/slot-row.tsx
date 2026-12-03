@@ -7,11 +7,14 @@ import { PressableScale } from "@/components/pressable-scale";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatJoinPrice, formatRupees, playersNeeded, type TurfPrices } from "@/lib/pricing";
 import { GENDER_RULE_LABELS, slotStatus, type Slot } from "@/lib/slots";
+import { ruleFor, withSport, type SportRule } from "@/lib/sport-rules";
+import type { Sport } from "@/lib/turfs";
+import { SPORT_ICONS } from "@/constants/sports";
 import { formatTimeRange } from "@/lib/time";
 
 type Props = {
   slot: Slot;
-  turf: TurfPrices; // for the two prices on an Available slot
+  turf: TurfPrices & { sports?: Sport[]; turf_sports?: SportRule[] | null }; // prices on an Available slot; each sport's rules
   isMine: boolean; // I'm in this game (booked or joined)
 };
 
@@ -21,7 +24,11 @@ export function SlotRow({ slot, turf, isMine }: Props) {
 
   // Private or full games are closed to others, but you can still open your own.
   const closed = status.kind === "private" || status.kind === "full" || status.kind === "closed";
-  const needed = playersNeeded(turf);
+  // 063: a booked hour uses its sport's limit and price
+  const needed = playersNeeded(slot.sport ? withSport(turf, slot.sport) : turf);
+  const sports = turf.sports ?? [];
+  const manySports = sports.length > 1;
+  const lowest = manySports ? Math.min(...sports.map((s) => ruleFor(turf, s).price_per_person)) : turf.price_per_person;
   const tappable = isMine || !closed;
 
   function handlePress() {
@@ -50,7 +57,7 @@ export function SlotRow({ slot, turf, isMine }: Props) {
       break;
     case "available":
       main = "Available";
-      sub = `${formatRupees(turf.price_per_person)}/person · ${formatRupees(turf.price_per_hour)}/hr`;
+      sub = `${manySports ? "from " : ""}${formatRupees(lowest)}/person · ${formatRupees(turf.price_per_hour)}/hr`;
       break;
     case "individual":
       main = `${status.spotsLeft} of ${status.capacity} spots left`;
@@ -96,6 +103,8 @@ export function SlotRow({ slot, turf, isMine }: Props) {
           </View>
         ) : (
           <View style={styles.mainRow}>
+            {/* which sport this hour is (turfs with more than one) */}
+            {manySports && slot.sport && slot.mode ? <MaterialCommunityIcons name={SPORT_ICONS[slot.sport]} size={14} color={colors.accent} /> : null}
             {closed ? (
               <MaterialCommunityIcons
                 name={status.kind === "private" ? "lock" : status.kind === "closed" ? "store-remove-outline" : "account-group"}

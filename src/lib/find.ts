@@ -7,6 +7,8 @@ import { getUserLocation } from "@/lib/location";
 import { MIN_PLAYERS_CUTOFF_MS, playersNeeded } from "@/lib/pricing";
 import { averageRating } from "@/lib/reviews";
 import { canSeeSlot, SLOT_COLUMNS, slotStatus, type Slot } from "@/lib/slots";
+import { SPORT_LABELS } from "@/constants/sports";
+import { TURF_SPORTS_COLUMNS, withSport } from "@/lib/sport-rules";
 import { supabase } from "@/lib/supabase";
 import type { Sport, TurfListItem } from "@/lib/turfs";
 
@@ -28,8 +30,7 @@ export type FindResult = {
 
 export type FindSort = "nearest" | "perPerson" | "wholeTurf" | "rating" | "spots";
 
-const TURF_COLUMNS =
-  "id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person, price_per_hour, rating_sum, rating_count, status";
+const TURF_COLUMNS = `id, name, sports, is_outdoor, lat, lng, length_m, width_m, max_players, price_per_person, price_per_hour, rating_sum, rating_count, status, ${TURF_SPORTS_COLUMNS}`;
 
 export async function findSlots(params: {
   sport: Sport;
@@ -59,12 +60,19 @@ export async function findSlots(params: {
   if (query.error) throw new Error(query.error.message);
 
   const now = Date.now();
-  const rows = (query.data ?? []) as unknown as (Slot & { turf: FindTurf })[];
+  // 063: each turf "as this sport sees it" (its own player limit and price per person)
+  const rows = ((query.data ?? []) as unknown as (Slot & { turf: FindTurf })[]).map((r) => ({
+    ...r,
+    turf: withSport(r.turf, params.sport),
+  }));
   const visible = rows.filter((row) => canSeeSlot(row, params.gender, params.userId));
   const km = (t: FindTurf) => distanceKm(location.lat, location.lng, t.lat, t.lng);
 
   if (params.hours === 1) {
-    return { results: visible.map((row) => describe(row, params.players, now, km(row.turf))), usingFallback: location.isFallback };
+    return {
+      results: visible.map((row) => describe(row, params.players, now, km(row.turf), params.sport)),
+      usingFallback: location.isFallback,
+    };
   }
   return {
     results: ranges(visible, params.hours, params.players, params.toIso, km),
@@ -105,7 +113,7 @@ function ranges(
         km: km(turf),
         rating: averageRating(turf.rating_sum, turf.rating_count),
         action: "book",
-        fits: true,
+        fits: n <= turf.max_players, // 063: the sport's limit
         spotsOpen: turf.max_players,
         perPerson: Math.ceil(total / Math.max(1, n)), // the whole turf split between your group
         note: `Free for ${hours} hours · whole turf ₹${total.toLocaleString("en-IN")} (${hours} × ₹${turf.price_per_hour.toLocaleString("en-IN")})`,
@@ -118,7 +126,7 @@ function ranges(
 }
 
 // What your group of n can do in this slot, in words and numbers.
-function describe(row: Slot & { turf: FindTurf }, n: number, now: number, km: number): FindResult {
+function describe(row: Slot & { turf: FindTurf }, n: number, now: number, km: number, sport: Sport): FindResult {
   const { turf, ...slot } = row; // the slot's own fields, and its turf
   const base = {
     slot,
@@ -129,6 +137,10 @@ function describe(row: Slot & { turf: FindTurf }, n: number, now: number, km: nu
     endsAt: slot.ends_at,
   };
   const status = slotStatus(slot);
+  // 063: an hour already booked for another sport isn't a game of this one
+  if (slot.sport && slot.mode && slot.sport !== sport) {
+    return { ...base, action: "none", fits: false, spotsOpen: 0, perPerson: 0, note: `Booked for ${SPORT_LABELS[slot.sport]}` };
+  }
   const rupees = (x: number) => `₹${x.toLocaleString("en-IN")}`;
 
   switch (status.kind) {
@@ -139,12 +151,15 @@ function describe(row: Slot & { turf: FindTurf }, n: number, now: number, km: nu
       return {
         ...base,
         action: "book",
-        fits: true, // the whole turf always fits your group
+        fits: n <= turf.max_players, // 063: at most the sport's limit at once
         spotsOpen: turf.max_players,
         perPerson: turf.price_per_person,
-        note: soloOk
-          ? `Available · ${rupees(turf.price_per_person)}/person or ${rupees(turf.price_per_hour)} whole turf`
-          : `Available · whole turf ${rupees(turf.price_per_hour)}`,
+        note:
+          n > turf.max_players
+            ? `Up to ${turf.max_players} players here for ${SPORT_LABELS[sport].toLowerCase()}`
+            : soloOk
+              ? `Available · ${rupees(turf.price_per_person)}/person or ${rupees(turf.price_per_hour)} whole turf`
+              : `Available · whole turf ${rupees(turf.price_per_hour)}`,
       };
     }
     case "individual":
@@ -161,7 +176,14 @@ function describe(row: Slot & { turf: FindTurf }, n: number, now: number, km: nu
       };
     }
     default: {
-      const word = status.kind === "closed" ? "Closed" : status.kind === "tournament" ? "Tournament" : status.kind === "private" ? "Private game" : "Full";
+      const word =
+        status.kind === "closed"
+          ? "Closed"
+          : status.kind === "tournament"
+            ? "Tournament"
+            : status.kind === "private"
+              ? "Private game"
+              : "Full";
       return { ...base, action: "none", fits: false, spotsOpen: 0, perPerson: 0, note: word };
     }
   }
@@ -185,9 +207,6 @@ export function sortResults(list: FindResult[], sort: FindSort): FindResult[] {
   };
   const rank = (r: FindResult) => (r.action !== "none" && r.fits ? 0 : r.action !== "none" ? 1 : 2);
   return [...list].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      key(a) - key(b) ||
-      new Date(a.slot.starts_at).getTime() - new Date(b.slot.starts_at).getTime()
+    (a, b) => rank(a) - rank(b) || key(a) - key(b) || new Date(a.slot.starts_at).getTime() - new Date(b.slot.starts_at).getTime()
   );
 }

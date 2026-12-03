@@ -7,6 +7,7 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatRupees } from "@/lib/pricing";
 import { formatHour, maskLicence, type FormState } from "@/lib/turf-form";
 import { mediaUrl } from "@/lib/turfs";
+import { draftFor } from "@/lib/sport-rules";
 
 type Props = { form: FormState; update: (changes: Partial<FormState>) => void };
 
@@ -31,7 +32,13 @@ export function StepReview({ form, update }: Props) {
         <Row label="Address" value={form.address.trim()} />
         <Row label="Pin" value={form.lat !== null && form.lng !== null ? `${form.lat.toFixed(5)}, ${form.lng.toFixed(5)}` : "-"} />
         <Row label="Size" value={`${form.length} x ${form.width} m (${area.toLocaleString("en-IN")} m²)`} />
-        <Row label="Individual" value={`${formatRupees(Number(form.pricePerPerson))}/person · up to ${form.maxPlayers}`} />
+        {form.sports.map((s) => (
+          <Row
+            key={s}
+            label={SPORT_LABELS[s]}
+            value={`${formatRupees(Number(draftFor(form.sportRules, s).pp))}/person · up to ${draftFor(form.sportRules, s).max} at once`}
+          />
+        ))}
         <Row label="Whole turf" value={`${formatRupees(Number(form.pricePerHour))}/hour`} />
         <Row label="Hours" value={`${formatHour(form.openHour)} - ${formatHour(form.closeHour)}`} />
         <Row label="Licence no." value={maskLicence(form.licenceNumber)} />

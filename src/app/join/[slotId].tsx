@@ -17,6 +17,8 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchSlotForBooking, hasMyBooking, joinSlot, type Booking, type SlotForBooking } from "@/lib/booking";
 import { useLiveSlots } from "@/lib/live-slots";
 import { formatJoinPrice, formatRupees, playersNeeded } from "@/lib/pricing";
+import { withSport } from "@/lib/sport-rules";
+import { SPORT_LABELS } from "@/constants/sports";
 import { joinShareText } from "@/lib/share";
 import { GENDER_RULE_LABELS } from "@/lib/slots";
 import { formatDay, formatTimeRange } from "@/lib/time";
@@ -79,7 +81,7 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
     joinShareText({
       slotId: slot.id,
       spotsLeft: left,
-      sports: slot.turf.sports,
+      sports: slot.sport ? [slot.sport] : slot.turf.sports,
       turfName: slot.turf.name,
       startsAt: slot.starts_at,
       pricePerSpot: price,
@@ -165,6 +167,11 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
 
       <Appear index={0} style={styles.slotCard}>
         <Text style={styles.turfName}>{slot.turf.name}</Text>
+        {slot.sport ? (
+          <Text style={styles.when}>
+            {SPORT_LABELS[slot.sport]} · up to {withSport(slot.turf, slot.sport).max_players} players
+          </Text>
+        ) : null}
         <Text style={styles.when}>
           {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
         </Text>
@@ -187,7 +194,11 @@ function JoinGame({ slotId, startPlayers }: { slotId: string; startPlayers: numb
         <SpotsStepper value={chosenSpots} min={1} max={spotsLeft} onChange={setSpots} />
         {/* Individual games: how close it is to going ahead, counting the spots you're adding. */}
         {!isGroup ? (
-          <NeededMeter count={slot.booked_count + chosenSpots} needed={playersNeeded(slot.turf)} startsAt={slot.starts_at} />
+          <NeededMeter
+            count={slot.booked_count + chosenSpots}
+            needed={playersNeeded(withSport(slot.turf, slot.sport))}
+            startsAt={slot.starts_at}
+          />
         ) : null}
       </Appear>
 
