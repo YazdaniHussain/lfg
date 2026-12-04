@@ -4,6 +4,7 @@ import { StyleSheet, Text, View, type TextStyle } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { PressableScale } from "@/components/pressable-scale";
+import { RainChip } from "@/components/rain-chip";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { formatJoinPrice, formatRupees, playersNeeded, type TurfPrices } from "@/lib/pricing";
 import { GENDER_RULE_LABELS, slotStatus, type Slot } from "@/lib/slots";
@@ -16,9 +17,10 @@ type Props = {
   slot: Slot;
   turf: TurfPrices & { sports?: Sport[]; turf_sports?: SportRule[] | null }; // prices on an Available slot; each sport's rules
   isMine: boolean; // I'm in this game (booked or joined)
+  rain?: number | null; // chance of rain in this hour (outdoor turfs)
 };
 
-export function SlotRow({ slot, turf, isMine }: Props) {
+export function SlotRow({ slot, turf, isMine, rain }: Props) {
   const status = slotStatus(slot);
   const time = formatTimeRange(slot.starts_at, slot.ends_at);
 
@@ -88,6 +90,7 @@ export function SlotRow({ slot, turf, isMine }: Props) {
     >
       <View style={styles.left}>
         <Text style={styles.time}>{time}</Text>
+        <RainChip chance={rain ?? null} />
         {isMine ? (
           <View style={styles.mineBadge}>
             <MaterialCommunityIcons name="check-circle" size={14} color={colors.onAccent} />
@@ -104,7 +107,9 @@ export function SlotRow({ slot, turf, isMine }: Props) {
         ) : (
           <View style={styles.mainRow}>
             {/* which sport this hour is (turfs with more than one) */}
-            {manySports && slot.sport && slot.mode ? <MaterialCommunityIcons name={SPORT_ICONS[slot.sport]} size={14} color={colors.accent} /> : null}
+            {manySports && slot.sport && slot.mode ? (
+              <MaterialCommunityIcons name={SPORT_ICONS[slot.sport]} size={14} color={colors.accent} />
+            ) : null}
             {closed ? (
               <MaterialCommunityIcons
                 name={status.kind === "private" ? "lock" : status.kind === "closed" ? "store-remove-outline" : "account-group"}

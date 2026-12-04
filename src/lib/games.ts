@@ -28,6 +28,7 @@ export type MyGame = {
       address: string;
       lat: number;
       lng: number;
+      is_outdoor: boolean; // outdoor: show the chance of rain
       sports: Sport[];
       length_m: number;
       width_m: number;
@@ -40,15 +41,12 @@ export type MyGame = {
 
 const GAME_COLUMNS =
   "id, user_id, code, spots, amount, role, status, payment_status, cancel_fee, " +
-  "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, sports, length_m, width_m, max_players, price_per_person, price_per_hour))";
+  "slot:slots(id, starts_at, ends_at, mode, visibility, capacity, booked_count, turf:turfs(id, name, address, lat, lng, is_outdoor, sports, length_m, width_m, max_players, price_per_person, price_per_hour))";
 
 // Bookings are private: the database returns your own, plus ones you joined
 // with a code ("bookings: read own or playing in" rule, 011).
 export async function fetchMyGames(): Promise<MyGame[]> {
-  const { data, error } = await supabase
-    .from("bookings")
-    .select(GAME_COLUMNS)
-    .order("created_at", { ascending: false });
+  const { data, error } = await supabase.from("bookings").select(GAME_COLUMNS).order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as MyGame[];
 }
@@ -75,11 +73,7 @@ export function isPayer(game: MyGame, myId: string | null | undefined): boolean 
 }
 
 export function canCancel(game: MyGame, now = Date.now()): boolean {
-  return (
-    game.status === "confirmed" &&
-    game.slot !== null &&
-    new Date(game.slot.starts_at).getTime() - now >= CANCEL_CUTOFF_MS
-  );
+  return game.status === "confirmed" && game.slot !== null && new Date(game.slot.starts_at).getTime() - now >= CANCEL_CUTOFF_MS;
 }
 
 export async function cancelBooking(bookingId: string): Promise<"cancelled" | "game_cancelled"> {

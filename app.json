@@ -82,6 +82,12 @@
         {
           "microphonePermission": "LFG uses the microphone to record voice notes you send in chats."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#C6FF00"
+        }
       ]
     ],
     "experiments": {

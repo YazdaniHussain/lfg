@@ -37,6 +37,7 @@ import {
   type Item,
   type Layout,
   type MediaItem,
+  type StickerItem,
   type TextItem,
 } from "@/lib/story-layout";
 import {
@@ -52,6 +53,8 @@ import {
   type Draft,
   type StoryList,
 } from "@/lib/stories";
+import { StickerMaker } from "@/components/stories/sticker-maker";
+import { TONE_ORDER } from "@/components/stories/story-stickers";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -87,8 +90,9 @@ export default function NewStoryScreen() {
   const [overlay, setOverlay] = useState(handoff?.mode === "overlay" ? handoff : null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [tool, setTool] = useState<null | "text" | "draw" | "bg" | "style" | "share">(null);
+  const [tool, setTool] = useState<null | "text" | "draw" | "bg" | "style" | "share" | "sticker">(null);
   const [editingText, setEditingText] = useState<TextItem | null>(null);
+  const [editingSticker, setEditingSticker] = useState<StickerItem | null>(null); // a placed sticker being changed
   const [camera, setCamera] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -338,6 +342,14 @@ export default function NewStoryScreen() {
         <View style={styles.tools}>
           <Tool icon="format-text" label="Text" onPress={addText} />
           <Tool
+            icon="sticker-emoji"
+            label="Stickers"
+            onPress={() => {
+              setSelected(null);
+              setTool("sticker");
+            }}
+          />
+          <Tool
             icon="draw"
             label="Draw"
             onPress={() => {
@@ -362,6 +374,7 @@ export default function NewStoryScreen() {
             onSelect={setSelected}
             onChange={putItem}
             onEditText={(t) => setEditingText(t)}
+            onEditSticker={(st) => setEditingSticker(st)}
           />
           {tool === "draw" ? (
             <DrawLayer
@@ -388,6 +401,23 @@ export default function NewStoryScreen() {
                   <MaterialCommunityIcons name="pencil" size={18} color="#FFFFFF" />
                   <Text style={styles.smallText}>Edit</Text>
                 </Pressable>
+              ) : selectedItem.type === "sticker" ? (
+                <>
+                  <Pressable style={styles.smallBtn} onPress={() => setEditingSticker(selectedItem)}>
+                    <MaterialCommunityIcons name="pencil" size={18} color="#FFFFFF" />
+                    <Text style={styles.smallText}>Edit</Text>
+                  </Pressable>
+                  {/* go round the colour looks: white, dark, lime, pink */}
+                  <Pressable
+                    style={styles.smallBtn}
+                    onPress={() =>
+                      putItem({ ...selectedItem, tone: TONE_ORDER[(TONE_ORDER.indexOf(selectedItem.tone) + 1) % TONE_ORDER.length] })
+                    }
+                  >
+                    <MaterialCommunityIcons name="palette-outline" size={18} color="#FFFFFF" />
+                    <Text style={styles.smallText}>Colour</Text>
+                  </Pressable>
+                </>
               ) : (
                 <Pressable
                   style={[styles.smallBtn, selectedItem.beforeFill && styles.smallOn]}
@@ -429,6 +459,21 @@ export default function NewStoryScreen() {
         </Pressable>
       </View>
 
+      {tool === "sticker" || editingSticker ? (
+        <StickerMaker
+          editing={editingSticker}
+          onClose={() => {
+            setTool(null);
+            setEditingSticker(null);
+          }}
+          onDone={(st) => {
+            putItem(st);
+            setSelected(st.id);
+            setTool(null);
+            setEditingSticker(null);
+          }}
+        />
+      ) : null}
       <TextEditor
         item={editingText}
         onCancel={() => setEditingText(null)}

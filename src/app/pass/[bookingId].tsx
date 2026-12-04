@@ -20,15 +20,7 @@ import { Stars } from "@/components/stars";
 import { WhosPlaying } from "@/components/whos-playing";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/lib/auth";
-import {
-  canCancel,
-  cancelBooking,
-  fetchMyGame,
-  groupOf,
-  isPayer,
-  leaveBookingSpot,
-  type MyGame,
-} from "@/lib/games";
+import { canCancel, cancelBooking, fetchMyGame, groupOf, isPayer, leaveBookingSpot, type MyGame } from "@/lib/games";
 import { directionsUrl, openDirections } from "@/lib/navigation";
 import { setSlotLock } from "@/lib/booking";
 import { bookingCancelFee, formatRupees, playersNeeded } from "@/lib/pricing";
@@ -36,6 +28,7 @@ import { deleteReview, fetchMyReview, removeReviewComment, removeReviewPhoto, ty
 import { mediaUrl } from "@/lib/turfs";
 import { claimLink } from "@/lib/share";
 import { formatDay, formatTimeRange } from "@/lib/time";
+import { GameRain } from "@/components/rain-chip";
 
 // The booking pass: like a movie ticket, one code for everyone in the booking.
 export default function PassScreen() {
@@ -206,6 +199,7 @@ export default function PassScreen() {
             {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
           </Text>
           <Text style={styles.address}>{slot.turf.address}</Text>
+          <GameRain turf={slot.turf} startsAt={slot.starts_at} long />
 
           <View style={styles.tear} />
 
@@ -214,9 +208,7 @@ export default function PassScreen() {
             {game.code}
           </Text>
           <Text style={styles.muted}>
-            {cancelled
-              ? "This booking was cancelled and refunded."
-              : "Show this at the turf. It works for everyone in this booking."}
+            {cancelled ? "This booking was cancelled and refunded." : "Show this at the turf. It works for everyone in this booking."}
           </Text>
 
           <View style={styles.tear} />
@@ -281,7 +273,7 @@ export default function PassScreen() {
             }
           >
             <MaterialCommunityIcons name="star-four-points-outline" size={20} color={colors.accent} />
-            <Text style={styles.stickerText}>{group === "past" ? "Share my game sticker" : "Make an \"I'm playing\" sticker"}</Text>
+            <Text style={styles.stickerText}>{group === "past" ? "Share my game sticker" : 'Make an "I\'m playing" sticker'}</Text>
           </PressableScale>
         </Appear>
       ) : null}
@@ -332,10 +324,7 @@ export default function PassScreen() {
       {/* Joined with the code: you can step out (your spot frees up for another friend). */}
       {!payer && !cancelled && group === "upcoming" ? (
         confirming ? (
-          <Animated.View
-            entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))}
-            style={styles.confirmBox}
-          >
+          <Animated.View entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))} style={styles.confirmBox}>
             <Text style={styles.confirmTitle}>Not playing after all?</Text>
             <Text style={styles.muted}>The game leaves your My games and the payer is told.</Text>
             <View style={styles.confirmButtons}>
@@ -361,10 +350,7 @@ export default function PassScreen() {
       {payer && !cancelled && group === "upcoming" ? (
         allowed ? (
           confirming ? (
-            <Animated.View
-              entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))}
-              style={styles.confirmBox}
-            >
+            <Animated.View entering={FadeInDown.duration(240).easing(Easing.out(Easing.cubic))} style={styles.confirmBox}>
               <Text style={styles.confirmTitle}>Cancel this booking?</Text>
               <Text style={styles.muted}>
                 {slot.mode === "group" && game.role === "host"

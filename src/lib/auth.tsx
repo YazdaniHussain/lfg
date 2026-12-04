@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 import { removeSavedAccount, saveAccount } from "@/lib/accounts";
 import { supabase } from "@/lib/supabase";
+import { unregisterPush } from "@/lib/push";
 
 export type Role = "player" | "owner";
 
@@ -118,6 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     leaveGuestMode: () => setIsGuest(false),
     signOut: async () => {
       setIsGuest(false);
+      // This phone stops getting this account's push notifications.
+      await unregisterPush().catch(() => undefined);
       // Logging out also removes this account from "Switch account" on this device.
       if (userId) await removeSavedAccount(userId);
       // "local": log out only THIS phone. (Supabase's default, "global", would

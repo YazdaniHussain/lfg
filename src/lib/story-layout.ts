@@ -61,7 +61,26 @@ export type TextItem = Placed & {
   align: "left" | "center" | "right";
 };
 
-export type Item = MediaItem | TextItem;
+// Stickers (068). The text field holds what each one says:
+//   mention  -> "riya_7" (a player's username)   location -> the turf's name (+ turfId)
+//   hashtag  -> "sundayfootball"                  link     -> "https://..."
+//   countdown-> its title (+ until)               emoji    -> the emoji
+//   slider   -> the prompt (+ emoji)              poll     -> the question (+ options)
+//   question -> the prompt
+export type StickerKind = "mention" | "location" | "hashtag" | "link" | "countdown" | "emoji" | "slider" | "poll" | "question";
+export type StickerTone = "light" | "dark" | "lime" | "pink";
+export type StickerItem = Placed & {
+  type: "sticker";
+  kind: StickerKind;
+  text: string;
+  tone: StickerTone;
+  emoji?: string; // slider
+  options?: string[]; // poll: 2-4
+  until?: string; // countdown: ISO time
+  turfId?: string; // location
+};
+
+export type Item = MediaItem | TextItem | StickerItem;
 export type Layout = {
   v: 1;
   bg: Background;

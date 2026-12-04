@@ -30,6 +30,7 @@ import { nextDays, type DayOption } from "@/lib/time";
 import { fetchTurfPosts, type TurfPost } from "@/lib/posts";
 import { fetchTournaments, useLiveTournaments, type Tournament } from "@/lib/tournaments";
 import { ruleFor } from "@/lib/sport-rules";
+import { rainAt, useRain } from "@/lib/weather";
 import { fetchTurfDetails, type TurfDetails } from "@/lib/turfs";
 
 export default function TurfScreen() {
@@ -41,6 +42,7 @@ export default function TurfScreen() {
   const [turf, setTurf] = useState<TurfDetails | null>(null);
   const [turfLoading, setTurfLoading] = useState(true);
   const [turfError, setTurfError] = useState<string | null>(null);
+  const rain = useRain(turf); // outdoor turfs: chance of rain per hour
 
   const [days] = useState(() => nextDays(14)); // the whole 14-day booking window (036)
   const [selectedDay, setSelectedDay] = useState<DayOption>(days[0]);
@@ -265,7 +267,7 @@ export default function TurfScreen() {
           // New day = new slot ids = new rows, so the stagger replays on every date change.
           visibleSlots.map((slot, index) => (
             <Appear key={slot.id} index={index}>
-              <SlotRow slot={slot} turf={turf} isMine={mySlotIds.has(slot.id)} />
+              <SlotRow slot={slot} turf={turf} isMine={mySlotIds.has(slot.id)} rain={rainAt(rain, slot.starts_at)} />
             </Appear>
           ))
         )}

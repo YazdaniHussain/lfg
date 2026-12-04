@@ -10,6 +10,7 @@ import { ZoomTransitionProvider } from "@/components/zoom-transition";
 import { AppIconProvider } from "@/lib/app-icon";
 import { CallProvider } from "@/lib/calls";
 import { sendRefundsNow } from "@/lib/payments";
+import { listenForPushTaps, registerForPush } from "@/lib/push";
 import { ChatProvider } from "@/lib/chat";
 import { readPendingCapture } from "@/lib/pending-capture";
 import { colors, isLightTheme } from "@/constants/theme";
@@ -75,6 +76,12 @@ function RootNavigator() {
   useEffect(() => {
     if (userId) sendRefundsNow();
   }, [userId]);
+  // Push notifications (installable app only): this phone gets the logged-in
+  // account's pushes (again after switching account); a tapped push opens its screen.
+  useEffect(() => {
+    if (userId) registerForPush().catch(() => undefined);
+  }, [userId]);
+  useEffect(() => listenForPushTaps(), []);
   const onIntroEnded = useCallback(() => setIntroEnded(true), []);
   const showIntro = !(introEnded && ready);
 

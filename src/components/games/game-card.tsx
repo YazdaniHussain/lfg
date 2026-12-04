@@ -9,6 +9,7 @@ import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { GameGroup, MyGame } from "@/lib/games";
 import { formatRupees } from "@/lib/pricing";
 import { formatDay, formatTimeRange } from "@/lib/time";
+import { GameRain } from "@/components/rain-chip";
 
 type Props = {
   game: MyGame;
@@ -43,6 +44,8 @@ export function GameCard({ game, group, mine, ratedStars }: Props) {
             {formatDay(slot.starts_at)} · {formatTimeRange(slot.starts_at, slot.ends_at)}
           </Text>
         ) : null}
+        {/* upcoming outdoor games: the chance of rain at that hour */}
+        {slot && group === "upcoming" ? <GameRain turf={slot.turf} startsAt={slot.starts_at} /> : null}
         <Text style={styles.meta}>
           {game.code} · {game.spots} {game.spots === 1 ? "player" : "players"}
           {mine

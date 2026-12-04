@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
@@ -16,6 +16,7 @@ import {
   type Layout,
   type MediaItem,
   type Stroke,
+  type StickerItem,
   type TextItem,
   mainMedia,
 } from "@/lib/story-layout";
@@ -24,6 +25,7 @@ import type { StickerStyleId } from "@/lib/sticker-styles";
 import { StyleWash } from "@/components/chat/snap-filters";
 import { BrushStroke } from "@/components/draw/brushes";
 import { StyleBackdrop, StyleDecor, StyledText } from "@/components/stories/story-style";
+import { stickerSize, StickerView } from "@/components/stories/story-stickers";
 
 type Props = {
   layout: Layout;
@@ -33,6 +35,7 @@ type Props = {
   onSelect?: (id: string | null) => void;
   onChange?: (item: Item) => void; // moved / zoomed / turned
   onEditText?: (item: TextItem) => void; // tap a text again to edit it
+  onEditSticker?: (item: StickerItem) => void; // tap a sticker again to change it
   paused?: boolean; // videos
 };
 
@@ -123,17 +126,22 @@ function box(item: Item, W: number, H: number) {
     const h = w / item.aspect;
     return { left: item.x * W - w / 2, top: item.y * H - h / 2, width: w, height: h };
   }
+  if (item.type === "sticker") {
+    const { w, h } = stickerSize(item, W);
+    return { left: item.x * W - w / 2, top: item.y * H - h / 2, width: w, height: h };
+  }
   const maxW = W * 0.9;
   return { left: item.x * W - maxW / 2, top: item.y * H - 60, width: maxW, height: 120 };
 }
 
 function StaticPiece({ item, W, H, paused, look }: { item: Item; W: number; H: number; paused?: boolean; look: StickerStyleId | null }) {
   const b = box(item, W, H);
-  const textScale = item.type === "text" ? item.scale : 1;
+  const zoom = item.type === "media" ? 1 : item.scale; // text and stickers zoom by scaling
   return (
     <View
-      pointerEvents="none"
-      style={[styles.piece, b, { transform: [{ rotate: `${item.rot}deg` }, { scale: textScale }] }, item.type === "text" && styles.textBox]}
+      // stickers can be tapped while watching (polls, links...); nothing else can
+      pointerEvents={item.type === "sticker" ? "box-none" : "none"}
+      style={[styles.piece, b, { transform: [{ rotate: `${item.rot}deg` }, { scale: zoom }] }, item.type === "text" && styles.textBox]}
     >
       <PieceContent item={item} W={W} paused={paused} look={look} />
     </View>
@@ -151,6 +159,7 @@ function EditablePiece({
   onSelect,
   onChange,
   onEditText,
+  onEditSticker,
   paused,
   guides,
   pieceX,
@@ -206,6 +215,8 @@ function EditablePiece({
     onChange?.(next);
   };
 
+  // on web a drag also ends in a click; a tap right after a drag is not a real tap
+  const dragEndedAt = useRef(0);
   const pan = usePanGesture({
     runOnJS: true,
     onActivate: () => onSelect?.(item.id),
@@ -214,7 +225,10 @@ function EditablePiece({
       dy.set(e.translationY);
       showGuides();
     },
-    onDeactivate: commit,
+    onDeactivate: () => {
+      dragEndedAt.current = Date.now();
+      commit();
+    },
   });
   const pinch = usePinchGesture({
     runOnJS: true,
@@ -232,7 +246,7 @@ function EditablePiece({
   const gesture = useSimultaneousGestures(pan, pinch, rotate);
 
   const b = box(item, W, H);
-  const textScale = item.type === "text" ? item.scale : 1;
+  const textScale = item.type === "media" ? 1 : item.scale; // text and stickers zoom by scaling
   const live = useAnimatedStyle(() => ({
     transform: [
       { translateX: dx.get() },
@@ -248,7 +262,9 @@ function EditablePiece({
         <Pressable
           style={styles.fill}
           onPress={() => {
+            if (Date.now() - dragEndedAt.current < 300) return;
             if (selected && item.type === "text") onEditText?.(item);
+            else if (selected && item.type === "sticker") onEditSticker?.(item);
             else onSelect?.(item.id);
           }}
         >
@@ -266,6 +282,7 @@ function PieceContent(props: { item: Item; W: number; paused?: boolean; look: St
     if (look) return <StyledText style={look} text={item.text} size={26 * (W / 360)} align={item.align} />;
     return <TextPiece item={item} W={W} />;
   }
+  if (item.type === "sticker") return <StickerView item={item} W={W} />;
   if (look) {
     // the style lies over the photo like a filter (the photo itself is never cut or boxed)
     return (

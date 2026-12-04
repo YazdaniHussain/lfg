@@ -7,7 +7,9 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -55,6 +57,9 @@ import {
   type StoryViewer,
 } from "@/lib/stories";
 import { ReportSheet } from "@/components/report-sheet";
+import { StickerLiveContext, type StickerLive } from "@/components/stories/story-stickers";
+import { answerSticker, fetchStickerResults, type QuestionResult, type StickerResults } from "@/lib/story-stickers";
+import type { StickerItem } from "@/lib/story-layout";
 
 const PHOTO_MS = 6000;
 const LIME = "#C6FF00";
@@ -76,10 +81,17 @@ export default function StoryScreen() {
   const [note, setNote] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // media loaded
   const [report, setReport] = useState<{ kind: "story" | "story_comment"; id: string } | null>(null);
+  // 068: stickers: their results for this story, and the sheet one opened
+  const [stickerData, setStickerData] = useState<{ storyId: string; results: StickerResults } | null>(null);
+  const [stickerSheet, setStickerSheet] = useState<null | { kind: "ask" | "answers"; item: StickerItem } | { kind: "link"; url: string }>(
+    null
+  );
+  const [answerText, setAnswerText] = useState("");
+  const [now, setNow] = useState(() => Date.now());
   const [barH, setBarH] = useState(90); // the bottom bar's height (live comments sit above it)
   const isMine = owner.name === "Your story";
   const story = stories?.[idx] ?? null;
-  const paused = held || sheet !== null || typing || !ready || report !== null;
+  const paused = held || sheet !== null || typing || !ready || report !== null || stickerSheet !== null;
 
   // Load this person's stories (start at the first one I haven't seen).
   useEffect(() => {
@@ -116,6 +128,49 @@ export default function StoryScreen() {
     setReady(false);
     setIdx((i) => Math.max(0, i - 1));
   }, []);
+
+  // Stickers: load this story's results (polls, sliders, questions); countdowns tick.
+  const stickerStoryId = story?.layout?.items.some((i) => i.type === "sticker") ? story.id : null;
+  const loadStickers = useCallback(() => {
+    if (!stickerStoryId) return;
+    fetchStickerResults(stickerStoryId)
+      .then((results) => setStickerData({ storyId: stickerStoryId, results }))
+      .catch(() => undefined);
+  }, [stickerStoryId]);
+  useEffect(() => {
+    loadStickers();
+    if (!stickerStoryId) return;
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, [loadStickers, stickerStoryId]);
+  const stickerResults = stickerData && stickerData.storyId === stickerStoryId ? stickerData.results : {};
+
+  async function answer(stickerId: string, a: { choice?: number; value?: number; body?: string }) {
+    if (!story) return;
+    tapLight();
+    try {
+      await answerSticker(story.id, stickerId, a);
+      buzzSuccess();
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Couldn't send.");
+      setTimeout(() => setNote(null), 2200);
+    }
+    loadStickers();
+  }
+
+  const live: StickerLive = {
+    mine: isMine,
+    results: stickerResults,
+    now,
+    vote: (id, choice) => answer(id, { choice }),
+    slide: (id, value) => answer(id, { value }),
+    ask: (item) => {
+      setAnswerText("");
+      setStickerSheet({ kind: "ask", item });
+    },
+    showAnswers: (item) => setStickerSheet({ kind: "answers", item }),
+    openLink: (url) => setStickerSheet({ kind: "link", url }),
+  };
 
   // Mark as viewed.
   const storyId = story?.id;
@@ -197,7 +252,7 @@ export default function StoryScreen() {
         onPress={(e) => (e.nativeEvent.locationX < 120 ? goBack() : goNext())}
         delayLongPress={200}
       >
-        <StoryMedia key={story.id} story={story} paused={paused} onReady={() => setReady(true)} />
+        <StoryMedia key={story.id} story={story} paused={paused} onReady={() => setReady(true)} live={live} />
       </Pressable>
 
       {story.live_comments && !typing ? <LiveComments key={story.id} storyId={story.id} bottom={barH} /> : null}
@@ -357,18 +412,88 @@ export default function StoryScreen() {
         </Pressable>
       </Sheet>
       {report ? <ReportSheet kind={report.kind} targetId={report.id} onClose={() => setReport(null)} /> : null}
+
+      {/* stickers: answer a question / see the answers / open a link */}
+      <Sheet
+        open={stickerSheet?.kind === "ask"}
+        onClose={() => setStickerSheet(null)}
+        title={stickerSheet?.kind === "ask" ? stickerSheet.item.text : ""}
+      >
+        <View style={styles.commentBar}>
+          <TextInput
+            value={answerText}
+            onChangeText={setAnswerText}
+            placeholder="Type your answer..."
+            placeholderTextColor="rgba(255,255,255,0.5)"
+            maxLength={300}
+            autoFocus
+            style={[styles.commentInput, noFocusRing]}
+          />
+          <Pressable
+            hitSlop={8}
+            accessibilityLabel="Send answer"
+            onPress={() => {
+              if (stickerSheet?.kind !== "ask" || !answerText.trim()) return;
+              answer(stickerSheet.item.id, { body: answerText.trim() });
+              setStickerSheet(null);
+              setNote("Answer sent");
+              setTimeout(() => setNote(null), 1800);
+            }}
+          >
+            <MaterialCommunityIcons name="send" size={24} color={LIME} />
+          </Pressable>
+        </View>
+      </Sheet>
+      <Sheet open={stickerSheet?.kind === "answers"} onClose={() => setStickerSheet(null)} title="Answers">
+        <FlatList
+          data={
+            stickerSheet?.kind === "answers" ? ((stickerResults[stickerSheet.item.id] as QuestionResult | undefined)?.answers ?? []) : []
+          }
+          keyExtractor={(a, i) => `${a.created_at}-${i}`}
+          style={styles.sheetList}
+          ListEmptyComponent={<Text style={styles.muted}>No answers yet.</Text>}
+          renderItem={({ item }) => (
+            <View style={styles.personRow}>
+              <Avatar path={item.avatar_path} name={item.name.replace(/^@/, "")} size={32} />
+              <View style={styles.flex1}>
+                <Text style={styles.personName}>
+                  {item.name} <Text style={styles.muted}>· {timeAgo(item.created_at)}</Text>
+                </Text>
+                <Text style={styles.commentText}>{item.body}</Text>
+              </View>
+            </View>
+          )}
+        />
+      </Sheet>
+      <Sheet open={stickerSheet?.kind === "link"} onClose={() => setStickerSheet(null)} title="Open this link?">
+        <Text style={styles.commentText}>{stickerSheet?.kind === "link" ? stickerSheet.url : ""}</Text>
+        <Text style={styles.muted}>It opens outside LFG. Only open links you trust.</Text>
+        <Pressable
+          style={styles.menuItem}
+          onPress={() => {
+            if (stickerSheet?.kind !== "link") return;
+            const url = stickerSheet.url;
+            setStickerSheet(null);
+            if (Platform.OS === "web") window.open(url, "_blank", "noopener");
+            else Linking.openURL(url).catch(() => undefined);
+          }}
+        >
+          <MaterialCommunityIcons name="open-in-new" size={22} color={LIME} />
+          <Text style={styles.menuText}>Open link</Text>
+        </Pressable>
+      </Sheet>
     </KeyboardAvoidingView>
   );
 }
 
 // A photo or a video (videos play while not paused).
-function StoryMedia({ story, paused, onReady }: { story: Story; paused: boolean; onReady: () => void }) {
-  if (story.layout) return <LayoutMedia story={story} paused={paused} onReady={onReady} />;
+function StoryMedia({ story, paused, onReady, live }: { story: Story; paused: boolean; onReady: () => void; live: StickerLive }) {
+  if (story.layout) return <LayoutMedia story={story} paused={paused} onReady={onReady} live={live} />;
   return <PlainMedia story={story} paused={paused} onReady={onReady} />;
 }
 
 // A story made in the editor: redrawn from its layout, as big as fits.
-function LayoutMedia({ story, paused, onReady }: { story: Story; paused: boolean; onReady: () => void }) {
+function LayoutMedia({ story, paused, onReady, live }: { story: Story; paused: boolean; onReady: () => void; live: StickerLive }) {
   const { width, height } = useWindowDimensions();
   const w = Math.min(width, height / CANVAS_RATIO);
   useEffect(() => {
@@ -376,8 +501,11 @@ function LayoutMedia({ story, paused, onReady }: { story: Story; paused: boolean
     return () => clearTimeout(t);
   }, [onReady]);
   return (
-    <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-      {story.layout ? <StoryCanvas layout={story.layout} width={w} paused={paused} /> : null}
+    // box-none: stickers (polls, links...) can be tapped; everything else passes the tap on
+    <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
+      <StickerLiveContext.Provider value={live}>
+        {story.layout ? <StoryCanvas layout={story.layout} width={w} paused={paused} /> : null}
+      </StickerLiveContext.Provider>
     </View>
   );
 }

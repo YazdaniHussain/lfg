@@ -45,3 +45,10 @@ example
 
 # Supabase CLI: local link info (project ref, versions)
 supabase/.temp/
+
+# Firebase settings for Android push (uploaded to EAS as a file variable instead)
+google-services.json
+GoogleService-Info.plist
+# Firebase service-account keys (uploaded to EAS, never committed)
+*firebase-adminsdk*.json
+fcm-*.json
