@@ -302,6 +302,8 @@ export default function ProfileScreen() {
         onSignOut={handleSignOut}
         onSwitchAccount={() => setSwitcherOpen(true)}
         onAppIcon={() => router.push("/app-icon")}
+        onPrivacy={() => router.push("/privacy")}
+        onDeleteAccount={() => router.push("/delete-account")}
         onChatSettings={() => router.push("/chat-settings")}
         onBlocked={() => router.push("/blocked")}
         onStoryArchive={() => router.push("/story-archive")}

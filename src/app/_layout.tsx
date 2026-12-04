@@ -139,6 +139,8 @@ function AppStack({ signedIn, isGuest }: { signedIn: boolean; isGuest: boolean }
       <Stack.Screen name="post/new" options={{ title: "New post", animation: "fade_from_bottom" }} />
       <Stack.Screen name="post/[id]" options={{ title: "Post", animation: "fade_from_bottom" }} />
       <Stack.Screen name="feed" options={{ title: "Feed" }} />
+      <Stack.Screen name="privacy" options={{ title: "Privacy policy" }} />
+      <Stack.Screen name="delete-account" options={{ title: "Delete account", animation: "fade_from_bottom" }} />
       <Stack.Screen name="new-group" options={{ title: "New group", animation: "fade_from_bottom" }} />
       <Stack.Screen name="group-invite/[code]" options={{ title: "Group invite", animation: "fade_from_bottom" }} />
       <Stack.Screen name="pay" options={{ title: "Secure payment", headerShown: false, animation: "fade" }} />

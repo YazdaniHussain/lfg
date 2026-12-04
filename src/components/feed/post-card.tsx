@@ -4,18 +4,11 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  FadeIn,
-  SlideInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-  ZoomIn,
-} from "react-native-reanimated";
+import Animated, { FadeIn, SlideInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
+import { ReportSheet } from "@/components/report-sheet";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { deletePost, fetchPostLikers, likePost, postLink, untagPost, usePostPhoto, type Post, type PostLiker } from "@/lib/feed-posts";
 import { tapLight } from "@/lib/haptics";
@@ -43,6 +36,7 @@ export function PostCard({ post, onChange, onDeleted, onComments }: Props) {
   const [sheet, setSheet] = useState<null | "menu" | "share" | "likers">(null);
   const [note, setNote] = useState<string | null>(null);
   const [moreCaption, setMoreCaption] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const lastTap = useRef(0);
   const heart = useSharedValue(0);
 
@@ -198,6 +192,17 @@ export function PostCard({ post, onChange, onDeleted, onComments }: Props) {
             }}
           />
         ) : null}
+        {!post.mine ? (
+          <SheetItem
+            icon="flag-outline"
+            label="Report post"
+            danger
+            onPress={() => {
+              setSheet(null);
+              setReporting(true);
+            }}
+          />
+        ) : null}
         {post.mine ? (
           <SheetItem
             icon="delete-outline"
@@ -243,6 +248,8 @@ export function PostCard({ post, onChange, onDeleted, onComments }: Props) {
           }}
         />
       </Sheet>
+
+      {reporting ? <ReportSheet kind="post" targetId={post.id} onClose={() => setReporting(false)} /> : null}
 
       <Sheet open={sheet === "likers"} onClose={() => setSheet(null)} title="Likes">
         <Likers postId={post.id} onOpen={() => setSheet(null)} />

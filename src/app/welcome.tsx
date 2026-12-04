@@ -55,6 +55,9 @@ export default function WelcomeScreen() {
           <Pressable onPress={browseAsGuest} style={styles.linkRow}>
             <Text style={styles.linkMuted}>Just looking? Browse turfs without an account</Text>
           </Pressable>
+          <Pressable onPress={() => router.push("/privacy")} style={styles.linkRow}>
+            <Text style={styles.linkMuted}>Privacy policy</Text>
+          </Pressable>
         </Appear>
       </ScrollView>
     </SafeAreaView>

@@ -22,6 +22,8 @@ type Props = {
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onAppIcon: () => void;
+  onPrivacy: () => void;
+  onDeleteAccount: () => void;
   onChatSettings: () => void;
   onBlocked: () => void;
   onStoryArchive: () => void;
@@ -101,7 +103,9 @@ export function ProfileMenu(props: Props) {
                 <Label text="App" />
                 <Item icon="palette-swatch-outline" label="App icon" onPress={go(props.onAppIcon)} />
                 <Item icon="account-switch-outline" label="Switch account" onPress={go(props.onSwitchAccount)} />
+                <Item icon="shield-account-outline" label="Privacy policy" onPress={go(props.onPrivacy)} />
                 <Item icon="logout" label="Log out" danger busy={props.signingOut} onPress={props.onSignOut} />
+                <Item icon="account-remove-outline" label="Delete account" danger onPress={go(props.onDeleteAccount)} />
               </Pressable>
             </ScrollView>
           </Animated.View>

@@ -10,6 +10,7 @@ import { EmojiGrid } from "@/components/chat/emoji-grid";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import type { ChatMessage } from "@/lib/chat";
 import { formatClock, formatDay } from "@/lib/time";
+import { ReportSheet } from "@/components/report-sheet";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -50,7 +51,20 @@ export function MessageActions(props: Props) {
   const [view, setView] = useState<"menu" | "info" | "emoji">("menu");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   if (!message) return null;
+  if (reporting) {
+    return (
+      <ReportSheet
+        kind="message"
+        targetId={message.id}
+        onClose={() => {
+          setReporting(false);
+          onClose();
+        }}
+      />
+    );
+  }
 
   const canEdit = mine && message.kind === "text" && now - new Date(message.created_at).getTime() < EDIT_WINDOW_MS;
   const close = () => {
@@ -168,6 +182,9 @@ export function MessageActions(props: Props) {
                             onClose();
                           }}
                         />
+                      ) : null}
+                      {!mine && !isEvent && !message.deleted_at ? (
+                        <Item icon="flag-outline" label="Report" danger onPress={() => setReporting(true)} />
                       ) : null}
                       {!isEvent ? <Item icon="eye-off-outline" label="Delete for me" danger onPress={() => setAsking("me")} /> : null}
                       {mine && !message.deleted_at && !isEvent ? (

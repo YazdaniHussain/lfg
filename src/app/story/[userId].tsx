@@ -54,6 +54,7 @@ import {
   type StoryComment,
   type StoryViewer,
 } from "@/lib/stories";
+import { ReportSheet } from "@/components/report-sheet";
 
 const PHOTO_MS = 6000;
 const LIME = "#C6FF00";
@@ -74,10 +75,11 @@ export default function StoryScreen() {
   const [reply, setReply] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [ready, setReady] = useState(false); // media loaded
+  const [report, setReport] = useState<{ kind: "story" | "story_comment"; id: string } | null>(null);
   const [barH, setBarH] = useState(90); // the bottom bar's height (live comments sit above it)
   const isMine = owner.name === "Your story";
   const story = stories?.[idx] ?? null;
-  const paused = held || sheet !== null || typing || !ready;
+  const paused = held || sheet !== null || typing || !ready || report !== null;
 
   // Load this person's stories (start at the first one I haven't seen).
   useEffect(() => {
@@ -228,7 +230,11 @@ export default function StoryScreen() {
             <Pressable onPress={() => setSheet("menu")} hitSlop={10} accessibilityLabel="Story options">
               <MaterialCommunityIcons name="dots-horizontal" size={26} color="#FFFFFF" />
             </Pressable>
-          ) : null}
+          ) : (
+            <Pressable onPress={() => setReport({ kind: "story", id: story.id })} hitSlop={10} accessibilityLabel="Report story">
+              <MaterialCommunityIcons name="flag-outline" size={22} color="#FFFFFF" />
+            </Pressable>
+          )}
           <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Close">
             <MaterialCommunityIcons name="close" size={28} color="#FFFFFF" />
           </Pressable>
@@ -306,12 +312,23 @@ export default function StoryScreen() {
       <Sheet open={sheet === "comments"} onClose={() => setSheet(null)} title="Comments">
         <Comments
           storyId={story.id}
+          onReport={(id) => {
+            setSheet(null);
+            setReport({ kind: "story_comment", id });
+          }}
           canModerate={isMine}
           onCount={(n) => setStories((l) => l?.map((s) => (s.id === story.id ? { ...s, comments: n } : s)) ?? l)}
         />
       </Sheet>
       <Sheet open={sheet === "activity"} onClose={() => setSheet(null)} title="Activity">
-        <Activity story={story} onCount={(n) => setStories((l) => l?.map((s) => (s.id === story.id ? { ...s, comments: n } : s)) ?? l)} />
+        <Activity
+          story={story}
+          onCount={(n) => setStories((l) => l?.map((s) => (s.id === story.id ? { ...s, comments: n } : s)) ?? l)}
+          onReport={(id) => {
+            setSheet(null);
+            setReport({ kind: "story_comment", id });
+          }}
+        />
       </Sheet>
       <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title="Your story">
         <Pressable style={styles.menuItem} onPress={toggleLive}>
@@ -339,6 +356,7 @@ export default function StoryScreen() {
           <Text style={styles.menuDanger}>Delete this story</Text>
         </Pressable>
       </Sheet>
+      {report ? <ReportSheet kind={report.kind} targetId={report.id} onClose={() => setReport(null)} /> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -414,7 +432,7 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
 }
 
 // Mine: Viewers (likers first) | Comments, on one small sliding bar.
-function Activity({ story, onCount }: { story: Story; onCount: (n: number) => void }) {
+function Activity({ story, onCount, onReport }: { story: Story; onCount: (n: number) => void; onReport: (commentId: string) => void }) {
   const [tab, setTab] = useState<"viewers" | "comments">("viewers");
   return (
     <View style={styles.gap}>
@@ -429,7 +447,7 @@ function Activity({ story, onCount }: { story: Story; onCount: (n: number) => vo
       {tab === "viewers" ? (
         <Viewers storyId={story.id} onShowComments={() => setTab("comments")} />
       ) : (
-        <Comments storyId={story.id} canModerate onCount={onCount} />
+        <Comments storyId={story.id} canModerate onCount={onCount} onReport={onReport} />
       )}
     </View>
   );
@@ -525,7 +543,17 @@ function LiveComments({ storyId, bottom }: { storyId: string; bottom: number }) 
   );
 }
 
-function Comments({ storyId, canModerate, onCount }: { storyId: string; canModerate: boolean; onCount: (n: number) => void }) {
+function Comments({
+  storyId,
+  canModerate,
+  onCount,
+  onReport,
+}: {
+  storyId: string;
+  canModerate: boolean;
+  onCount: (n: number) => void;
+  onReport: (commentId: string) => void;
+}) {
   const [list, setList] = useState<StoryComment[] | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -571,6 +599,11 @@ function Comments({ storyId, canModerate, onCount }: { storyId: string; canModer
                 </Text>
                 <Text style={styles.commentText}>{item.body}</Text>
               </View>
+              {!item.mine ? (
+                <Pressable onPress={() => onReport(item.id)} hitSlop={8} accessibilityLabel="Report comment">
+                  <MaterialCommunityIcons name="flag-outline" size={17} color="rgba(255,255,255,0.6)" />
+                </Pressable>
+              ) : null}
               {item.mine || canModerate ? (
                 <Pressable onPress={() => deleteStoryComment(item.id).then(load)} hitSlop={8}>
                   <MaterialCommunityIcons name="delete-outline" size={18} color="rgba(255,255,255,0.6)" />

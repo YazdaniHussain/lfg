@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Appear } from "@/components/appear";
 import { MessageButton } from "@/components/chat/chat-buttons";
@@ -17,6 +17,7 @@ import { fetchOwnerProfile, type OwnerProfile } from "@/lib/owner-profile";
 import { averageRating } from "@/lib/reviews";
 import { mediaUrl } from "@/lib/turfs";
 import { useCountUp } from "@/lib/use-count-up";
+import { ReportSheet } from "@/components/report-sheet";
 
 // A turf owner's public page: photo, name, bio, Turfs · Followers · Players
 // hosted, games hosted and their turfs. Never their phone or email.
@@ -26,6 +27,7 @@ export default function OwnerProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const story = useStoryRing({ userId: id }); // their story, if I may watch it
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     fetchOwnerProfile(id)
@@ -126,6 +128,14 @@ export default function OwnerProfileScreen() {
         )}
       </Appear>
 
+      {!owner.is_me ? (
+        <Pressable onPress={() => setReporting(true)} style={styles.reportRow} accessibilityLabel="Report this account">
+          <MaterialCommunityIcons name="flag-outline" size={15} color={colors.textMuted} />
+          <Text style={styles.reportText}>Report {owner.name}</Text>
+        </Pressable>
+      ) : null}
+      {reporting ? <ReportSheet kind="profile" targetId={owner.id} onClose={() => setReporting(false)} /> : null}
+
       {/* Their posts. */}
       <Appear index={4} style={styles.section}>
         <Text style={styles.sectionTitle}>Posts</Text>
@@ -146,6 +156,18 @@ function Count({ value, label }: { value: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  reportRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: spacing.sm,
+  },
+  reportText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

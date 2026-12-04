@@ -41,6 +41,7 @@ import {
 import { shrinkPhoto } from "@/lib/chat-media-prep";
 import { exportChat } from "@/lib/export-chat";
 import { buzzSuccess } from "@/lib/haptics";
+import { ReportSheet } from "@/components/report-sheet";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -51,6 +52,7 @@ export default function ChatInfoScreen() {
   const { session } = useAuth();
   const me = session?.user.id ?? "";
   const { refreshBadge } = useChat();
+  const [reportingUser, setReportingUser] = useState(false);
   const [header, setHeader] = useState<ChatHeader | null | undefined>(undefined);
   const [media, setMedia] = useState<ChatMessage[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,6 +157,9 @@ export default function ChatInfoScreen() {
         {/* Quick actions */}
         <View style={styles.actions}>
           {header.is_group ? null : <Action icon="account-circle-outline" label="Profile" onPress={viewProfile} delay={0} />}
+          {header.is_group || header.other_id ? (
+            <Action icon="flag-outline" label="Report" delay={0} onPress={() => setReportingUser(true)} />
+          ) : null}
           <Action icon="export-variant" label="Export" delay={0} onPress={() => run(() => exportChat(id, header.title, me))} />
           <Action
             icon="magnify"
@@ -249,6 +254,13 @@ export default function ChatInfoScreen() {
           {media ? <SharedMedia items={media} /> : <ActivityIndicator color={colors.accent} />}
         </Section>
       </ScrollView>
+      {reportingUser ? (
+        <ReportSheet
+          kind={header.is_group ? "group" : "profile"}
+          targetId={header.is_group ? id : (header.other_id ?? "")}
+          onClose={() => setReportingUser(false)}
+        />
+      ) : null}
     </View>
   );
 }

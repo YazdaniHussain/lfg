@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { Appear } from "@/components/appear";
@@ -16,6 +16,7 @@ import { StoryRing, useStoryRing } from "@/components/stories/story-ring";
 import { ProfilePhotos } from "@/components/reviews/profile-photos";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { fetchPublicProfile, type PublicProfile } from "@/lib/profiles";
+import { ReportSheet } from "@/components/report-sheet";
 
 const AVATAR = 96;
 
@@ -35,6 +36,7 @@ function ProfilePage({ username }: { username: string }) {
   const [error, setError] = useState<string | null>(null);
   const story = useStoryRing({ username }); // their story, if I may watch it
   const [grid, setGrid] = useState<"posts" | "photos">("posts");
+  const [reporting, setReporting] = useState(false);
 
   useEffect(() => {
     fetchPublicProfile(username)
@@ -127,6 +129,13 @@ function ProfilePage({ username }: { username: string }) {
       ) : null}
       {grid === "posts" && (!hidden || profile.i_follow) ? <UserPosts username={profile.username} isMe={profile.is_me} /> : null}
       {/* Turf photos from this player's reviews, each tagged with its turf. */}
+      {!profile.is_me ? (
+        <Pressable onPress={() => setReporting(true)} style={styles.reportRow} accessibilityLabel="Report this account">
+          <MaterialCommunityIcons name="flag-outline" size={15} color={colors.textMuted} />
+          <Text style={styles.reportText}>Report @{profile.username}</Text>
+        </Pressable>
+      ) : null}
+      {reporting ? <ReportSheet kind="profile" username={profile.username} onClose={() => setReporting(false)} /> : null}
       {grid === "photos" && !hidden && profile.photos ? (
         <ProfilePhotos photos={profile.photos} isMe={profile.is_me} username={profile.username} />
       ) : null}
@@ -162,6 +171,18 @@ function HaloAvatar({ profile }: { profile: PublicProfile }) {
 }
 
 const styles = StyleSheet.create({
+  reportRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: spacing.sm,
+  },
+  reportText: {
+    color: colors.textMuted,
+    fontSize: fontSize.sm,
+    fontWeight: "700",
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

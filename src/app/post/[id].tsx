@@ -13,6 +13,7 @@ import { colors, fontSize, noFocusRing, radius, spacing } from "@/constants/them
 import { useAuth } from "@/lib/auth";
 import { commentPost, deletePostComment, fetchPost, fetchPostComments, type Post, type PostComment } from "@/lib/feed-posts";
 import { timeAgo } from "@/lib/notification-types";
+import { ReportSheet } from "@/components/report-sheet";
 
 // One post with all its comments and a comment box at the bottom.
 // Opened from grids, the feed, notifications and shared links.
@@ -26,6 +27,7 @@ export default function PostScreen() {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null); // a comment being reported
   const input = useRef<ComponentRef<typeof TextInput>>(null);
 
   const loadComments = useCallback(() => {
@@ -111,6 +113,11 @@ export default function PostScreen() {
                 </Text>
                 <Text style={styles.time}>{timeAgo(c.created_at)}</Text>
               </View>
+              {c.user_id !== session?.user.id ? (
+                <Pressable onPress={() => setReporting(c.id)} hitSlop={8} accessibilityLabel="Report comment">
+                  <MaterialCommunityIcons name="flag-outline" size={17} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
               {c.can_delete ? (
                 <Pressable onPress={() => remove(c)} hitSlop={8} accessibilityLabel="Delete comment">
                   <MaterialCommunityIcons name="delete-outline" size={18} color={colors.textMuted} />
@@ -122,6 +129,7 @@ export default function PostScreen() {
         </View>
       </ScrollView>
 
+      {reporting ? <ReportSheet kind="post_comment" targetId={reporting} onClose={() => setReporting(null)} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <View style={[styles.bar, { paddingBottom: insets.bottom + spacing.sm }]}>
         <TextInput

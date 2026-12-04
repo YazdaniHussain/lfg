@@ -17,16 +17,18 @@ import {
   type ChatSummary,
 } from "@/lib/chat";
 import { buzzSuccess } from "@/lib/haptics";
+import { ReportSheet } from "@/components/report-sheet";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 // Long-press a chat in the Chats list: Pin / Unpin, Add to / Remove from
 // favourites (the ★ filter), Mute / Unmute messages, Mute / Unmute calls
-// (one-to-one chats), Delete chat (just for you).
+// (one-to-one chats), Report (the person or the group), Delete chat (just for you).
 export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary | null; onClose: () => void; onChanged: () => void }) {
   const insets = useSafeAreaInsets();
   const [prefs, setPrefs] = useState<{ muted_until: string | null; calls_muted: boolean } | null | undefined>(undefined);
   const [asking, setAsking] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,6 +41,19 @@ export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary
   }, [chatId]);
 
   if (!chat) return null;
+  if (reporting) {
+    const isGroupChat = chat.other_kind === "group";
+    return (
+      <ReportSheet
+        kind={isGroupChat ? "group" : "profile"}
+        targetId={isGroupChat ? chat.id : (chat.other_id ?? "")}
+        onClose={() => {
+          setReporting(false);
+          onClose();
+        }}
+      />
+    );
+  }
   const callsMuted = !!prefs?.calls_muted;
   const isGroup = chat.other_kind === "group";
 
@@ -126,6 +141,14 @@ export function ChatRowActions({ chat, onClose, onChanged }: { chat: ChatSummary
                       onPress={() => run(() => setChatCallsMuted(chat.id, !callsMuted))}
                     />
                   )
+                ) : null}
+                {chat.other_kind === "group" || chat.other_id ? (
+                  <Item
+                    icon="flag-outline"
+                    label={chat.other_kind === "group" ? "Report group" : "Report"}
+                    danger
+                    onPress={() => setReporting(true)}
+                  />
                 ) : null}
                 <Item icon="delete-outline" label="Delete chat" danger onPress={() => setAsking(true)} />
               </>
