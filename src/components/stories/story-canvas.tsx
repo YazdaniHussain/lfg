@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useEffect, useId, useRef } from "react";
+import { useContext, useEffect, useId, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
@@ -26,6 +26,7 @@ import { StyleWash } from "@/components/chat/snap-filters";
 import { BrushStroke } from "@/components/draw/brushes";
 import { StyleBackdrop, StyleDecor, StyledText } from "@/components/stories/story-style";
 import { stickerSize, StickerView } from "@/components/stories/story-stickers";
+import { MusicContext } from "@/components/stories/story-music";
 
 type Props = {
   layout: Layout;
@@ -53,38 +54,42 @@ export function StoryCanvas(p: Props) {
   const levelLine = useAnimatedStyle(() => ({ opacity: guides.get() & 4 ? 1 : 0, top: pieceY.get() - 0.75 }));
   const uprightLine = useAnimatedStyle(() => ({ opacity: guides.get() & 8 ? 1 : 0, left: pieceX.get() - 0.75 }));
   return (
-    <View style={[styles.canvas, { width: p.width, height: H }]}>
-      {p.layout.style ? <StyleBackdrop style={p.layout.style} seed={p.layout.seed ?? "lfg"} /> : <BackgroundView bg={p.layout.bg} />}
-      {/* tap empty space: nothing selected */}
-      {p.editable ? <Pressable style={StyleSheet.absoluteFill} onPress={() => p.onSelect?.(null)} /> : null}
-      {p.layout.items.map((item) =>
-        p.editable ? (
-          <EditablePiece
-            key={item.id}
-            item={item}
-            W={p.width}
-            H={H}
-            selected={p.selectedId === item.id}
-            guides={guides}
-            pieceX={pieceX}
-            pieceY={pieceY}
-            {...p}
-          />
-        ) : (
-          <StaticPiece key={item.id} item={item} W={p.width} H={H} paused={p.paused} look={p.layout.style ?? null} />
-        )
-      )}
-      {p.layout.style ? <StyleDecor style={p.layout.style} seed={p.layout.seed ?? "lfg"} around={decorBox(p.layout, p.width, H)} /> : null}
-      <Drawing strokes={p.layout.drawing} />
-      {p.editable ? (
-        <>
-          <Animated.View pointerEvents="none" style={[styles.vGuide, { left: p.width / 2 - 0.75 }, vLine]} />
-          <Animated.View pointerEvents="none" style={[styles.hGuide, { top: H / 2 - 0.75 }, hLine]} />
-          <Animated.View pointerEvents="none" style={[styles.hGuide, styles.level, levelLine]} />
-          <Animated.View pointerEvents="none" style={[styles.vGuide, styles.level, uprightLine]} />
-        </>
-      ) : null}
-    </View>
+    <MusicContext.Provider value={p.layout.music ?? null}>
+      <View style={[styles.canvas, { width: p.width, height: H }]}>
+        {p.layout.style ? <StyleBackdrop style={p.layout.style} seed={p.layout.seed ?? "lfg"} /> : <BackgroundView bg={p.layout.bg} />}
+        {/* tap empty space: nothing selected */}
+        {p.editable ? <Pressable style={StyleSheet.absoluteFill} onPress={() => p.onSelect?.(null)} /> : null}
+        {p.layout.items.map((item) =>
+          p.editable ? (
+            <EditablePiece
+              key={item.id}
+              item={item}
+              W={p.width}
+              H={H}
+              selected={p.selectedId === item.id}
+              guides={guides}
+              pieceX={pieceX}
+              pieceY={pieceY}
+              {...p}
+            />
+          ) : (
+            <StaticPiece key={item.id} item={item} W={p.width} H={H} paused={p.paused} look={p.layout.style ?? null} />
+          )
+        )}
+        {p.layout.style ? (
+          <StyleDecor style={p.layout.style} seed={p.layout.seed ?? "lfg"} around={decorBox(p.layout, p.width, H)} />
+        ) : null}
+        <Drawing strokes={p.layout.drawing} />
+        {p.editable ? (
+          <>
+            <Animated.View pointerEvents="none" style={[styles.vGuide, { left: p.width / 2 - 0.75 }, vLine]} />
+            <Animated.View pointerEvents="none" style={[styles.hGuide, { top: H / 2 - 0.75 }, hLine]} />
+            <Animated.View pointerEvents="none" style={[styles.hGuide, styles.level, levelLine]} />
+            <Animated.View pointerEvents="none" style={[styles.vGuide, styles.level, uprightLine]} />
+          </>
+        ) : null}
+      </View>
+    </MusicContext.Provider>
   );
 }
 
@@ -342,8 +347,15 @@ function MediaPiece({ item, paused }: { item: MediaItem; paused?: boolean }) {
 }
 
 function VideoPiece({ uri, paused }: { uri: string; paused?: boolean }) {
+  // a song on the story mutes the video (a new player when that changes)
+  const songOn = useContext(MusicContext) !== null;
+  return <VideoPlayerPiece key={String(songOn)} uri={uri} paused={paused} muted={songOn} />;
+}
+
+function VideoPlayerPiece({ uri, paused, muted }: { uri: string; paused?: boolean; muted: boolean }) {
   const player = useVideoPlayer(uri, (pl) => {
     pl.loop = true;
+    pl.muted = muted;
   });
   useEffect(() => {
     if (paused) player.pause();

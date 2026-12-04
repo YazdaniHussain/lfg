@@ -36,7 +36,7 @@ const SECTIONS: { title: string; lines: string[] }[] = [
       "Groq reads an owner's licence photo for the automatic document check; only the result (matches or not) is kept.",
       "Open-Meteo gives the chance of rain at outdoor turfs; only the turf's location is sent, never yours.",
       "Phone notifications are delivered through Expo's push service and Google Firebase (Android) to the phones you're logged in on.",
-      "GIPHY powers GIF and sticker search. Voice and video calls connect through Cloudflare or Metered relay servers when they're set up (then people don't learn each other's IP address), otherwise directly using Google's connection service. Maps are shown with Google / Apple Maps and OpenStreetMap.",
+      "GIPHY powers GIF and sticker search. Story music comes from Audius and timed lyrics from LRCLIB (searched through our server; only the search words and song names are sent). Voice and video calls connect through Cloudflare or Metered relay servers when they're set up (then people don't learn each other's IP address), otherwise directly using Google's connection service. Maps are shown with Google / Apple Maps and OpenStreetMap.",
     ],
   },
   {

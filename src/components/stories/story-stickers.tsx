@@ -4,6 +4,7 @@ import { createContext, useContext, useRef, useState, type ComponentProps } from
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { MusicSticker, musicStickerSize } from "@/components/stories/story-music";
 import type { StickerItem, StickerKind, StickerTone } from "@/lib/story-layout";
 import {
   countdownText,
@@ -18,6 +19,7 @@ type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 // The sticker picker (editor).
 export const STICKER_PICKS: { kind: StickerKind; icon: IconName; label: string }[] = [
+  { kind: "music", icon: "music", label: "Music" },
   { kind: "mention", icon: "at", label: "Mention" },
   { kind: "location", icon: "map-marker", label: "Location" },
   { kind: "hashtag", icon: "pound", label: "Hashtag" },
@@ -41,6 +43,8 @@ export const TONE_ORDER: StickerTone[] = ["light", "dark", "lime", "pink"];
 // How big a sticker is (before its own pinch-zoom), from the canvas width.
 export function stickerSize(item: StickerItem, W: number) {
   switch (item.kind) {
+    case "music":
+      return musicStickerSize(item, W);
     case "emoji":
       return { w: W * 0.3, h: W * 0.3 };
     case "countdown":
@@ -79,6 +83,8 @@ export function StickerView({ item, W }: { item: StickerItem; W: number }) {
   const { w, h } = stickerSize(item, W);
 
   switch (item.kind) {
+    case "music":
+      return <MusicSticker item={item} W={W} />;
     case "emoji":
       return (
         <View style={[styles.center, { width: w, height: h }]}>

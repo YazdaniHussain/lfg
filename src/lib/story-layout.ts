@@ -67,7 +67,7 @@ export type TextItem = Placed & {
 //   countdown-> its title (+ until)               emoji    -> the emoji
 //   slider   -> the prompt (+ emoji)              poll     -> the question (+ options)
 //   question -> the prompt
-export type StickerKind = "mention" | "location" | "hashtag" | "link" | "countdown" | "emoji" | "slider" | "poll" | "question";
+export type StickerKind = "mention" | "location" | "hashtag" | "link" | "countdown" | "emoji" | "slider" | "poll" | "question" | "music";
 export type StickerTone = "light" | "dark" | "lime" | "pink";
 export type StickerItem = Placed & {
   type: "sticker";
@@ -78,6 +78,25 @@ export type StickerItem = Placed & {
   options?: string[]; // poll: 2-4
   until?: string; // countdown: ISO time
   turfId?: string; // location
+  look?: MusicLook; // music: how the song shows
+};
+
+// A song on the story: the part that plays (5-60 s, 15 by default), and its
+// timed lyrics for that part (t = seconds from the clip's start; empty if none are known).
+export const MUSIC_CLIP = 15;
+export const CLIP_LENGTHS = [5, 10, 15, 30, 60];
+export const clipLength = (m: StoryMusic) => m.length ?? MUSIC_CLIP; // older stories have no length
+export type MusicLook = "cover" | "pill" | "float" | "karaoke" | "big";
+export type StoryMusic = {
+  id: string;
+  title: string;
+  artist: string;
+  cover: string | null;
+  audio: string;
+  start: number;
+  length?: number; // seconds that play
+  duration: number; // the whole song, seconds
+  lyrics: { t: number; line: string }[];
 };
 
 export type Item = MediaItem | TextItem | StickerItem;
@@ -88,6 +107,7 @@ export type Layout = {
   drawing: Stroke[];
   style?: StickerStyleId | null; // a Gen Z style (Chrome, Acid, ...): redraws the story around the pieces
   seed?: string; // where the style's decorations go ("Remix" changes it)
+  music?: StoryMusic | null; // plays while the story shows; videos are muted then
 };
 
 // The main photo / video (the style's decorations sit around it).

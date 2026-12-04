@@ -58,7 +58,9 @@ export function StickerMaker({
   editing,
   onClose,
   onDone,
+  onMusic,
 }: {
+  onMusic: () => void; // Music has its own picker
   editing: StickerItem | null;
   onClose: () => void;
   onDone: (item: StickerItem) => void;
@@ -82,6 +84,7 @@ export function StickerMaker({
 
   // pick a kind: start with a friendly prompt
   function choose(k: StickerKind) {
+    if (k === "music") return onMusic();
     setKind(k);
     setText(FIRST_PROMPT[k] ?? (k === "emoji" ? "🔥" : ""));
     setError(null);

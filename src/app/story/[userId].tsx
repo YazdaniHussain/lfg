@@ -34,7 +34,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Avatar } from "@/components/avatar";
 import { StoryCanvas } from "@/components/stories/story-canvas";
-import { CANVAS_RATIO } from "@/lib/story-layout";
+import { CANVAS_RATIO, clipLength } from "@/lib/story-layout";
 import { fontSize, noFocusRing, radius, spacing } from "@/constants/theme";
 import { buzzSuccess, tapLight } from "@/lib/haptics";
 import { timeAgo } from "@/lib/notification-types";
@@ -57,6 +57,7 @@ import {
   type StoryViewer,
 } from "@/lib/stories";
 import { ReportSheet } from "@/components/report-sheet";
+import { MusicTimeContext, useStoryMusic } from "@/components/stories/story-music";
 import { StickerLiveContext, type StickerLive } from "@/components/stories/story-stickers";
 import { answerSticker, fetchStickerResults, type QuestionResult, type StickerResults } from "@/lib/story-stickers";
 import type { StickerItem } from "@/lib/story-layout";
@@ -182,7 +183,13 @@ export default function StoryScreen() {
   const progress = useSharedValue(0);
   const elapsed = useRef(0);
   const startedAt = useRef(0);
-  const duration = story ? (story.media_kind === "video" ? (story.duration_ms ?? 15000) : PHOTO_MS) : PHOTO_MS;
+  const duration = story
+    ? story.media_kind === "video"
+      ? (story.duration_ms ?? 15000)
+      : story.layout?.music
+        ? clipLength(story.layout.music) * 1000 // a photo with a song shows as long as its song part
+        : PHOTO_MS
+    : PHOTO_MS;
   useEffect(() => {
     elapsed.current = 0;
     progress.set(0);
@@ -496,6 +503,7 @@ function StoryMedia({ story, paused, onReady, live }: { story: Story; paused: bo
 function LayoutMedia({ story, paused, onReady, live }: { story: Story; paused: boolean; onReady: () => void; live: StickerLive }) {
   const { width, height } = useWindowDimensions();
   const w = Math.min(width, height / CANVAS_RATIO);
+  const songTime = useStoryMusic(story.layout?.music, !paused);
   useEffect(() => {
     const t = setTimeout(onReady, 300); // pieces load their own pictures
     return () => clearTimeout(t);
@@ -503,9 +511,11 @@ function LayoutMedia({ story, paused, onReady, live }: { story: Story; paused: b
   return (
     // box-none: stickers (polls, links...) can be tapped; everything else passes the tap on
     <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
-      <StickerLiveContext.Provider value={live}>
-        {story.layout ? <StoryCanvas layout={story.layout} width={w} paused={paused} /> : null}
-      </StickerLiveContext.Provider>
+      <MusicTimeContext.Provider value={songTime}>
+        <StickerLiveContext.Provider value={live}>
+          {story.layout ? <StoryCanvas layout={story.layout} width={w} paused={paused} /> : null}
+        </StickerLiveContext.Provider>
+      </MusicTimeContext.Provider>
     </View>
   );
 }

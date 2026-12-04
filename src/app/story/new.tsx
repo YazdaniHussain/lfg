@@ -55,6 +55,8 @@ import {
 } from "@/lib/stories";
 import { StickerMaker } from "@/components/stories/sticker-maker";
 import { TONE_ORDER } from "@/components/stories/story-stickers";
+import { MusicPicker } from "@/components/stories/music-picker";
+import { MusicTimeContext, useStoryMusic } from "@/components/stories/story-music";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -93,6 +95,7 @@ export default function NewStoryScreen() {
   const [tool, setTool] = useState<null | "text" | "draw" | "bg" | "style" | "share" | "sticker">(null);
   const [editingText, setEditingText] = useState<TextItem | null>(null);
   const [editingSticker, setEditingSticker] = useState<StickerItem | null>(null); // a placed sticker being changed
+  const [musicOpen, setMusicOpen] = useState(false);
   const [camera, setCamera] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -225,6 +228,7 @@ export default function NewStoryScreen() {
   }
 
   const selectedItem = layout?.items.find((i) => i.id === selected) ?? null;
+  const songTime = useStoryMusic(layout?.music, !musicOpen && tool === null);
 
   // A photo of the story, for the "From your photo" colours.
   const firstPhoto = layout?.items.find((i): i is MediaItem => i.type === "media" && i.kind === "photo") ?? null;
@@ -366,16 +370,18 @@ export default function NewStoryScreen() {
 
       <View style={styles.stage}>
         <View style={{ width: canvasW, height: canvasW * CANVAS_RATIO }}>
-          <StoryCanvas
-            layout={layout}
-            width={canvasW}
-            editable={tool !== "draw"}
-            selectedId={selected}
-            onSelect={setSelected}
-            onChange={putItem}
-            onEditText={(t) => setEditingText(t)}
-            onEditSticker={(st) => setEditingSticker(st)}
-          />
+          <MusicTimeContext.Provider value={songTime}>
+            <StoryCanvas
+              layout={layout}
+              width={canvasW}
+              editable={tool !== "draw"}
+              selectedId={selected}
+              onSelect={setSelected}
+              onChange={putItem}
+              onEditText={(t) => setEditingText(t)}
+              onEditSticker={(st) => (st.kind === "music" ? setMusicOpen(true) : setEditingSticker(st))}
+            />
+          </MusicTimeContext.Provider>
           {tool === "draw" ? (
             <DrawLayer
               width={canvasW}
@@ -459,8 +465,41 @@ export default function NewStoryScreen() {
         </Pressable>
       </View>
 
+      {musicOpen && layout ? (
+        <MusicPicker
+          current={layout.music ?? null}
+          currentLook={layout.items.find((i): i is StickerItem => i.type === "sticker" && i.kind === "music")?.look ?? null}
+          onClose={() => setMusicOpen(false)}
+          onDone={(music, look) => {
+            setMusicOpen(false);
+            setTool(null);
+            const old = layout.items.find((i): i is StickerItem => i.type === "sticker" && i.kind === "music");
+            const sticker: StickerItem | null =
+              music && look
+                ? {
+                    ...(old ?? { id: newId(), x: 0.5, y: 0.3, scale: 1, rot: 0, tone: "dark" as const }),
+                    type: "sticker",
+                    kind: "music",
+                    text: music.title,
+                    look,
+                  }
+                : null;
+            // one song per story; its sticker is optional
+            update((l) => ({
+              ...l,
+              music,
+              items: [...l.items.filter((i) => !(i.type === "sticker" && i.kind === "music")), ...(sticker ? [sticker] : [])],
+            }));
+            if (sticker) setSelected(sticker.id);
+          }}
+        />
+      ) : null}
       {tool === "sticker" || editingSticker ? (
         <StickerMaker
+          onMusic={() => {
+            setTool(null);
+            setMusicOpen(true);
+          }}
           editing={editingSticker}
           onClose={() => {
             setTool(null);
