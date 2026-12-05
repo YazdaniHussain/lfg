@@ -1,22 +1,51 @@
-# LFG · Looking For Game
+<div align="center">
 
-**Find a game, split the turf.** LFG is a turf and court booking app where groups open their slot to strangers and every player pays only for their own spot.
+# LFG ⚽🏏🏸
+
+### Find a game, split the turf.
+
+**A turf and court booking app where groups open their slot to strangers and every player pays only for their own spot, with chats, stories and posts built in.**
+
+[![Live demo](https://img.shields.io/badge/Live_demo-Open_LFG-C6FF00?style=for-the-badge&logo=expo&logoColor=black)](https://lfg-turf.expo.app)
+[![Download APK](https://img.shields.io/badge/Android-Download_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://expo.dev/artifacts/eas/we9XiCE7eCFx9nMIi1GJPZO2z4ppEU6mXyXnGZOLnCk.apk)
+
+![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-000020?logo=expo)
+![React Native 0.88](https://img.shields.io/badge/React_Native-0.88-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres_·_Realtime_·_Edge-3FCF8E?logo=supabase&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Android_·_Web-C6FF00)
+
+</div>
+
+## 💡 Why LFG
 
 Groups book a whole turf but often can't fill it, so they overpay for empty spots. Solo players can't find a game to join. On LFG a group opens its slot, strangers join and pay their share, and turf owners fill hours that would have stayed empty. It covers cricket, football, badminton, tennis, pickleball, basketball, volleyball, hockey and kabaddi.
 
-One app for both sides, with two kinds of account: **players** and **turf owners**. It runs on Android, iPhone and the web.
+One app for both sides, with two kinds of account: **players** and **turf owners**.
 
-## Live demo
+## 🔗 Links
 
-**https://lfg-turf.expo.app** (best at phone width)
+| | |
+|---|---|
+| 🌐 **Live web demo** | **https://lfg-turf.expo.app** (best at phone width) |
+| 📱 **Android app (APK)** | **[Download LFG.apk](https://expo.dev/artifacts/eas/we9XiCE7eCFx9nMIi1GJPZO2z4ppEU6mXyXnGZOLnCk.apk)** |
+| 💻 **Source code** | https://github.com/YazdaniHussain/lfg |
 
-Create a free player or turf-owner account to try it. The turfs you see are fictional demo turfs.
+Create a free player or turf-owner account to try it. Calls, push notifications and home-screen icons work only in the Android app.
 
-**Android app:** an installable APK built with EAS Build (push notifications, calls and home-screen icons work there).
+> ⚠️ **Payments are not done yet.** The Razorpay integration is built in test mode (order, checkout, signature check, refunds), but going live needs business KYC and UPI activation from the gateway, so it's on hold. Until then LFG runs as a social and chat app for players and turf owners.
+>
+> 🏟️ **The turfs are fictional.** Every turf you see in the demo is made-up sample data (random names around Anantapur), not a real business.
 
-> **Status: payments are on hold.** The Razorpay integration is built in test mode (order, checkout, signature check, refunds), but going live needs business KYC and UPI activation from the gateway, so it's paused for now. Until then, LFG runs as a social and chat app for players and turf owners; booking flows are in place for when payments go live.
+### Install on Android
 
-## Screenshots
+1. On your Android phone, open the **[APK link](https://expo.dev/artifacts/eas/we9XiCE7eCFx9nMIi1GJPZO2z4ppEU6mXyXnGZOLnCk.apk)**.
+2. When it finishes downloading, tap the file. If Android asks, allow **Install unknown apps** for your browser.
+3. Open LFG, create a player or owner account, and allow notifications.
+
+LFG isn't on the Play Store yet. The APK is built by EAS Build from this repository.
+
+## 📸 Screenshots
 
 | | | | |
 |:-:|:-:|:-:|:-:|
@@ -25,7 +54,7 @@ Create a free player or turf-owner account to try it. The turfs you see are fict
 | <img src="docs/screenshots/09-sticker.png" width="200"><br>Stats sticker (Chrome style) | <img src="docs/screenshots/10-profile.png" width="200"><br>Profile | <img src="docs/screenshots/11-app-icon.png" width="200"><br>App icon = app theme | <img src="docs/screenshots/12-owner-turf.png" width="200"><br>Owner: my turf |
 | <img src="docs/screenshots/13-insights.png" width="200"><br>Owner: insights | | | |
 
-## Features
+## ✨ Features
 
 ### Players
 - **Home:** a "Find a game" search, quick sport chips, a tournaments strip, and nearby turfs as a grid or on a map. The map shows your upcoming bookings and tournaments as highlighted pins with the sport's icon and time.
@@ -119,7 +148,7 @@ Create a free player or turf-owner account to try it. The turfs you see are fict
   - in-app calls, push notifications and the installable Android app
   - delete account, reporting and a privacy policy
 
-## Tech stack
+## 🛠️ Tech stack
 
 | Area | Used |
 |---|---|
@@ -131,7 +160,7 @@ Create a free player or turf-owner account to try it. The turfs you see are fict
 | Device | expo-location, expo-image-picker, expo-document-picker, expo-image-manipulator, react-native-view-shot + expo-sharing, expo-haptics, expo-sqlite (key-value store) |
 | Hosting | EAS Hosting for the web build |
 
-## How overbooking is prevented
+## 🔒 How overbooking is prevented
 
 Every booking, join, cancellation and tournament registration runs **inside the database**, in one Postgres function and one transaction. The app can't write bookings, spots or slots directly; Row Level Security blocks it.
 
@@ -171,7 +200,7 @@ Same requests, same timing. The only difference is `FOR UPDATE`. The unsafe demo
 - **Cancelling**, and marking arrivals.
 - **Tournament registration and withdrawal.**
 
-## Trust and security
+## 🛡️ Trust and security
 
 **Automatic listing checks.** `submit_turf` runs every check inside the database before a turf goes live. If any check fails, nothing is saved and the owner is told what to fix. It checks that:
 - all fields are valid,
@@ -207,7 +236,7 @@ A match gives the turf a **Documents checked** badge. A mismatch tells the owner
 - All writes go through `SECURITY DEFINER` functions, each with a fixed `search_path`. Server-only functions can't be called from the app at all.
 - Only the publishable key is in the app (from `.env`, which is never committed).
 
-## Database design
+## 🗄️ Database design
 
 | Table | What it holds |
 |---|---|
@@ -230,7 +259,7 @@ A match gives the turf a **Documents checked** badge. A mismatch tells the owner
 
 Storage buckets: `licences` (private, per-owner folders), `chat-media` (private, per-chat folders; only the two people in a chat) and `media` (public read; users upload only into their own folder).
 
-## Run it locally
+## 🚀 Run it locally
 
 1. **Clone and install**
    ```bash
@@ -263,13 +292,28 @@ Storage buckets: `licences` (private, per-owner folders), `chat-media` (private,
    ```
    Afterwards, run `scripts/cleanup-test.sql` in the SQL Editor.
 
-## What's next
+## ⚖️ Honest limits
+
+- **Payments are on hold.** Bookings, joins and tournament entries go through Razorpay test mode only; nothing is charged.
+- **Demo data.** The turfs are fictional sample turfs; no real turf owner is listed.
+- **Android first.** The iPhone app needs an Apple developer account; iPhone users can use the web demo.
+- **Some features need the Android app:** calls (WebRTC), push notifications and home-screen icons.
+- **The free Supabase plan pauses** after a week with no activity. If sign-in fails on the demo, the project needs to be resumed.
+- The APK is for direct install and isn't on the Play Store; free-plan download links can expire, so a new build may be needed.
+
+## 🗺️ Roadmap
 - **Payments (paused).** Razorpay is integrated in test mode; going live needs business KYC and UPI activation.
 - **iPhone app.** Needs an Apple developer account; the web version works on iPhone today.
 - **Phone OTP** at sign-up. Today owners' numbers are only format-checked.
 - **More story tools:** frames, cutouts, grid layouts, filters, save to gallery.
 - **Government licence verification**, alongside the AI document check.
 
-## License
+## 👤 Author
+
+**Yazdani Hussain** · [GitHub](https://github.com/YazdaniHussain) · [Portfolio](https://yazdanihussain.github.io/) · [Email](mailto:yazdanihussain1111@gmail.com)
+
+If you like the idea, a ⭐ on the repo means a lot.
+
+## 📄 License
 
 MIT © 2026 Yazdani Hussain. See [LICENSE](LICENSE).
