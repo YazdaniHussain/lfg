@@ -10,7 +10,11 @@ One app for both sides, with two kinds of account: **players** and **turf owners
 
 **https://lfg-turf.expo.app** (best at phone width)
 
-Create a free player or turf-owner account to try it. Payments are simulated, so no real money moves. The turfs you see are fictional demo turfs.
+Create a free player or turf-owner account to try it. The turfs you see are fictional demo turfs.
+
+**Android app:** an installable APK built with EAS Build (push notifications, calls and home-screen icons work there).
+
+> **Status: payments are on hold.** The Razorpay integration is built in test mode (order, checkout, signature check, refunds), but going live needs business KYC and UPI activation from the gateway, so it's paused for now. Until then, LFG runs as a social and chat app for players and turf owners; booking flows are in place for when payments go live.
 
 ## Screenshots
 
@@ -52,6 +56,11 @@ Create a free player or turf-owner account to try it. Payments are simulated, so
 - **Files:** send PDFs and Word, Excel, PowerPoint or text files (up to 25 MB). They stay private to the two people in the chat.
 - **Calls:** in-app voice and video calls in any accepted chat, and a Call button on turf pages to ring the owner. Like Instagram, no phone numbers are shared (WebRTC; signalling through Supabase Realtime).
 - **Chat details:** tap the name in a chat for View profile, search in the chat, nicknames, 50 theme backgrounds or your own blurred photo, everything shared, and hidden chats.
+- **Groups and polls:** group chats with admins, invite links and admin-only settings; polls in any chat (several answers, hidden voters, hidden results).
+- **Special messages:** screen effects, bubble styles, scheduled messages, wrapped gifts (gift box, love letter, time capsule, view-once secret, bouquet, cake), voice notes, location, and live drawing over the chat.
+- **Stories:** a story editor with photos, videos, text, drawing, backgrounds and Gen Z styles; stickers (mention, location, hashtag, link, countdown, emoji slider, poll, questions); music from a free library with the album cover, the song name, or floating lyrics (5 to 60 seconds). Audiences: followers, people you follow, or your own lists.
+- **Posts:** photo posts with likes, comments and turf tags, a feed of people and turfs you follow, and reporting for anything that breaks the rules.
+- **Rain forecast:** outdoor turfs show the chance of rain on each hour, the pass and upcoming games.
 - **Happening now:** a live slideshow on Home of open games with spots left and tournaments open for registration.
 - **Notifications:** an in-app inbox with a live unread count. You're notified when someone joins your game, when games are cancelled or called off, about new tournaments, when people follow you, and about turf updates.
 
@@ -103,6 +112,12 @@ Create a free player or turf-owner account to try it. Payments are simulated, so
   - the app icon picker and themes
   - Gen Z sticker styles
   - final polish and the security pass
+- **v1.3, social:**
+  - chats with groups, polls, special messages, gifts and live drawing
+  - stories with an editor, stickers and music; posts and a feed
+  - per-sport player counts and prices set by the owner
+  - in-app calls, push notifications and the installable Android app
+  - delete account, reporting and a privacy policy
 
 ## Tech stack
 
@@ -249,13 +264,11 @@ Storage buckets: `licences` (private, per-owner folders), `chat-media` (private,
    Afterwards, run `scripts/cleanup-test.sql` in the SQL Editor.
 
 ## What's next
-- **Real payments.** Payments are simulated today: "Pay ₹X" waits 1 second and saves the booking as paid. Next is a payment gateway (Razorpay test mode, UPI), with the order created and the signature verified in an Edge Function, and refunds through the gateway.
-- **Calls without sharing numbers:** in-app voice calls between players and owners (WebRTC, like WhatsApp calls, with no phone numbers involved), coming with the installable app. Masked phone calls through a telephony provider, like delivery apps use, could come later.
+- **Payments (paused).** Razorpay is integrated in test mode; going live needs business KYC and UPI activation.
+- **iPhone app.** Needs an Apple developer account; the web version works on iPhone today.
 - **Phone OTP** at sign-up. Today owners' numbers are only format-checked.
-- **Push notifications** on the phone. The in-app inbox already works.
-- **Automatic WhatsApp messages** through the WhatsApp Business Platform. Today the user taps send.
+- **More story tools:** frames, cutouts, grid layouts, filters, save to gallery.
 - **Government licence verification**, alongside the AI document check.
-- **Store release:** an installable Android/iOS build. That's also where the chosen app icon will switch the home-screen icon.
 
 ## License
 

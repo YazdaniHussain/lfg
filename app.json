@@ -88,6 +88,140 @@
         {
           "color": "#C6FF00"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
+          }
+        }
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "ChromeGrid",
+            "ios": "./design/app-icons/chrome-grid.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/chrome-grid.png",
+              "backgroundColor": "#000000"
+            }
+          },
+          {
+            "name": "AuraPitch",
+            "ios": "./design/app-icons/aura-pitch.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/aura-pitch.png",
+              "backgroundColor": "#F8F8F8"
+            }
+          },
+          {
+            "name": "Chrome",
+            "ios": "./design/app-icons/chrome.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/chrome.png",
+              "backgroundColor": "#08090B"
+            }
+          },
+          {
+            "name": "Acid",
+            "ios": "./design/app-icons/acid.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/acid.png",
+              "backgroundColor": "#000000"
+            }
+          },
+          {
+            "name": "Sticker",
+            "ios": "./design/app-icons/sticker.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/sticker.png",
+              "backgroundColor": "#C6FF00"
+            }
+          },
+          {
+            "name": "Aura",
+            "ios": "./design/app-icons/aura.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/aura.png",
+              "backgroundColor": "#211F23"
+            }
+          },
+          {
+            "name": "Swiss",
+            "ios": "./design/app-icons/swiss.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/swiss.png",
+              "backgroundColor": "#F2F1EC"
+            }
+          },
+          {
+            "name": "Sort",
+            "ios": "./design/app-icons/sort.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/sort.png",
+              "backgroundColor": "#050505"
+            }
+          },
+          {
+            "name": "EightBit",
+            "ios": "./design/app-icons/8bit.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/8bit.png",
+              "backgroundColor": "#120A24"
+            }
+          },
+          {
+            "name": "Arc",
+            "ios": "./design/app-icons/arc.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/arc.png",
+              "backgroundColor": "#0B0B0B"
+            }
+          },
+          {
+            "name": "Rise",
+            "ios": "./design/app-icons/rise.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/rise.png",
+              "backgroundColor": "#0B0B0B"
+            }
+          },
+          {
+            "name": "PinPitch",
+            "ios": "./design/app-icons/pin-pitch.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/pin-pitch.png",
+              "backgroundColor": "#0B0B0B"
+            }
+          },
+          {
+            "name": "Split",
+            "ios": "./design/app-icons/split.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/split.png",
+              "backgroundColor": "#0B0B0B"
+            }
+          },
+          {
+            "name": "Block",
+            "ios": "./design/app-icons/block.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/block.png",
+              "backgroundColor": "#C6FF00"
+            }
+          },
+          {
+            "name": "OpenSpot",
+            "ios": "./design/app-icons/open-spot.png",
+            "android": {
+              "foregroundImage": "./assets/app-icons/android/open-spot.png",
+              "backgroundColor": "#0B0B0B"
+            }
+          }
+        ]
       ]
     ],
     "experiments": {

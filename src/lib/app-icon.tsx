@@ -7,11 +7,13 @@
 // because the colours must be known before any screen is drawn. Applying a
 // new icon saves it and restarts the app, so everything (even the loading
 // intro) comes back in the new theme. It is also used as the web tab icon
-// and on the Welcome screen. The real home-screen icon needs the installable
-// app (alternate icons); Expo Go always shows its own icon.
+// and on the Welcome screen. In the installable app the home-screen icon
+// changes too (expo-alternate-app-icons, set up in app.json); Expo Go and
+// the web keep their own icon.
 
 import { Asset } from "expo-asset";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import * as Updates from "expo-updates";
 import { DevSettings, Platform } from "react-native";
 
 import { readIconIdSync, writeIconIdSync } from "@/lib/theme-store";
@@ -51,10 +53,23 @@ const AppIconContext = createContext<AppIconContextValue>({ icon: byId(DEFAULT_I
 
 // Restart the app so every screen is drawn again in the new theme.
 function restartApp() {
-  if (Platform.OS === "web") {
-    window.location.reload();
-  } else {
-    DevSettings.reload(); // Expo Go / development; the installable app will use expo-updates
+  if (Platform.OS === "web") window.location.reload();
+  else if (__DEV__) DevSettings.reload(); // Expo Go / development
+  else Updates.reloadAsync().catch(() => DevSettings.reload()); // the installed app
+}
+
+// The home-screen icon's name in app.json ("chrome-grid" -> "ChromeGrid").
+const homeIconName = (id: string) => (id === "8bit" ? "EightBit" : id.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase()));
+
+// Change the home-screen icon (installed app only; Expo Go has no such module).
+async function setHomeIcon(id: string) {
+  if (Platform.OS === "web") return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const icons = require("expo-alternate-app-icons") as typeof import("expo-alternate-app-icons");
+    if (icons.supportsAlternateIcons) await icons.setAlternateAppIcon(homeIconName(id));
+  } catch {
+    // Expo Go / not supported: only the theme changes
   }
 }
 
@@ -77,8 +92,9 @@ export function AppIconProvider({ children }: { children: ReactNode }) {
   }, [icon]);
 
   // Save the new icon (+ its theme) and restart in it.
-  function apply(next: string) {
+  async function apply(next: string) {
     writeIconIdSync(next);
+    await setHomeIcon(next);
     restartApp();
   }
 

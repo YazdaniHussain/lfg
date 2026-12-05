@@ -63,6 +63,9 @@ import { answerSticker, fetchStickerResults, type QuestionResult, type StickerRe
 import type { StickerItem } from "@/lib/story-layout";
 
 const PHOTO_MS = 6000;
+
+// Close the viewer; opened from a link (e.g. a notification) there is nothing to go back to.
+const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 const LIME = "#C6FF00";
 
 // Watch one person's stories: progress bars, tap right / left for next /
@@ -101,9 +104,9 @@ export default function StoryScreen() {
         setStories(list);
         const firstNew = list.findIndex((s) => !s.seen);
         setIdx(firstNew > 0 ? firstNew : 0);
-        if (!list.length) router.back();
+        if (!list.length) leave();
       })
-      .catch(() => router.back());
+      .catch(() => leave());
     if (!p.name) {
       fetchStoryFeed().then((feed) => {
         const row = feed.find((f) => f.user_id === p.userId);
@@ -116,7 +119,7 @@ export default function StoryScreen() {
   const finish = useCallback(() => {
     const next = (p.next ?? "").split(",").filter(Boolean);
     if (next.length) router.replace({ pathname: "/story/[userId]", params: { userId: next[0], next: next.slice(1).join(",") } });
-    else router.back();
+    else leave();
   }, [p.next]);
 
   const goNext = useCallback(() => {
@@ -407,7 +410,7 @@ export default function StoryScreen() {
             await deleteStory(story.id);
             setSheet(null);
             const rest = stories.filter((s) => s.id !== story.id);
-            if (!rest.length) router.back();
+            if (!rest.length) leave();
             else {
               setStories(rest);
               setIdx((i) => Math.min(i, rest.length - 1));
