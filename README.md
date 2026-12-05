@@ -148,6 +148,124 @@ LFG isn't on the Play Store yet. The APK is built by EAS Build from this reposit
   - in-app calls, push notifications and the installable Android app
   - delete account, reporting and a privacy policy
 
+## 🏗️ Architecture
+
+### System overview
+
+```mermaid
+flowchart LR
+    subgraph Device["📱 LFG app (Expo + React Native, Android · Web)"]
+      direction TB
+      PL["Player screens<br/>Home · Find · Games · Chats · Posts · Profile"]
+      OW["Owner screens<br/>My turfs · Bookings · Chats · Insights · Profile"]
+      SHARED["Shared<br/>stories · stickers · calls · notifications"]
+    end
+
+    subgraph Supabase["☁️ Supabase"]
+      direction TB
+      AUTH["Auth<br/>player / owner accounts"]
+      DB[("Postgres + RLS<br/>turfs · slots · bookings · chats<br/>stories · posts · tournaments")]
+      FN["SQL functions<br/>book_slot · join_slot · send_chat_message<br/>row locks, one transaction"]
+      RT["Realtime<br/>spots left · messages · calls"]
+      ST[("Storage<br/>private: licences · chat-media · stories · posts<br/>public: media")]
+      EF["Edge Functions<br/>verify-licence · gif-search · music-search<br/>call-ice · delete-account · pay-*"]
+      CRON["pg_cron + pg_net<br/>call-offs · slot window · scheduled messages<br/>push notifications"]
+    end
+
+    PL & OW & SHARED <-->|"session"| AUTH
+    PL & OW & SHARED -->|"rpc()"| FN --> DB
+    PL & OW & SHARED <-->|"read (RLS)"| DB
+    RT -->|"live updates"| PL & OW & SHARED
+    PL & OW & SHARED <-->|"signed URLs"| ST
+    PL & OW & SHARED -->|"invoke"| EF
+    CRON --> DB
+    CRON -->|"push"| EXPO["Expo Push → FCM"]
+    EF --> EXT["Groq vision · GIPHY · Audius + LRCLIB<br/>Cloudflare TURN · Razorpay test"]
+```
+
+The app never writes bookings, spots, slots or messages directly: Row Level Security blocks it, and every change goes through a Postgres function that checks the rules.
+
+### Booking a spot without overbooking
+
+```mermaid
+sequenceDiagram
+    participant A as Player A
+    participant B as Player B
+    participant F as book_slot()
+    participant DB as slots row
+
+    A->>F: book 2 spots
+    B->>F: book 2 spots (same moment)
+    F->>DB: SELECT … FOR UPDATE (A gets the lock)
+    Note over F,DB: B waits for A's transaction
+    F->>DB: check mode, gender rule, spots left
+    F-->>A: ✅ booked · code LFG-7Q2K
+    F->>DB: B gets the lock, re-reads spots left
+    F-->>B: ✅ booked, or ❌ "Only 1 spot left"
+    DB-->>A: Realtime: spots left updated
+    DB-->>B: Realtime: spots left updated
+```
+
+### Chat message to a phone notification
+
+```mermaid
+flowchart LR
+    S["Sender taps Send"] --> F["send_chat_message()<br/>member? blocked? request?"]
+    F --> M[("messages")]
+    M -->|"Realtime"| OPEN["Open chat updates live"]
+    M -->|"trigger"| P{"Receiver muted, hidden<br/>or notifications off?"}
+    P -- No --> PUSH["send_push() via pg_net<br/>→ Expo Push → Android"]
+    P -- Yes --> SKIP["No push"]
+```
+
+Locked chats only say "New message", and message requests say "New message request", so a push never leaks a private chat.
+
+### App start
+
+```mermaid
+flowchart TD
+    A([App opens]) --> T["Read saved app icon → theme<br/>(before any screen draws)"]
+    T --> I["Loading intro: bat → ball → shuttle → LFG"]
+    I --> S{"Supabase session?"}
+    S -- No --> W["Welcome → Log in / Sign up<br/>I want to play · I own a turf"]
+    S -- Yes --> R{"Role"}
+    R -- Player --> PT["Player tabs"]
+    R -- Owner --> OT["Owner tabs"]
+    PT & OT --> PU["Register push token (Android app)"]
+```
+
+### Build and deploy
+
+```mermaid
+flowchart LR
+    CODE["GitHub<br/>YazdaniHussain/lfg"] --> EXP["npx expo export -p web"]
+    EXP --> HOST["EAS Hosting<br/>🌐 lfg-turf.expo.app"]
+    CODE --> BUILD["EAS Build<br/>profile: preview → APK"]
+    ENV[("EAS environment<br/>EXPO_PUBLIC_SUPABASE_* · google-services.json")] --> BUILD
+    BUILD --> APK["📱 LFG.apk<br/>direct download"]
+    MIG["supabase/migrations/*.sql"] -->|"SQL Editor"| SB[("Supabase project")]
+    FNS["supabase/functions/*"] -->|"supabase functions deploy"| SB
+```
+
+### Project structure
+
+| Path | What it does |
+|---|---|
+| `src/app/_layout.tsx` | Root: theme, intro, auth gate, calls, push registration |
+| `src/app/(tabs)/` | Both tab bars: player (Home, Games, Chats, Posts, Profile) and owner (My turfs, Bookings, Chats, Insights, Profile) |
+| `src/app/find.tsx`, `turf/`, `book/`, `book-hours.tsx`, `join/`, `pass/` | Find a game, turf page, booking, joining, booking pass |
+| `src/app/chat/`, `chat-info/`, `new-group.tsx`, `huddle/` | Chats, groups, chat details, Huddle |
+| `src/app/story/`, `story-archive.tsx`, `post/`, `feed.tsx` | Stories, the story editor, posts and the feed |
+| `src/app/list-turf.tsx`, `edit-turf/`, `close-turf/`, `create-tournament/` | Owner: listing, editing, closing hours, tournaments |
+| `src/app/(tabs)/insights.tsx`, `bookings.tsx` | Owner: business stats, expenses, daily bookings |
+| `src/components/chat/` | Message kinds, gifts, effects, bubbles, drawing, the orbit "+" menu |
+| `src/components/stories/` | Story canvas, editor tools, stickers, music |
+| `src/components/stickers/`, `src/lib/sticker-styles.ts` | Generative story stickers and the Gen Z styles |
+| `src/lib/` | Data access per feature (`booking.ts`, `chat.tsx`, `stories.ts`, `push.ts`, `weather.ts` …) |
+| `src/constants/theme.ts`, `themes.ts` | The app-icon themes (colours and corner radii) |
+| `supabase/migrations/` | 69 numbered SQL files: tables, RLS, functions, triggers, cron jobs |
+| `supabase/functions/` | Edge Functions: licence AI check, GIF and music search, call relay, account deletion, payments |
+
 ## 🛠️ Tech stack
 
 | Area | Used |
